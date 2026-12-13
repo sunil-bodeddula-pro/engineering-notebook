@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Case 13 · Stripe: moving live data without downtime — InterviewKata Software architecture</title>
-<meta name="description" content="Case study: how Stripe moved hundreds of millions of subscriptions to a new table with no downtime: dual writes, backfill, compared reads, then delete.">
+<meta name="description" content="How Stripe moved hundreds of millions of subscriptions to a new table without downtime: four phases, production comparisons, code, fit and checks.">
 <!-- seo:start -->
 <link rel="canonical" href="https://interviewkata.com/architecture/cases/13-stripe-online-migrations.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="InterviewKata">
 <meta property="og:title" content="Case 13 · Stripe: moving live data without downtime — InterviewKata Software architecture">
-<meta property="og:description" content="Case study: how Stripe moved hundreds of millions of subscriptions to a new table with no downtime: dual writes, backfill, compared reads, then delete.">
+<meta property="og:description" content="How Stripe moved hundreds of millions of subscriptions to a new table without downtime: four phases, production comparisons, code, fit and checks.">
 <meta property="og:url" content="https://interviewkata.com/architecture/cases/13-stripe-online-migrations.html">
 <meta property="og:image" content="https://interviewkata.com/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="InterviewKata: coding patterns, system design and AI engineering interview prep">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Case 13 · Stripe: moving live data without downtime — InterviewKata Software architecture">
-<meta name="twitter:description" content="Case study: how Stripe moved hundreds of millions of subscriptions to a new table with no downtime: dual writes, backfill, compared reads, then delete.">
+<meta name="twitter:description" content="How Stripe moved hundreds of millions of subscriptions to a new table without downtime: four phases, production comparisons, code, fit and checks.">
 <meta name="twitter:image" content="https://interviewkata.com/assets/og-image.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"InterviewKata","item":"https://interviewkata.com/"},{"@type":"ListItem","position":2,"name":"Software architecture","item":"https://interviewkata.com/architecture/"},{"@type":"ListItem","position":3,"name":"Case 13 · Stripe: moving live data without downtime","item":"https://interviewkata.com/architecture/cases/13-stripe-online-migrations.html"}]}</script>
 <!-- seo:end -->
@@ -3492,6 +3492,49 @@ html.iks-open { overflow: hidden; }
   #bf-lab input[type=range] { width: min(200px, 100%); }
   #bf-out { font: 700 1.4rem var(--mono); margin: 6px 0; }
   pre.out { font-size: .82rem; }
+
+  .ck-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 14px 0 6px; }
+  .ck-parts .card { margin: 0; padding: 12px 14px; }
+  .ck-parts h4 { margin: 0 0 4px; font-size: .9rem; }
+  .ck-parts ol { margin: 0; padding-left: 20px; font-size: .86rem; }
+  .ck-part { margin: 40px 0 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
+  .ck-part strong { display: block; font-size: 1.02rem; } .ck-part span { font-size: .88rem; }
+  .ck-card { display: grid; grid-template-columns: 150px 1fr; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .ck-card dt, .ck-card dd { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .ck-card dt { font-weight: 700; background: var(--surface); }
+  .ck-card dt:last-of-type, .ck-card dd:last-of-type { border-bottom: 0; }
+  .ck-words dt { font-weight: 700; margin-top: 8px; } .ck-words dd { margin: 2px 0 0 0; }
+  .ck-cause { display: grid; gap: 8px; margin: 10px 0; }
+  .ck-cause > div { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); }
+  .ck-cause .t { background: var(--surface); } .ck-cause .r { background: var(--warm-soft); border-color: var(--warm); }
+  .ck-cause b { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  ol.ck-whys { list-style: none; padding: 0; margin: 10px 0; }
+  ol.ck-whys li { position: relative; padding: 8px 12px 8px 44px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 8px; }
+  ol.ck-whys li::before { content: counter(list-item); position: absolute; left: 10px; top: 8px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--accent); color: #fff; font: 700 .8rem/24px var(--sans); text-align: center; }
+  ol.ck-whys li:not(:last-child)::after { content: "↓"; position: absolute; left: 18px; bottom: -19px; font-weight: 700; color: var(--accent); }
+  ol.ck-whys li:last-child { border-color: var(--warm); background: var(--warm-soft); }
+  ol.ck-whys q { display: block; font-weight: 700; quotes: none; }
+  .ck-st { font: 700 .74rem var(--sans); padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+  .ck-st.c { background: var(--warm-soft); } .ck-st.r { background: var(--accent-soft); } .ck-st.p, .ck-st.n { background: var(--surface); border: 1px solid var(--line); }
+  .ck-debug h4 { margin: 14px 0 4px; } .ck-debug ol { margin-top: 0; }
+  .ck-ctl h4 { margin: 14px 0 4px; } .ck-ctl ol { margin-top: 0; }
+  .ck-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .ck-roles .card { margin: 0; } .ck-roles h4 { margin: 0 0 6px; } .ck-roles ul { margin: 0; padding-left: 18px; font-size: .9rem; }
+  .ck-self .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .ck-self .adv { font-size: .86rem; background: var(--warm-soft); padding: 6px 10px; border-radius: 8px; margin: 4px 0; }
+  .ck-self .score { font-weight: 700; margin-top: 10px; }
+  .ck-myth { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; overflow: hidden; }
+  .ck-myth > div { padding: 8px 12px; } .ck-myth > div:first-child { background: var(--warm-soft); } .ck-myth > div:last-child { background: var(--green-soft); }
+  .ck-myth b { display: block; font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+  details.ck-q { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+  details.ck-q summary { font-weight: 700; cursor: pointer; }
+  .ck-fit { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .ck-fit .card { margin: 0; } .ck-fit h4 { margin: 0 0 6px; } .ck-fit ul { margin: 0; padding-left: 18px; font-size: .9rem; }
+  .ck-fit .yes { border-color: var(--green); background: var(--green-soft); } .ck-fit .no { border-color: var(--warm); background: var(--warm-soft); }
+  .ck-sure { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .ck-sure .card { margin: 0; } .ck-sure h4 { margin: 0 0 6px; } .ck-sure ul { margin: 0; padding-left: 18px; font-size: .88rem; }
+  @media (max-width: 640px) { .ck-card, .ck-myth, .ck-fit { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body data-track="architecture">
@@ -3515,33 +3558,43 @@ html.iks-open { overflow: hidden; }
   <aside class="toc">
     <h4>On this page</h4>
     <ol>
-      <li><a href="#situation">1. The situation</a></li>
-      <li><a href="#drivers">2. What mattered</a></li>
-      <li><a href="#options">3. The options</a></li>
-      <li><a href="#decision">4. The decision</a></li>
-      <li><a href="#how">5. How it works</a></li>
-      <li><a href="#code">6. The technique in code</a></li>
-      <li><a href="#numbers">7. The numbers</a></li>
-      <li><a href="#outcome">8. What happened</a></li>
-      <li><a href="#lessons">9. Lessons</a></li>
-      <li><a href="#your-turn">10. Your turn</a></li>
-      <li><a href="#quiz">11. Check yourself</a></li>
-      <li><a href="#sources">12. Sources and further reading</a></li>
+      <li><a href="#summary">1. The case in one minute</a></li>
+      <li><a href="#words">2. Words you need first</a></li>
+      <li><a href="#happened">3. What happened?</a></li>
+      <li><a href="#forces">4. What forces shaped the decision?</a></li>
+      <li><a href="#options">5. Which options were on the table?</a></li>
+      <li><a href="#choice">6. What did they decide, and why?</a></li>
+      <li><a href="#how">7. How does it work?</a></li>
+      <li><a href="#results">8. What happened afterwards?</a></li>
+      <li><a href="#fit">9. When is this the right call, and when not?</a></li>
+      <li><a href="#revisit">10. When should the decision be revisited?</a></li>
+      <li><a href="#migrate">11. How do you get there safely?</a></li>
+      <li><a href="#verify">12. How do you keep the architecture on track?</a></li>
+      <li><a href="#risks">13. What can go wrong, and how do you prevent it?</a></li>
+      <li><a href="#policies">14. Which policies should be enforced?</a></li>
+      <li><a href="#roles">15. Who is responsible for what?</a></li>
+      <li><a href="#selfcheck">16. Does this fit your system?</a></li>
+      <li><a href="#myths">17. Common misunderstandings</a></li>
+      <li><a href="#remember">18. Remember it</a></li>
+      <li><a href="#discuss">19. Questions to discuss</a></li>
+      <li><a href="#practice">20. Try it yourself</a></li>
+      <li><a href="#quiz">21. Check yourself</a></li>
+      <li><a href="#sources">22. Sources, and how sure we are</a></li>
     </ol>
   </aside>
 
   <main>
     <div class="eyebrow">Software architecture · Case study 13 · Legacy modernization</div>
     <h1>Stripe: moving live data without downtime</h1>
-    <p class="lede">In Stripe's early days, each customer had at most one subscription, so subscriptions were stored inside the customer record. Years later there were hundreds of millions of subscriptions, and every change to one meant rewriting the whole customer. Stripe moved them into their own table while the API kept serving requests, in four phases, checking every step against production data. It's one of the clearest public accounts of moving live data without downtime.</p>
+    <p class="lede">In Stripe's early days each customer had at most one subscription, so subscriptions were stored inside the customer record. Years later there were hundreds of millions of them, and every change to one meant rewriting the whole customer. Stripe moved them into their own table while its payments API kept serving requests, in four phases, checking every step against real data. This case explains, in plain words, how, and how to move live data safely yourself.</p>
     <!-- listen:start -->
     <section class="listen" aria-label="Listen to this page as a conversation">
       <div class="lc">
         <button type="button" class="lc-play" aria-label="Play the conversation"><span class="lc-ico" aria-hidden="true"></span><span class="lc-lbl">Listen</span></button>
         <div class="lc-mid">
-          <div class="lc-title">A 3-minute conversation: Sam asks, Priya explains</div>
-          <div class="lc-bar" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="154" aria-valuenow="0" tabindex="0"><span></span></div>
-          <div class="lc-meta"><span class="lc-time">0:00 / 2:34</span><span class="lc-note"></span></div>
+          <div class="lc-title">A 8-minute conversation: Sam asks, Priya explains</div>
+          <div class="lc-bar" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="480" aria-valuenow="0" tabindex="0"><span></span></div>
+          <div class="lc-meta"><span class="lc-time">0:00 / 7:59</span><span class="lc-note"></span></div>
         </div>
         <div class="lc-tools">
           <button type="button" class="lc-back" aria-label="Back 10 seconds">−10s</button>
@@ -3552,54 +3605,147 @@ html.iks-open { overflow: hidden; }
       <div class="lc-panel" hidden>
         <div class="lc-opts"><label><input type="checkbox" class="lc-follow" checked> Follow along on the page</label><label><input type="checkbox" class="lc-asks" checked> Pause on “your turn” questions</label></div>
         <ol class="lc-lines">
-        <li data-i="0" class="ln-S"><b>Sam</b> How do you move hundreds of millions of records while the API keeps running?</li>
-        <li data-i="1" class="ln-P"><b>Priya</b> Stripe did it with subscriptions. In the early days each customer had at most one, so they were stored inside the customer record. Years later every change to a subscription meant rewriting the whole customer. Stripe moved them into their own table, in four phases, with no downtime.</li>
-        <li data-i="2" class="ln-S"><b>Sam</b> Why not just copy them over a weekend?</li>
-        <li data-i="3" class="ln-P"><b>Priya</b> Scale. Stripe's own arithmetic: at one second per object, migrating a hundred million one after another would take over three years. And it's billing: a lost or stale subscription is a wrong bill.</li>
-        <li data-i="4" class="ln-S"><b>Sam</b> What were the four phases?</li>
-        <li data-i="5" class="ln-P"><b>Priya</b> One, dual writing: new subscriptions go to both stores, updated ones are copied over, and a backfill copies the rest. Two, change all read paths, after comparing old and new reads in production. Three, change all write paths: new store first, then archive in the old one. Four, remove the old data.</li>
-        <li data-i="6" class="ln-S"><b>Sam</b> How did they backfill and check it?</li>
-        <li data-i="7" class="ln-P"><b>Priya</b> Database snapshots went to a Hadoop cluster, where MapReduce jobs written in Scalding found the subscriptions still missing, and a multi-threaded job copied them. The same job ran again to prove nothing was missing. For reads, GitHub's Scientist library read from both stores and alerted the engineers on any mismatch. And the old field was made to raise an error if anything still called it.</li>
-        <li data-i="8" class="ln-S"><b>Sam</b> Can I see it in code?</li>
-        <li data-i="9" class="ln-P"><b>Priya</b> A small store that moves subscriptions through the four phases, in Python, TypeScript and Java. One update path is missed during dual writing, and the comparison catches it before reads switch.</li>
-        <li data-i="10" class="ln-P ask"><b>Priya</b> Your turn. Until which phase can the migration be undone?</li>
-        <li data-i="11" class="ln-P"><b>Priya</b> Until the old data is removed. The first three phases keep it; deleting it is the point of no return.</li>
-        <li data-i="12" class="ln-S"><b>Sam</b> What does the calculator show?</li>
-        <li data-i="13" class="ln-P"><b>Priya</b> Why the backfill can't be a simple loop. Change the number of records, the time per record and the workers, and remember that every worker also loads the production database.</li>
-        <li data-i="14" class="ln-S"><b>Sam</b> How did it go?</li>
-        <li data-i="15" class="ln-P"><b>Priya</b> The new table became the source of truth. In the post's words, Scientist alerted them as soon as a single piece of data was inconsistent. And they never changed more than a few hundred lines of code at a time.</li>
-        <li data-i="16" class="ln-S"><b>Sam</b> The lessons?</li>
-        <li data-i="17" class="ln-P"><b>Priya</b> Move data in phases, not one switch. Compare in production before you trust. Expect a missed code path, and make the old one fail loudly. And copy offline, then verify twice.</li>
+        <li data-i="0" class="ln-S"><b>Sam</b> Today's case: Stripe: moving live data without downtime. We'll take it question by question, in plain words.</li>
+        <li data-i="1" class="ln-P"><b>Priya</b> And if a term is new, we explain it first.</li>
+        <li data-i="2" class="ln-S"><b>Sam</b> The one-minute version?</li>
+        <li data-i="3" class="ln-P"><b>Priya</b> Stripe moved hundreds of millions of subscription records out of customer records into their own table, without stopping its payments API, by keeping old and new copies in step and switching over in four small, checked phases. The subscriptions moved, the new table became the source of truth, and comparisons alerted the team to any single inconsistency in production before it mattered.</li>
+        <li data-i="4" class="ln-S"><b>Sam</b> And the key point?</li>
+        <li data-i="5" class="ln-P"><b>Priya</b> Move live data in small, reversible phases, and compare old and new on real requests before you trust the new.</li>
+        <li data-i="6" class="ln-S"><b>Sam</b> Which words do we need?</li>
+        <li data-i="7" class="ln-P"><b>Priya</b> Migration: Moving data from one structure or place to another. Online (live) migration: A migration done while the system keeps serving users. Dual writing: Writing every change to both the old and the new place, to keep them in step. Backfill: Copying existing records into the new place.</li>
+        <li data-i="8" class="ln-S"><b>Sam</b> So what happened?</li>
+        <li data-i="9" class="ln-P"><b>Priya</b> A library moves its whole catalogue from paper cards to a computer while staying open. For a while, librarians record every new loan on both. Then they start looking things up on the computer, while still checking each answer against the cards.</li>
+        <li data-i="10" class="ln-S"><b>Sam</b> And in reality?</li>
+        <li data-i="11" class="ln-P"><b>Priya</b> Stripe Billing stored each customer's subscriptions as a list inside the customer record. That was sensible at first: each Customer object had, at most, one subscription. As customers gained many, any changes to a customer's subscriptions meant updating the entire Customer record. The fix was to give subscriptions their own table.</li>
+        <li data-i="12" class="ln-S"><b>Sam</b> What forces shaped the decision?</li>
+        <li data-i="13" class="ln-P"><b>Priya</b> Architects call them forces: the qualities the system needs, the constraints and the facts. No downtime: The API serves businesses' billing around the clock. Correctness: A lost or stale subscription means a wrong bill. Scale: Hundreds of millions of objects: a simple loop would take years. A way back: At every step until the old data is finally deleted.</li>
+        <li data-i="14" class="ln-S"><b>Sam</b> What were the options?</li>
+        <li data-i="15" class="ln-P"><b>Priya</b> Stop the world. Good: Simple. Bad: Years of copying at that scale; even hours of billing downtime is unacceptable. One big switch. Good: Copy in the background, then change everything in one release. Bad: One huge change, not checked on real data first. Online, in phases. Good: Each step small, checked in production, reversible until the last. Bad: Longer, and needs comparison tooling.</li>
+        <li data-i="16" class="ln-S"><b>Sam</b> What did they choose, and why?</li>
+        <li data-i="17" class="ln-P"><b>Priya</b> Four phases: dual write; read from the new store with production comparisons; write only to the new store; delete the old. Backfill from offline snapshots; make the old path fail loudly; never change more than a few hundred lines at once.</li>
+        <li data-i="18" class="ln-P"><b>Priya</b> Why: No downtime, Each phase can be undone until the last and Comparisons on real requests catch what tests miss.</li>
+        <li data-i="19" class="ln-S"><b>Sam</b> And what did they give up?</li>
+        <li data-i="20" class="ln-P"><b>Priya</b> Takes longer than one switch and Two stores to keep in step for a while.</li>
+        <li data-i="21" class="ln-S"><b>Sam</b> How does it work?</li>
+        <li data-i="22" class="ln-P"><b>Priya</b> Dual write. Every change goes to both the customer record and the new table. Backfill. Existing records found offline from snapshots, then copied in parallel. Read new, compare. Reads come from the new table; Scientist compares each with the old and alerts on any difference. Write new only. The old field raises an error if anything still uses it. Delete old. After a final check that nothing is missing.</li>
+        <li data-i="23" class="ln-S"><b>Sam</b> What were the results?</li>
+        <li data-i="24" class="ln-P"><b>Priya</b> Migration: Subscriptions moved; the new table became the source of truth. Comparisons: Alerted the team as soon as a single piece of data was inconsistent in production. Change size: Never more than a few hundred lines of code at a time. Final check: A job confirmed no subscription was missing before old data was removed.</li>
+        <li data-i="25" class="ln-S"><b>Sam</b> When is this the right call, and when not?</li>
+        <li data-i="26" class="ln-P"><b>Priya</b> There are no best practices in architecture, only trade-offs that fit. It fits when: The system can't stop. Data is large. Mistakes are costly (money, health, legal).</li>
+        <li data-i="27" class="ln-S"><b>Sam</b> And when should you choose differently?</li>
+        <li data-i="28" class="ln-P"><b>Priya</b> A short maintenance window is acceptable. The data is small. You can't run old and new side by side.</li>
+        <li data-i="29" class="ln-S"><b>Sam</b> When should the decision be revisited?</li>
+        <li data-i="30" class="ln-P"><b>Priya</b> Two-way until the last phase. Every phase before deleting the old data can be undone; deletion is the one-way door, so it comes last and after a final check.</li>
+        <li data-i="31" class="ln-S"><b>Sam</b> What signals should a team watch for?</li>
+        <li data-i="32" class="ln-P"><b>Priya</b> Comparisons show mismatches. Stop advancing; find the missed path. Dual writes slow the system. Speed up the backfill or the phase change. A phase drags on for months. Plan the next step; long double-running costs.</li>
+        <li data-i="33" class="ln-S"><b>Sam</b> How do you get there safely?</li>
+        <li data-i="34" class="ln-P"><b>Priya</b> Write both. Every write goes to old and new. Backfill. Copy existing records, offline where possible. Read new, compare. Serve from new; compare with old on real requests; alert on mismatch. Write new only. Make the old path raise an error. Verify and delete. Check nothing is missing; then delete the old data.</li>
+        <li data-i="35" class="ln-S"><b>Sam</b> And how do you keep it on track?</li>
+        <li data-i="36" class="ln-P"><b>Priya</b> With fitness functions: regular checks that the system still has the qualities the decision was for. Production comparison, every read in phase 2: Old and new return the same data. Missing-record check, before deletion: Every record exists in the new store. Old-path usage, continuously in phase 3: Nothing still uses the old field. Change size, every pull request: Small, reviewable changes.</li>
+        <li data-i="37" class="ln-S"><b>Sam</b> What can go wrong, and how do you prevent it?</li>
+        <li data-i="38" class="ln-P"><b>Priya</b> A missed write path. Watch for: New store goes stale. Prevent it: Production comparisons. Backfill load. Watch for: Production slows. Prevent it: Find records offline from snapshots. Deleting too early. Watch for: Data lost. Prevent it: Final completeness check; delete last. Silent old-path use. Watch for: Stale data served. Prevent it: Make the old path fail loudly.</li>
+        <li data-i="39" class="ln-S"><b>Sam</b> And the policies behind those?</li>
+        <li data-i="40" class="ln-P"><b>Priya</b> A control is a mechanism; a policy says it must exist, who owns it and how you check. For example: Live data migrations run in phases, each reversible until deletion. New data paths are compared with old ones on production reads before they're trusted. Old data is deleted only after an automated completeness check.</li>
+        <li data-i="41" class="ln-S"><b>Sam</b> Who is responsible for what?</li>
+        <li data-i="42" class="ln-P"><b>Priya</b> Engineers: Find every read and write path; build comparisons. Data owner: Approve each phase; sign off deletion. Architects: Plan the phases and the way back.</li>
+        <li data-i="43" class="ln-S"><b>Sam</b> Does this fit my system?</li>
+        <li data-i="44" class="ln-P"><b>Priya</b> Use the checklist on the page; each no tells you what to fix. Start with the first question: Can your data be written to old and new at once?</li>
+        <li data-i="45" class="ln-S"><b>Sam</b> Common misunderstandings?</li>
+        <li data-i="46" class="ln-P"><b>Priya</b> Big migrations need downtime. Stripe moved hundreds of millions of records with none. Tests prove the new store is right. Comparisons on real requests found what tests miss. A backfill is just a loop. At one second each, 100 million would take over three years.</li>
+        <li data-i="47" class="ln-S"><b>Sam</b> The memory hook?</li>
+        <li data-i="48" class="ln-P"><b>Priya</b> Both, new, only, gone. Write both, read new, write only new, then remove the old: each step checked and reversible until the last.</li>
+        <li data-i="49" class="ln-S"><b>Sam</b> A question to discuss?</li>
+        <li data-i="50" class="ln-P"><b>Priya</b> How would you move a busy table's data to a new structure without downtime? Think about it, then open the model answer on the page.</li>
+        <li data-i="51" class="ln-S"><b>Sam</b> And to practise?</li>
+        <li data-i="52" class="ln-P"><b>Priya</b> About 30 minutes. Plan the phases. Pick a field to move to its own table. List the paths. Find every place that reads or writes it. Design the comparison. What would you compare, and what would you do with a mismatch at 3 a.m.?</li>
         </ol>
       </div>
-      <script type="application/json" class="lc-data">{"src": "https://sunil-bodeddula-pro.github.io/notebook-audio/architecture/cases/13-stripe-online-migrations.ogg?v=276f457fc9", "dur": 154.2, "names": {"S": "Sam", "P": "Priya"}, "lines": [["S", "How do you move hundreds of millions of records while the API keeps running?", 0.0, 4.71, "", 0, "How do you move hundreds of millions of records while the API keeps running?"], ["P", "Stripe did it with subscriptions. In the early days each customer had at most one, so they were stored inside the customer record. Years later every change to a subscription meant rewriting the whole customer. Stripe moved them into their own table, in four phases, with no downtime.", 5.03, 22.08, "", 0, "Stripe did it with subscriptions. In the early days each customer had at most one, so they were stored inside the customer record. Years later every change to a subscription meant rewriting the whole customer. Stripe moved them into their own table, in four phases, with no downtime."], ["S", "Why not just copy them over a weekend?", 22.83, 25.22, "situation", 0, "Why not just copy them over a weekend?"], ["P", "Scale. Stripe's own arithmetic: at one second per object, migrating a hundred million one after another would take over three years. And it's billing: a lost or stale subscription is a wrong bill.", 25.54, 37.91, "situation", 0, "Scale. Stripe's own arithmetic: at one second per object, migrating a hundred million one after another would take over three years. And it's billing: a lost or stale subscription is a wrong bill."], ["S", "What were the four phases?", 38.66, 40.26, "decision", 0, "What were the four phases?"], ["P", "One, dual writing: new subscriptions go to both stores, updated ones are copied over, and a backfill copies the rest. Two, change all read paths, after comparing old and new reads in production. Three, change all write paths: new store first, then archive in the old one. Four, remove the old data.", 40.58, 60.08, "decision", 0, "One, dual writing: new subscriptions go to both stores, updated ones are copied over, and a backfill copies the rest. Two, change all read paths, after comparing old and new reads in production. Three, change all write paths: new store first, then archive in the old one. Four, remove the old data."], ["S", "How did they backfill and check it?", 60.83, 62.79, "how", 0, "How did they backfill and check it?"], ["P", "Database snapshots went to a Hadoop cluster, where MapReduce jobs written in Scalding found the subscriptions still missing, and a multi-threaded job copied them. The same job ran again to prove nothing was missing. For reads, GitHub's Scientist library read from both stores and alerted the engineers on any mismatch. And the old field was made to raise an error if anything still called it.", 63.11, 86.58, "how", 0, "Database snapshots went to a Hadoop cluster, where MapReduce jobs written in Scalding found the subscriptions still missing, and a multi-threaded job copied them. The same job ran again to prove nothing was missing. For reads, GitHub's Scientist library read from both stores and alerted the engineers on any mismatch. And the old field was made to raise an error if anything still called it."], ["S", "Can I see it in code?", 87.33, 88.82, "code", 0, "Can I see it in code?"], ["P", "A small store that moves subscriptions through the four phases, in Python, TypeScript and Java. One update path is missed during dual writing, and the comparison catches it before reads switch.", 89.14, 101.52, "code", 0, "A small store that moves subscriptions through the four phases, in Python, TypeScript and Java. One update path is missed during dual writing, and the comparison catches it before reads switch."], ["P", "Your turn. Until which phase can the migration be undone?", 101.84, 105.08, "code", 1, "Your turn. Until which phase can the migration be undone?"], ["P", "Until the old data is removed. The first three phases keep it; deleting it is the point of no return.", 105.4, 111.8, "code", 0, "Until the old data is removed. The first three phases keep it; deleting it is the point of no return."], ["S", "What does the calculator show?", 112.55, 114.36, "numbers", 0, "What does the calculator show?"], ["P", "Why the backfill can't be a simple loop. Change the number of records, the time per record and the workers, and remember that every worker also loads the production database.", 114.68, 124.67, "numbers", 0, "Why the backfill can't be a simple loop. Change the number of records, the time per record and the workers, and remember that every worker also loads the production database."], ["S", "How did it go?", 125.42, 126.72, "outcome", 0, "How did it go?"], ["P", "The new table became the source of truth. In the post's words, Scientist alerted them as soon as a single piece of data was inconsistent. And they never changed more than a few hundred lines of code at a time.", 127.04, 139.77, "outcome", 0, "The new table became the source of truth. In the post's words, Scientist alerted them as soon as a single piece of data was inconsistent. And they never changed more than a few hundred lines of code at a time."], ["S", "The lessons?", 140.52, 141.57, "lessons", 0, "The lessons?"], ["P", "Move data in phases, not one switch. Compare in production before you trust. Expect a missed code path, and make the old one fail loudly. And copy offline, then verify twice.", 141.89, 153.69, "lessons", 0, "Move data in phases, not one switch. Compare in production before you trust. Expect a missed code path, and make the old one fail loudly. And copy offline, then verify twice."]]}</script>
+      <script type="application/json" class="lc-data">{"src": "https://sunil-bodeddula-pro.github.io/notebook-audio/architecture/cases/13-stripe-online-migrations.ogg?v=44907c1713", "dur": 479.5, "names": {"S": "Sam", "P": "Priya"}, "lines": [["S", "Today's case: Stripe: moving live data without downtime. We'll take it question by question, in plain words.", 0.0, 7.49, "", 0, "Today's case: Stripe: moving live data without downtime. We'll take it question by question, in plain words."], ["P", "And if a term is new, we explain it first.", 7.81, 10.18, "", 0, "And if a term is new, we explain it first."], ["S", "The one-minute version?", 10.93, 12.29, "summary", 0, "The one-minute version?"], ["P", "Stripe moved hundreds of millions of subscription records out of customer records into their own table, without stopping its payments API, by keeping old and new copies in step and switching over in four small, checked phases. The subscriptions moved, the new table became the source of truth, and comparisons alerted the team to any single inconsistency in production before it mattered.", 12.61, 35.84, "summary", 0, "Stripe moved hundreds of millions of subscription records out of customer records into their own table, without stopping its payments API, by keeping old and new copies in step and switching over in four small, checked phases. The subscriptions moved, the new table became the source of truth, and comparisons alerted the team to any single inconsistency in production before it mattered."], ["S", "And the key point?", 36.16, 37.51, "summary", 0, "And the key point?"], ["P", "Move live data in small, reversible phases, and compare old and new on real requests before you trust the new.", 37.83, 45.06, "summary", 0, "Move live data in small, reversible phases, and compare old and new on real requests before you trust the new."], ["S", "Which words do we need?", 45.81, 47.35, "words", 0, "Which words do we need?"], ["P", "Migration: Moving data from one structure or place to another. Online (live) migration: A migration done while the system keeps serving users. Dual writing: Writing every change to both the old and the new place, to keep them in step. Backfill: Copying existing records into the new place.", 47.67, 66.2, "words", 0, "Migration: Moving data from one structure or place to another. Online (live) migration: A migration done while the system keeps serving users. Dual writing: Writing every change to both the old and the new place, to keep them in step. Backfill: Copying existing records into the new place."], ["S", "So what happened?", 66.95, 68.23, "happened", 0, "So what happened?"], ["P", "A library moves its whole catalogue from paper cards to a computer while staying open. For a while, librarians record every new loan on both. Then they start looking things up on the computer, while still checking each answer against the cards.", 68.55, 83.12, "happened", 0, "A library moves its whole catalogue from paper cards to a computer while staying open. For a while, librarians record every new loan on both. Then they start looking things up on the computer, while still checking each answer against the cards."], ["S", "And in reality?", 83.44, 84.79, "happened", 0, "And in reality?"], ["P", "Stripe Billing stored each customer's subscriptions as a list inside the customer record. That was sensible at first: each Customer object had, at most, one subscription. As customers gained many, any changes to a customer's subscriptions meant updating the entire Customer record. The fix was to give subscriptions their own table.", 85.11, 106.14, "happened", 0, "Stripe Billing stored each customer's subscriptions as a list inside the customer record. That was sensible at first: each Customer object had, at most, one subscription. As customers gained many, any changes to a customer's subscriptions meant updating the entire Customer record. The fix was to give subscriptions their own table."], ["S", "What forces shaped the decision?", 106.89, 108.81, "forces", 0, "What forces shaped the decision?"], ["P", "Architects call them forces: the qualities the system needs, the constraints and the facts. No downtime: The API serves businesses' billing around the clock. Correctness: A lost or stale subscription means a wrong bill. Scale: Hundreds of millions of objects: a simple loop would take years. A way back: At every step until the old data is finally deleted.", 109.13, 131.45, "forces", 0, "Architects call them forces: the qualities the system needs, the constraints and the facts. No downtime: The API serves businesses' billing around the clock. Correctness: A lost or stale subscription means a wrong bill. Scale: Hundreds of millions of objects: a simple loop would take years. A way back: At every step until the old data is finally deleted."], ["S", "What were the options?", 132.2, 133.48, "options", 0, "What were the options?"], ["P", "Stop the world. Good: Simple. Bad: Years of copying at that scale; even hours of billing downtime is unacceptable. One big switch. Good: Copy in the background, then change everything in one release. Bad: One huge change, not checked on real data first. Online, in phases. Good: Each step small, checked in production, reversible until the last. Bad: Longer, and needs comparison tooling.", 133.8, 158.01, "options", 0, "Stop the world. Good: Simple. Bad: Years of copying at that scale; even hours of billing downtime is unacceptable. One big switch. Good: Copy in the background, then change everything in one release. Bad: One huge change, not checked on real data first. Online, in phases. Good: Each step small, checked in production, reversible until the last. Bad: Longer, and needs comparison tooling."], ["S", "What did they choose, and why?", 158.76, 160.62, "choice", 0, "What did they choose, and why?"], ["P", "Four phases: dual write; read from the new store with production comparisons; write only to the new store; delete the old. Backfill from offline snapshots; make the old path fail loudly; never change more than a few hundred lines at once.", 160.94, 175.79, "choice", 0, "Four phases: dual write; read from the new store with production comparisons; write only to the new store; delete the old. Backfill from offline snapshots; make the old path fail loudly; never change more than a few hundred lines at once."], ["P", "Why: No downtime, Each phase can be undone until the last and Comparisons on real requests catch what tests miss.", 176.11, 183.51, "choice", 0, "Why: No downtime, Each phase can be undone until the last and Comparisons on real requests catch what tests miss."], ["S", "And what did they give up?", 183.83, 185.3, "choice", 0, "And what did they give up?"], ["P", "Takes longer than one switch and Two stores to keep in step for a while.", 185.62, 189.63, "choice", 0, "Takes longer than one switch and Two stores to keep in step for a while."], ["S", "How does it work?", 190.38, 191.75, "how", 0, "How does it work?"], ["P", "Dual write. Every change goes to both the customer record and the new table. Backfill. Existing records found offline from snapshots, then copied in parallel. Read new, compare. Reads come from the new table; Scientist compares each with the old and alerts on any difference. Write new only. The old field raises an error if anything still uses it. Delete old. After a final check that nothing is missing.", 192.07, 216.51, "how", 0, "Dual write. Every change goes to both the customer record and the new table. Backfill. Existing records found offline from snapshots, then copied in parallel. Read new, compare. Reads come from the new table; Scientist compares each with the old and alerts on any difference. Write new only. The old field raises an error if anything still uses it. Delete old. After a final check that nothing is missing."], ["S", "What were the results?", 217.26, 218.57, "results", 0, "What were the results?"], ["P", "Migration: Subscriptions moved; the new table became the source of truth. Comparisons: Alerted the team as soon as a single piece of data was inconsistent in production. Change size: Never more than a few hundred lines of code at a time. Final check: A job confirmed no subscription was missing before old data was removed.", 218.89, 240.22, "results", 0, "Migration: Subscriptions moved; the new table became the source of truth. Comparisons: Alerted the team as soon as a single piece of data was inconsistent in production. Change size: Never more than a few hundred lines of code at a time. Final check: A job confirmed no subscription was missing before old data was removed."], ["S", "When is this the right call, and when not?", 240.97, 243.49, "fit", 0, "When is this the right call, and when not?"], ["P", "There are no best practices in architecture, only trade-offs that fit. It fits when: The system can't stop. Data is large. Mistakes are costly (money, health, legal).", 243.81, 254.79, "fit", 0, "There are no best practices in architecture, only trade-offs that fit. It fits when: The system can't stop. Data is large. Mistakes are costly (money, health, legal)."], ["S", "And when should you choose differently?", 255.11, 257.12, "fit", 0, "And when should you choose differently?"], ["P", "A short maintenance window is acceptable. The data is small. You can't run old and new side by side.", 257.44, 263.84, "fit", 0, "A short maintenance window is acceptable. The data is small. You can't run old and new side by side."], ["S", "When should the decision be revisited?", 264.59, 266.81, "revisit", 0, "When should the decision be revisited?"], ["P", "Two-way until the last phase. Every phase before deleting the old data can be undone; deletion is the one-way door, so it comes last and after a final check.", 267.13, 277.35, "revisit", 0, "Two-way until the last phase. Every phase before deleting the old data can be undone; deletion is the one-way door, so it comes last and after a final check."], ["S", "What signals should a team watch for?", 277.67, 279.76, "revisit", 0, "What signals should a team watch for?"], ["P", "Comparisons show mismatches. Stop advancing; find the missed path. Dual writes slow the system. Speed up the backfill or the phase change. A phase drags on for months. Plan the next step; long double-running costs.", 280.08, 294.39, "revisit", 0, "Comparisons show mismatches. Stop advancing; find the missed path. Dual writes slow the system. Speed up the backfill or the phase change. A phase drags on for months. Plan the next step; long double-running costs."], ["S", "How do you get there safely?", 295.14, 296.91, "migrate", 0, "How do you get there safely?"], ["P", "Write both. Every write goes to old and new. Backfill. Copy existing records, offline where possible. Read new, compare. Serve from new; compare with old on real requests; alert on mismatch. Write new only. Make the old path raise an error. Verify and delete. Check nothing is missing; then delete the old data.", 297.23, 317.73, "migrate", 0, "Write both. Every write goes to old and new. Backfill. Copy existing records, offline where possible. Read new, compare. Serve from new; compare with old on real requests; alert on mismatch. Write new only. Make the old path raise an error. Verify and delete. Check nothing is missing; then delete the old data."], ["S", "And how do you keep it on track?", 318.48, 320.45, "verify", 0, "And how do you keep it on track?"], ["P", "With fitness functions: regular checks that the system still has the qualities the decision was for. Production comparison, every read in phase 2: Old and new return the same data. Missing-record check, before deletion: Every record exists in the new store. Old-path usage, continuously in phase 3: Nothing still uses the old field. Change size, every pull request: Small, reviewable changes.", 320.77, 345.38, "verify", 0, "With fitness functions: regular checks that the system still has the qualities the decision was for. Production comparison, every read in phase 2: Old and new return the same data. Missing-record check, before deletion: Every record exists in the new store. Old-path usage, continuously in phase 3: Nothing still uses the old field. Change size, every pull request: Small, reviewable changes."], ["S", "What can go wrong, and how do you prevent it?", 346.13, 348.76, "risks", 0, "What can go wrong, and how do you prevent it?"], ["P", "A missed write path. Watch for: New store goes stale. Prevent it: Production comparisons. Backfill load. Watch for: Production slows. Prevent it: Find records offline from snapshots. Deleting too early. Watch for: Data lost. Prevent it: Final completeness check; delete last. Silent old-path use. Watch for: Stale data served. Prevent it: Make the old path fail loudly.", 349.08, 372.76, "risks", 0, "A missed write path. Watch for: New store goes stale. Prevent it: Production comparisons. Backfill load. Watch for: Production slows. Prevent it: Find records offline from snapshots. Deleting too early. Watch for: Data lost. Prevent it: Final completeness check; delete last. Silent old-path use. Watch for: Stale data served. Prevent it: Make the old path fail loudly."], ["S", "And the policies behind those?", 373.51, 375.49, "policies", 0, "And the policies behind those?"], ["P", "A control is a mechanism; a policy says it must exist, who owns it and how you check. For example: Live data migrations run in phases, each reversible until deletion. New data paths are compared with old ones on production reads before they're trusted. Old data is deleted only after an automated completeness check.", 375.81, 396.61, "policies", 0, "A control is a mechanism; a policy says it must exist, who owns it and how you check. For example: Live data migrations run in phases, each reversible until deletion. New data paths are compared with old ones on production reads before they're trusted. Old data is deleted only after an automated completeness check."], ["S", "Who is responsible for what?", 397.36, 399.3, "roles", 0, "Who is responsible for what?"], ["P", "Engineers: Find every read and write path; build comparisons. Data owner: Approve each phase; sign off deletion. Architects: Plan the phases and the way back.", 399.62, 410.4, "roles", 0, "Engineers: Find every read and write path; build comparisons. Data owner: Approve each phase; sign off deletion. Architects: Plan the phases and the way back."], ["S", "Does this fit my system?", 411.15, 412.87, "selfcheck", 0, "Does this fit my system?"], ["P", "Use the checklist on the page; each no tells you what to fix. Start with the first question: Can your data be written to old and new at once?", 413.19, 421.56, "selfcheck", 0, "Use the checklist on the page; each no tells you what to fix. Start with the first question: Can your data be written to old and new at once?"], ["S", "Common misunderstandings?", 422.31, 424.06, "myths", 0, "Common misunderstandings?"], ["P", "Big migrations need downtime. Stripe moved hundreds of millions of records with none. Tests prove the new store is right. Comparisons on real requests found what tests miss. A backfill is just a loop. At one second each, 100 million would take over three years.", 424.38, 441.17, "myths", 0, "Big migrations need downtime. Stripe moved hundreds of millions of records with none. Tests prove the new store is right. Comparisons on real requests found what tests miss. A backfill is just a loop. At one second each, 100 million would take over three years."], ["S", "The memory hook?", 441.92, 443.11, "remember", 0, "The memory hook?"], ["P", "Both, new, only, gone. Write both, read new, write only new, then remove the old: each step checked and reversible until the last.", 443.43, 451.39, "remember", 0, "Both, new, only, gone. Write both, read new, write only new, then remove the old: each step checked and reversible until the last."], ["S", "A question to discuss?", 452.14, 453.74, "discuss", 0, "A question to discuss?"], ["P", "How would you move a busy table's data to a new structure without downtime? Think about it, then open the model answer on the page.", 454.06, 461.74, "discuss", 0, "How would you move a busy table's data to a new structure without downtime? Think about it, then open the model answer on the page."], ["S", "And to practise?", 462.49, 463.7, "practice", 0, "And to practise?"], ["P", "About 30 minutes. Plan the phases. Pick a field to move to its own table. List the paths. Find every place that reads or writes it. Design the comparison. What would you compare, and what would you do with a mismatch at 3 a.m.?", 464.02, 479.02, "practice", 0, "About 30 minutes. Plan the phases. Pick a field to move to its own table. List the paths. Find every place that reads or writes it. Design the comparison. What would you compare, and what would you do with a mismatch at 3 a.m.?"]]}</script>
     </section>
     <!-- listen:end -->
     <button type="button" class="tour-btn" id="tour">▶ Take the 60-second tour of this case</button>
     <div class="callout tip"><strong>Real case</strong>Analysed from <a href="https://stripe.com/blog/online-migrations" target="_blank" rel="noopener">"Online migrations at scale"</a> (Jacqueline Xu, Stripe engineering blog, February 2017). The demo data and code on this page are invented, shaped like the case.</div>
+    <h3>The questions this case answers</h3>
+    <div class="ck-parts">
+      <div class="card"><h4>Part 1 · The story</h4><ol><li><a href="#summary">The case in one minute</a></li><li><a href="#words">Words you need first</a></li><li><a href="#happened">What happened?</a></li></ol></div>
+      <div class="card"><h4>Part 2 · The decision</h4><ol><li><a href="#forces">What forces shaped the decision?</a></li><li><a href="#options">Which options were on the table?</a></li><li><a href="#choice">What did they decide, and why?</a></li><li><a href="#how">How does it work?</a></li><li><a href="#results">What happened afterwards?</a></li></ol></div>
+      <div class="card"><h4>Part 3 · Would it work for you?</h4><ol><li><a href="#fit">When is this the right call, and when not?</a></li><li><a href="#revisit">When should the decision be revisited?</a></li><li><a href="#migrate">How do you get there safely?</a></li><li><a href="#verify">How do you keep the architecture on track?</a></li><li><a href="#risks">What can go wrong, and how do you prevent it?</a></li><li><a href="#policies">Which policies should be enforced?</a></li><li><a href="#roles">Who is responsible for what?</a></li><li><a href="#selfcheck">Does this fit your system?</a></li></ol></div>
+      <div class="card"><h4>Part 4 · Make it stick</h4><ol><li><a href="#myths">Common misunderstandings</a></li><li><a href="#remember">Remember it</a></li><li><a href="#discuss">Questions to discuss</a></li><li><a href="#practice">Try it yourself</a></li><li><a href="#quiz">Check yourself</a></li><li><a href="#sources">Sources, and how sure we are</a></li></ol></div>
+    </div>
+    <div class="ck-part"><strong>Part 1 · The story</strong><span>What happened, in plain words.</span></div>
 
-    <h2 id="situation">1. The situation</h2>
-    <p>Stripe Billing stored each customer's subscriptions as an array on the <code>Customer</code> object. That was a sensible start: "In the early days, each Customer object had, at most, one subscription." As customers gained many subscriptions, "any changes to a customer's subscriptions meant updating the entire Customer record". The fix was clear: give subscriptions their own table. The hard part was doing it to hundreds of millions of records behind a payments API that can't stop.</p>
+    <!-- 1 -->
+    <h2 id="summary">1. The case in one minute</h2>
+    <dl class="ck-card">
+      <dt>What happened</dt><dd>Stripe moved hundreds of millions of subscription records out of customer records into their own table, without stopping its payments API, by keeping old and new copies in step and switching over in four small, checked phases.</dd>
+      <dt>Who</dt><dd>Stripe Billing (post by Jacqueline Xu, Stripe engineering blog).</dd>
+      <dt>When</dt><dd>Described February 2017.</dd>
+      <dt>The decision</dt><dd>An online migration in four phases: write to both, read from the new, write only to the new, then delete the old, comparing results in production at each step.</dd>
+      <dt>Outcome</dt><dd>The subscriptions moved, the new table became the source of truth, and comparisons alerted the team to any single inconsistency in production before it mattered.</dd>
+      <dt>Key idea</dt><dd>Move live data in small, reversible phases, and compare old and new on real requests before you trust the new.</dd>
+      <dt>Status now</dt><dd>Completed; widely cited as a model for online migrations.</dd>
+      <dt>How sure we are</dt><dd>High: Stripe's own engineering post. The demo data and code on this page are invented, shaped like the case.</dd>
+    </dl>
 
-    <h2 id="drivers">2. What mattered</h2>
-    <ul>
-      <li><strong>No downtime.</strong> The API serves businesses' billing around the clock.</li>
-      <li><strong>Correctness.</strong> A lost or stale subscription means a wrong bill.</li>
-      <li><strong>Scale.</strong> Hundreds of millions of objects. The post's own arithmetic: at one second per object, migrating 100 million one after another "would take over three years".</li>
-      <li><strong>A way back</strong> at every step until the old data is finally deleted.</li>
-    </ul>
+    <!-- 2 -->
+    <h2 id="words">2. Words you need first</h2>
+    <p>Five minutes with these terms makes the rest of the case easy to follow.</p>
+    <dl class="ck-words">
+      <dt>Migration</dt><dd>Moving data from one structure or place to another.</dd>
+      <dt>Online (live) migration</dt><dd>A migration done while the system keeps serving users.</dd>
+      <dt>Dual writing</dt><dd>Writing every change to both the old and the new place, to keep them in step.</dd>
+      <dt>Backfill</dt><dd>Copying existing records into the new place.</dd>
+      <dt>Source of truth</dt><dd>The copy the system trusts when old and new disagree.</dd>
+      <dt>Comparison (Scientist)</dt><dd>Running the old and new code side by side on real requests and alerting when results differ.</dd>
+    </dl>
 
-    <h2 id="options">3. The options</h2>
-    <table class="tl">
-      <thead><tr><th>Option</th><th>How</th><th>Why not, or why</th></tr></thead>
+    <!-- 3 -->
+    <h2 id="happened">3. What happened?</h2>
+    <div class="analogy">A library moves its whole catalogue from paper cards to a computer while staying open. For a while, librarians record every new loan on both. Then they start looking things up on the computer, while still checking each answer against the cards. Only when they've gone weeks without a mismatch do they stop writing cards, and only after a final check that every card is in the computer do they throw the cards away.</div>
+    <p>Stripe Billing stored each customer's subscriptions as a list inside the customer record. That was sensible at first: "each Customer object had, at most, one subscription". As customers gained many, "any changes to a customer's subscriptions meant updating the entire Customer record". The fix was to give subscriptions their own table.</p>
+    <p>The hard part was doing it to <strong>hundreds of millions</strong> of records behind a payments API that can't stop. Copying one at a time, at a second each, 100 million would take "over three years".</p>
+    <p>Stripe did it in <strong>four phases</strong>: write to both stores; switch reads to the new one, comparing results with the old on real requests; switch writes to the new one only; delete the old data. Existing records were found from database snapshots offline and copied with a parallel job. The old field was made to raise an error, so any remaining use was found loudly. Comparisons alerted the team "as soon as a single piece of data was inconsistent in production".</p>
+    <h3>Timeline</h3>
+    <div class="table-scroll"><table class="timeline">
+      <thead><tr><th>When</th><th>What happened</th></tr></thead>
       <tbody>
-        <tr><td>Stop the world</td><td>Take the API down, copy everything, switch, bring it back</td><td>Years of copying at that scale; even hours of billing downtime is unacceptable</td></tr>
-        <tr><td>One big switch</td><td>Copy in the background, then change every read and write in one release</td><td>One huge change with no way to check it on production data first</td></tr>
-        <tr><td>Online, in phases</td><td>Keep both stores in sync, move reads, then writes, then delete the old data</td><td>Chosen: each step is small, checked in production and reversible until the last</td></tr>
+        <tr><td>Early days</td><td>At most one subscription per customer, stored in the customer record.</td></tr>
+        <tr><td>Growth</td><td>Hundreds of millions of subscriptions; each change rewrites the whole customer.</td></tr>
+        <tr><td>Phase 1</td><td>Write to both stores; backfill existing records from snapshots.</td></tr>
+        <tr><td>Phase 2</td><td>Read from the new store, comparing with the old in production.</td></tr>
+        <tr><td>Phase 3</td><td>Write only to the new store; old field raises an error.</td></tr>
+        <tr><td>Phase 4</td><td>Final check that nothing is missing; old data deleted.</td></tr>
+        <tr><td>Feb 2017</td><td>Post published.</td></tr>
       </tbody>
-    </table>
+    </table></div>
+    <div class="ck-part"><strong>Part 2 · The decision</strong><span>The forces, the options, the choice, how it works and what happened.</span></div>
 
-    <h2 id="decision">4. The decision</h2>
+    <!-- 4 -->
+    <h2 id="forces">4. What forces shaped the decision?</h2>
+    <p>What Stripe had to balance.</p>
+    <p>Architects call these the <strong>forces</strong> on a decision: the qualities the system must have (cost, speed, reliability, ease of change), the constraints it can't escape, and the facts of the situation. A good decision names them first, because the same choice is right under one set of forces and wrong under another.</p>
+    <div class="callout"><strong>No downtime</strong>The API serves businesses' billing around the clock.</div>
+    <div class="callout"><strong>Correctness</strong>A lost or stale subscription means a wrong bill.</div>
+    <div class="callout"><strong>Scale</strong>Hundreds of millions of objects: a simple loop would take years.</div>
+    <div class="callout"><strong>A way back</strong>At every step until the old data is finally deleted.</div>
+
+    <!-- 5 -->
+    <h2 id="options">5. Which options were on the table?</h2>
+    <p>The options.</p>
+    <div class="table-scroll"><table class="ck-opt">
+      <thead><tr><th>Option</th><th>Good</th><th>Bad</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>Stop the world</td><td>Simple.</td><td>Years of copying at that scale; even hours of billing downtime is unacceptable.</td><td>Rejected.</td></tr>
+        <tr><td>One big switch</td><td>Copy in the background, then change everything in one release.</td><td>One huge change, not checked on real data first.</td><td>Rejected.</td></tr>
+        <tr><td>Online, in phases</td><td>Each step small, checked in production, reversible until the last.</td><td>Longer, and needs comparison tooling.</td><td>Chosen.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 6 -->
+    <h2 id="choice">6. What did they decide, and why?</h2>
+    <div class="ck-cause"><div class="r"><b>The choice</b>Four phases: dual write; read from the new store with production comparisons; write only to the new store; delete the old. Backfill from offline snapshots; make the old path fail loudly; never change more than a few hundred lines at once.</div><div class="t"><b>Why</b><ul><li>No downtime.</li><li>Each phase can be undone until the last.</li><li>Comparisons on real requests catch what tests miss.</li></ul></div><div class="t"><b>What they gave up</b><ul><li>Takes longer than one switch.</li><li>Two stores to keep in step for a while.</li><li>Needs comparison and backfill tooling.</li></ul></div></div>
+
+    <h3>The decision in detail</h3>
     <pre><code>Decision: Move subscriptions to their own table online, in four phases
 
 Context: Subscriptions live in an array on each Customer; hundreds of
@@ -3618,11 +3764,77 @@ Consequences:
   - Two stores and comparison code to run for the length of the migration
   - Every read and write path has to be found and changed, one by one</code></pre>
 
-    <h2 id="how">5. How it works</h2>
+
+    <!-- 7 -->
+    <h2 id="how">7. How does it work?</h2>
+    <p>The four phases, with the tools the post names at each step. Step through the animation.</p>
+    <ol><li><strong>Dual write.</strong> Every change goes to both the customer record and the new table.</li><li><strong>Backfill.</strong> Existing records found offline from snapshots, then copied in parallel.</li><li><strong>Read new, compare.</strong> Reads come from the new table; Scientist compares each with the old and alerts on any difference.</li><li><strong>Write new only.</strong> The old field raises an error if anything still uses it.</li><li><strong>Delete old.</strong> After a final check that nothing is missing.</li></ol>
+
+    <h3>How it works</h3>
     <p>The four phases, with the tools the post names at each step.</p>
     <div id="sc-main"></div>
 
-    <h2 id="code">6. The technique in code</h2>
+
+    <!-- 8 -->
+    <h2 id="results">8. What happened afterwards?</h2>
+    <p>What the post reports.</p>
+    <div class="table-scroll"><table class="ck-dmg">
+      <thead><tr><th>Area</th><th>What happened</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Migration</td><td>Subscriptions moved; the new table became the source of truth.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+        <tr><td>Comparisons</td><td>Alerted the team as soon as a single piece of data was inconsistent in production.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+        <tr><td>Change size</td><td>Never more than a few hundred lines of code at a time.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+        <tr><td>Final check</td><td>A job confirmed no subscription was missing before old data was removed.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+      </tbody>
+    </table></div>
+    <p><small><strong>Confirmed</strong>: stated by the organisation, in its own published material. <strong>Reported</strong>: by others, or claims not independently checked. <strong>Possible</strong>: expected, not measured. <strong>Illustrative</strong>: part of an invented example.</small></p>
+
+    <h3>Try it: the numbers</h3>
+    <ul>
+      <li><strong>Hundreds of millions</strong> of subscription objects.</li>
+      <li><strong>Over three years:</strong> the post's estimate for migrating 100 million objects one at a time, at one second each.</li>
+      <li><strong>A few hundred lines:</strong> "We never attempted to change more than a few hundred lines of code at one time."</li>
+    </ul>
+    <h3>Why the backfill can't be a simple loop</h3>
+    <p>Change the numbers and see how long copying takes. Stripe found the records to copy offline, from database snapshots processed with Hadoop and MapReduce jobs written in Scalding, then copied them with a multi-threaded job. The post doesn't give the number of workers, so this is illustrative.</p>
+    <div class="card widget" id="bf-lab">
+      <div class="ctl"><label for="bf-n">Records: <b id="bf-nv"></b></label><input type="range" id="bf-n" min="1" max="500" value="100"></div>
+      <div class="ctl"><label for="bf-t">Time per record: <b id="bf-tv"></b></label><input type="range" id="bf-t" min="1" max="1000" value="1000"></div>
+      <div class="ctl"><label for="bf-w">Parallel workers: <b id="bf-wv"></b></label><input type="range" id="bf-w" min="1" max="2000" value="1"></div>
+      <div id="bf-out"></div>
+      <div class="verdict" id="bf-v"></div>
+    </div>
+
+    <div class="ck-part"><strong>Part 3 · Would it work for you?</strong><span>When it fits, when to revisit it, how to get there and how to keep it on track.</span></div>
+
+    <!-- 9 -->
+    <h2 id="fit">9. When is this the right call, and when not?</h2>
+    <p>Architecture has no best practices, only trade-offs that fit a situation. These are the conditions under which this decision pays off, and the ones under which the opposite choice wins.</p>
+    <div class="ck-fit">
+      <div class="card yes"><h4>It fits when…</h4><ul><li><strong>The system can't stop.</strong> Online phases avoid downtime.</li><li><strong>Data is large.</strong> Offline backfill keeps load off production.</li><li><strong>Mistakes are costly (money, health, legal).</strong> Production comparisons catch them early.</li><li><strong>Many code paths read or write the data.</strong> Phases expose a missed path before it matters.</li></ul></div>
+      <div class="card no"><h4>Choose differently when…</h4><ul><li><strong>A short maintenance window is acceptable.</strong> A stop-the-world copy is far simpler.</li><li><strong>The data is small.</strong> A single, tested switch may do.</li><li><strong>You can't run old and new side by side.</strong> Comparisons need both.</li><li><strong>Nobody can build the comparison tooling.</strong> The safety comes from it.</li></ul></div>
+    </div>
+
+    <!-- 10 -->
+    <h2 id="revisit">10. When should the decision be revisited?</h2>
+    <div class="callout"><strong>How reversible is it?</strong><strong>Two-way until the last phase.</strong> Every phase before deleting the old data can be undone; deletion is the one-way door, so it comes last and after a final check.</div>
+    <p>Decisions are made with the facts of the day. Write down the signals that would change the answer, so the team revisits the decision when they appear instead of defending it out of habit.</p>
+    <div class="table-scroll"><table class="ck-rev">
+      <thead><tr><th>Signal to watch</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>Comparisons show mismatches.</td><td>Stop advancing; find the missed path.</td></tr>
+        <tr><td>Dual writes slow the system.</td><td>Speed up the backfill or the phase change.</td></tr>
+        <tr><td>A phase drags on for months.</td><td>Plan the next step; long double-running costs.</td></tr>
+        <tr><td>Old code paths still called.</td><td>Make them fail loudly to find them.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 11 -->
+    <h2 id="migrate">11. How do you get there safely?</h2>
+    <p>The pattern, step by step, with the code below.</p>
+    <ol><li><strong>Write both.</strong> Every write goes to old and new.</li><li><strong>Backfill.</strong> Copy existing records, offline where possible.</li><li><strong>Read new, compare.</strong> Serve from new; compare with old on real requests; alert on mismatch.</li><li><strong>Write new only.</strong> Make the old path raise an error.</li><li><strong>Verify and delete.</strong> Check nothing is missing; then delete the old data.</li></ol>
+
+    <h3>The technique in code</h3>
     <p>A small store that moves subscriptions from an array on each customer to their own table. One update path is missed during dual writing, as happens in real migrations; the comparison catches it before reads switch. The program was run in all three languages; each prints the output below it.</p>
 <pre><code class="python">class SubscriptionStore:
     &quot;&quot;&quot;Moves subscriptions from an array on each customer (old) to their own table (new), in four phases.&quot;&quot;&quot;
@@ -3881,45 +4093,125 @@ public class Main {
 3 write new: cus_2 -&gt; sub_b:basic | old store still says sub_b:pro
 4 old removed: old store has 0 customers | cus_4 -&gt; sub_d:pro</code></pre>
 
-    <h2 id="numbers">7. The numbers</h2>
-    <ul>
-      <li><strong>Hundreds of millions</strong> of subscription objects.</li>
-      <li><strong>Over three years:</strong> the post's estimate for migrating 100 million objects one at a time, at one second each.</li>
-      <li><strong>A few hundred lines:</strong> "We never attempted to change more than a few hundred lines of code at one time."</li>
-    </ul>
-    <h3>Why the backfill can't be a simple loop</h3>
-    <p>Change the numbers and see how long copying takes. Stripe found the records to copy offline, from database snapshots processed with Hadoop and MapReduce jobs written in Scalding, then copied them with a multi-threaded job. The post doesn't give the number of workers, so this is illustrative.</p>
-    <div class="card widget" id="bf-lab">
-      <div class="ctl"><label for="bf-n">Records: <b id="bf-nv"></b></label><input type="range" id="bf-n" min="1" max="500" value="100"></div>
-      <div class="ctl"><label for="bf-t">Time per record: <b id="bf-tv"></b></label><input type="range" id="bf-t" min="1" max="1000" value="1000"></div>
-      <div class="ctl"><label for="bf-w">Parallel workers: <b id="bf-wv"></b></label><input type="range" id="bf-w" min="1" max="2000" value="1"></div>
-      <div id="bf-out"></div>
-      <div class="verdict" id="bf-v"></div>
+
+    <!-- 12 -->
+    <h2 id="verify">12. How do you keep the architecture on track?</h2>
+    <p>Architects call automated checks like these <strong>fitness functions</strong>: they tell you the system still has the qualities the decision was made for, so it doesn't drift back without anyone noticing. <strong>When</strong> says how often each check runs.</p>
+    <div class="table-scroll"><table class="ck-tests">
+      <thead><tr><th>Check</th><th>When</th><th>What it checks</th><th>Example for this case</th></tr></thead>
+      <tbody>
+        <tr><td>Production comparison</td><td>Every read in phase 2</td><td>Old and new return the same data.</td><td>Scientist alerts on a single mismatch.</td></tr>
+        <tr><td>Missing-record check</td><td>Before deletion</td><td>Every record exists in the new store.</td><td>A final Scalding job.</td></tr>
+        <tr><td>Old-path usage</td><td>Continuously in phase 3</td><td>Nothing still uses the old field.</td><td>The old field raises an error.</td></tr>
+        <tr><td>Change size</td><td>Every pull request</td><td>Small, reviewable changes.</td><td>A few hundred lines at most.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 13 -->
+    <h2 id="risks">13. What can go wrong, and how do you prevent it?</h2>
+    <p>What typically goes wrong with this approach, the early warning sign, and what prevents it.</p>
+    <div class="table-scroll"><table class="ck-risk">
+      <thead><tr><th>Risk</th><th>Warning sign</th><th>Prevention</th></tr></thead>
+      <tbody>
+        <tr><td>A missed write path</td><td>New store goes stale.</td><td>Production comparisons.</td></tr>
+        <tr><td>Backfill load</td><td>Production slows.</td><td>Find records offline from snapshots.</td></tr>
+        <tr><td>Deleting too early</td><td>Data lost.</td><td>Final completeness check; delete last.</td></tr>
+        <tr><td>Silent old-path use</td><td>Stale data served.</td><td>Make the old path fail loudly.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 14 -->
+    <h2 id="policies">14. Which policies should be enforced?</h2>
+    <p>A control is a mechanism; a policy is the rule that says it must exist, who owns it and how anyone knows it's working. Without the policy, controls drift.</p>
+    <div class="table-scroll"><table class="ck-pol">
+      <thead><tr><th>Policy (the rule)</th><th>Why</th><th>Owner</th><th>How it's checked</th></tr></thead>
+      <tbody>
+        <tr><td>Live data migrations run in phases, each reversible until deletion.</td><td>No downtime, a way back.</td><td>Architects</td><td>Migration plan review.</td></tr>
+        <tr><td>New data paths are compared with old ones on production reads before they're trusted.</td><td>Tests use imagined data.</td><td>Engineering</td><td>Comparison dashboards.</td></tr>
+        <tr><td>Old data is deleted only after an automated completeness check.</td><td>Deletion is one-way.</td><td>Data owner</td><td>Check result attached to the change.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 15 -->
+    <h2 id="roles">15. Who is responsible for what?</h2>
+    <div class="ck-roles">
+      <div class="card"><h4>Engineers</h4><ul><li>Find every read and write path; build comparisons.</li></ul></div>
+      <div class="card"><h4>Data owner</h4><ul><li>Approve each phase; sign off deletion.</li></ul></div>
+      <div class="card"><h4>Architects</h4><ul><li>Plan the phases and the way back.</li></ul></div>
     </div>
 
-    <h2 id="outcome">8. What happened</h2>
-    <p>The subscriptions moved, and the new table became the source of truth. The comparison did its job: "Scientist experiments alerted us as soon as a single piece of data was inconsistent in production." Each step was small enough to review and undo, and a final Scalding job confirmed that no subscription was missing from the new table before the old data was removed.</p>
+    <!-- 16 -->
+    <h2 id="selfcheck">16. Does this fit your system?</h2>
+    <div class="card widget ck-self" id="a13-self">
+      <p style="margin-top:0">Answer for a system you work on, or one you use. Each "no" shows what to do about it.</p>
+      <div id="a13-self-q"></div>
+      <div class="score" id="a13-self-s"></div>
+    </div>
+    <div class="ck-part"><strong>Part 4 · Make it stick</strong><span>Misunderstandings, takeaways, discussion, practice and sources.</span></div>
 
-    <h2 id="lessons">9. Lessons</h2>
-    <ul>
-      <li><strong>Move data in phases, not in one switch.</strong> Write both, read new, write new, delete old. Every phase before the last can be undone (<a href="../modules/30a-legacy-displacement.html">Module 30a</a>).</li>
-      <li><strong>Compare in production before you trust.</strong> Tests use the data you imagined; a comparison on live reads uses the data you have. This is dark launching applied to data.</li>
-      <li><strong>Missed code paths are the real risk.</strong> The dual-write phase is where a forgotten update path shows up, so make the comparison cover every read path.</li>
-      <li><strong>Make the old path fail loudly.</strong> Stripe made the old field raise an error if called, so any remaining use was found, not silently served stale data.</li>
-      <li><strong>Copy offline, verify twice.</strong> Finding the records from snapshots kept load off production; running the same job afterwards proved nothing was missed (<a href="../modules/23-distributed-data.html">Module 23</a>).</li>
-    </ul>
+    <!-- 17 -->
+    <h2 id="myths">17. Common misunderstandings</h2>
+    <div class="ck-myth"><div><b>Myth</b>"Big migrations need downtime."</div><div><b>Fact</b>Stripe moved hundreds of millions of records with none.</div></div>
+    <div class="ck-myth"><div><b>Myth</b>"Tests prove the new store is right."</div><div><b>Fact</b>Comparisons on real requests found what tests miss.</div></div>
+    <div class="ck-myth"><div><b>Myth</b>"A backfill is just a loop."</div><div><b>Fact</b>At one second each, 100 million would take over three years.</div></div>
+    <div class="ck-myth"><div><b>Myth</b>"Once reads switch, you're done."</div><div><b>Fact</b>Writes and deletion are separate phases, each checked.</div></div>
 
-    <h2 id="your-turn">10. Your turn</h2>
+    <!-- 18 -->
+    <h2 id="remember">18. Remember it</h2>
+    <div class="callout memory"><strong>Memory hook: "Both, new, only, gone"</strong>Write both, read new, write only new, then remove the old: each step checked and reversible until the last.</div>
+    <details class="hookx" open>
+      <summary>How this hook works: what “Both, new, only, gone” means</summary>
+      <h4>What the slogan means, phrase by phrase</h4>
+      <dl class="hookx-phrases">
+        <dt>“Both”</dt><dd>Dual write.</dd>
+        <dt>“new”</dt><dd>Read from the new store, compared.</dd>
+        <dt>“only”</dt><dd>Write only new.</dd>
+        <dt>“gone”</dt><dd>Delete old after a final check.</dd>
+      </dl>
+      <p class="hookx-why"><strong>Why this picture fits:</strong> Stripe moved hundreds of millions of subscriptions with no downtime.</p>
+      <h4>The story → the concept</h4>
+      <table class="hookx-map">
+        <thead><tr><th>The library catalogue</th><th>Stripe's subscriptions</th></tr></thead>
+        <tbody>
+          <tr><td>Recording loans on both</td><td>Dual writes</td></tr>
+          <tr><td>Checking computer against cards</td><td>Production comparisons</td></tr>
+          <tr><td>Stopping the cards</td><td>Writing only to the new table</td></tr>
+          <tr><td>Throwing cards away last</td><td>Deleting old data after a check</td></tr>
+        </tbody>
+      </table>
+      <h4>Watch it on an example</h4>
+      <ol class="hookx-trace">
+        <li>Write both.</li>
+        <li>Read new, compare.</li>
+        <li>Write new only, then delete old.</li>
+      </ol>
+      <h4>The trap it saves you from</h4>
+      <p>Switching everything at once and hoping tests caught everything.</p>
+      <h4>It still works when…</h4>
+      <p>It's a move to a new database: same four phases.</p>
+    </details>
+    <h3>Key takeaways</h3>
+    <ol><li>Move data in phases, not in one switch.</li><li>Compare in production before you trust.</li><li>Missed code paths are the real risk.</li><li>Make the old path fail loudly.</li><li>Copy offline, verify twice.</li></ol>
+
+    <!-- 19 -->
+    <h2 id="discuss">19. Questions to discuss</h2>
+    <p>For a team discussion, a study group or an interview. Think of your own answer before opening the model answer.</p>
+    <details class="ck-q"><summary>How would you move a busy table's data to a new structure without downtime?</summary><p>Write to both, backfill, read from the new with production comparisons, write only to the new, then delete the old after a completeness check; each phase reversible until the last.</p></details>
+    <details class="ck-q"><summary>Why compare on production reads?</summary><p>Tests use the data you imagined; production uses the data you have.</p></details>
+    <details class="ck-q"><summary>Why make the old field raise an error?</summary><p>So remaining uses are found loudly instead of serving stale data.</p></details>
+    <details class="ck-q"><summary>Why backfill from snapshots?</summary><p>To keep load off the production database.</p></details>
+
+    <!-- 20 -->
+    <h2 id="practice">20. Try it yourself</h2>
+    <p>About 30 minutes, with your own system's facts, a notebook or a spreadsheet.</p>
     <ol class="lab">
-      <li><strong>Plan the phases (10 min).</strong> Pick a field you'd like to move to its own table. Write what each of the four phases changes, and how you'd undo it.</li>
-      <li><strong>List the paths (10 min).</strong> Find every place that reads or writes it. Which one is most likely to be missed?</li>
-      <li><strong>Design the comparison (10 min).</strong> What exactly would you compare, and what would you do with a mismatch at 3 a.m.?</li>
+      <li><strong>Plan the phases (10 min).</strong> Pick a field to move to its own table. Write what each phase changes and how you'd undo it.</li>
+      <li><strong>List the paths (10 min).</strong> Find every place that reads or writes it. Which is most likely to be missed?</li>
+      <li><strong>Design the comparison (10 min).</strong> What would you compare, and what would you do with a mismatch at 3 a.m.?</li>
     </ol>
-    <div class="callout tip"><strong>Say it in the interview</strong><ul>
-      <li><strong>"How would you migrate a large table with no downtime?"</strong> In four phases: dual-write and backfill, then compare old and new reads in production and switch reads, then switch writes, then delete the old data. Stripe moved hundreds of millions of subscriptions this way, with each step small and reversible.</li>
-    </ul></div>
 
-    <h2 id="quiz">11. Check yourself</h2>
+    <!-- 21 -->
+    <h2 id="quiz">21. Check yourself</h2>
     <div class="card">
       <div class="quiz-q" data-answer="New and updated subscriptions go to both stores, and a backfill copies the rest">
         <p>What happens in the first phase, dual writing?</p>
@@ -3938,15 +4230,22 @@ public class Main {
       </div>
     </div>
 
-    <h2 id="sources">12. Sources and further reading</h2>
-    <table>
-      <thead><tr><th>Source</th><th>Why</th></tr></thead>
+    <!-- 22 -->
+    <h2 id="sources">22. Sources, and how sure we are</h2>
+    <div class="table-scroll"><table class="ck-src">
+      <thead><tr><th>Source</th><th>Kind</th><th>Why read it</th></tr></thead>
       <tbody>
-        <tr><td><a href="https://stripe.com/blog/online-migrations" target="_blank" rel="noopener">Online migrations at scale</a> (Stripe)</td><td>The original post: every fact on this page.</td></tr>
-        <tr><td><a href="https://github.com/github/scientist" target="_blank" rel="noopener">Scientist</a> (GitHub)</td><td>The library Stripe used to compare old and new code paths in production.</td></tr>
-        <tr><td><a href="../modules/30a-legacy-displacement.html">Module 30a: Legacy modernization</a></td><td>Dark launching, canaries and transitional architecture.</td></tr>
+        <tr><td><a href="https://stripe.com/blog/online-migrations" target="_blank" rel="noopener">Online migrations at scale</a> (Stripe)</td><td>Source</td><td>The original post: every fact on this page.</td></tr>
+        <tr><td><a href="https://github.com/github/scientist" target="_blank" rel="noopener">Scientist</a> (GitHub)</td><td>Source</td><td>The library Stripe used to compare old and new code paths in production.</td></tr>
+        <tr><td><a href="../modules/30a-legacy-displacement.html">Module 30a: Legacy modernization</a></td><td>Source</td><td>Dark launching, canaries and transitional architecture.</td></tr>
       </tbody>
-    </table>
+    </table></div>
+    <h3>How sure are we?</h3>
+    <div class="ck-sure">
+      <div class="card"><h4>Confirmed by the organisation or records</h4><ul><li>All facts and quotes: Stripe's post (February 2017).</li></ul></div>
+      <div class="card"><h4>Reported by researchers or press</h4><ul><li>Nothing beyond Stripe's own post is used.</li></ul></div>
+      <div class="card"><h4>Not known</h4><ul><li>How long each phase took; the demo data and code here are invented.</li></ul></div>
+    </div>
     <nav class="pager">
       <a href="12-india-us-health-data.html"><small>Previous case</small>← C12 · Health data across India and the US</a>
       <a class="next" href="14-github-rails-upgrade.html"><small>Next case</small>C14 · GitHub: upgrading Rails on a live app →</a>
@@ -4008,7 +4307,22 @@ public class Main {
   }
   ["bf-n", "bf-t", "bf-w"].forEach((id) => $(id).addEventListener("input", bf));
   bf();
-  Viz.tour("#tour", [{"el": "#situation", "title": "1 · The situation", "text": "The company, the system and the pressure that forced a decision."}, {"el": "#drivers", "title": "2 · What mattered", "text": "The drivers the decision had to satisfy."}, {"el": "#decision", "title": "3 · The decision", "text": "What was chosen, recorded like an ADR."}, {"el": "#how", "title": "4 · How it works", "text": "The mechanism, animated step by step."}, {"el": "#numbers", "title": "5 · The numbers", "text": "Change the facts and see whether the decision still holds."}, {"el": "#lessons", "title": "6 · Lessons", "text": "What carries over to your own systems."}, {"el": "#quiz", "title": "7 · Check yourself", "text": "A short quiz; missed questions come back in your review deck."}]);
+
+  (function () {
+    const D = [{"q": "Can your data be written to old and new at once?", "a": "Add dual writes before anything else."}, {"q": "Can you compare old and new on real requests?", "a": "Build a comparison (for example with a library like Scientist)."}, {"q": "Do you know every place that reads or writes the data?", "a": "List them; the missed one is the risk."}, {"q": "Can every phase be undone except deletion?", "a": "Plan a way back for each."}, {"q": "Is there a completeness check before deletion?", "a": "Add an automated one."}], q = $("a13-self-q"), s = $("a13-self-s"), got = {};
+    q.innerHTML = D.map((it, k) => `<div class="row"><span>${it.q}</span><span class="seg"><button type="button" data-k="${k}" data-v="1" aria-pressed="false">Yes</button><button type="button" data-k="${k}" data-v="0" aria-pressed="false">No</button></span></div><div class="adv" id="a13-self-a${k}" hidden>${it.a}</div>`).join("");
+    q.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      const k = +b.dataset.k, yes = b.dataset.v === "1";
+      q.querySelectorAll(`button[data-k="${k}"]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      $("a13-self-a" + k).hidden = yes; got[k] = yes;
+      const n = Object.keys(got).length, y = Object.values(got).filter(Boolean).length;
+      s.textContent = n < D.length ? `${n} of ${D.length} answered` :
+        (y === D.length ? "All yes: this decision's conditions hold for your system." :
+         `${D.length - y} gap${D.length - y > 1 ? "s" : ""} found. Start with the first "no": the list is in priority order.`);
+    });
+  })();
+  Viz.tour("#tour", [{"el": "#summary", "title": "1 · In one minute", "text": "The whole case in a few lines."}, {"el": "#forces", "title": "2 · The forces", "text": "What the decision had to balance."}, {"el": "#choice", "title": "3 · The decision", "text": "What was chosen, and the decision record."}, {"el": "#how", "title": "4 · How it works", "text": "The mechanism, animated step by step."}, {"el": "#fit", "title": "5 · When it fits", "text": "Change the facts and see whether the decision still holds."}, {"el": "#selfcheck", "title": "6 · Your system", "text": "Check the conditions against your own system."}]);
 })();
 </script>
 </body>
