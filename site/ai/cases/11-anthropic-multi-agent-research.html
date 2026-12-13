@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>C11 · Anthropic: a multi-agent research system — InterviewKata AI engineering</title>
-<meta name="description" content="Case study: a lead agent with parallel subagents beat one agent by 90.2% on broad research, at about 15x a chat's tokens. When the supervisor pattern pays.">
+<meta name="description" content="How Anthropic built a multi-agent research system: a lead agent and parallel subagents. Results, token cost, what went wrong, tests and when to use it.">
 <!-- seo:start -->
 <link rel="canonical" href="https://interviewkata.com/ai/cases/11-anthropic-multi-agent-research.html">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="InterviewKata">
 <meta property="og:title" content="C11 · Anthropic: a multi-agent research system — InterviewKata AI engineering">
-<meta property="og:description" content="Case study: a lead agent with parallel subagents beat one agent by 90.2% on broad research, at about 15x a chat's tokens. When the supervisor pattern pays.">
+<meta property="og:description" content="How Anthropic built a multi-agent research system: a lead agent and parallel subagents. Results, token cost, what went wrong, tests and when to use it.">
 <meta property="og:url" content="https://interviewkata.com/ai/cases/11-anthropic-multi-agent-research.html">
 <meta property="og:image" content="https://interviewkata.com/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
 <meta property="og:image:alt" content="InterviewKata: coding patterns, system design and AI engineering interview prep">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="C11 · Anthropic: a multi-agent research system — InterviewKata AI engineering">
-<meta name="twitter:description" content="Case study: a lead agent with parallel subagents beat one agent by 90.2% on broad research, at about 15x a chat's tokens. When the supervisor pattern pays.">
+<meta name="twitter:description" content="How Anthropic built a multi-agent research system: a lead agent and parallel subagents. Results, token cost, what went wrong, tests and when to use it.">
 <meta name="twitter:image" content="https://interviewkata.com/assets/og-image.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"InterviewKata","item":"https://interviewkata.com/"},{"@type":"ListItem","position":2,"name":"AI engineering","item":"https://interviewkata.com/ai/"},{"@type":"ListItem","position":3,"name":"C11 · Anthropic: a multi-agent research system","item":"https://interviewkata.com/ai/cases/11-anthropic-multi-agent-research.html"}]}</script>
 <!-- seo:end -->
@@ -3493,6 +3493,46 @@ html.iks-open { overflow: hidden; }
   #ma-out { margin-top: 12px; }
   @media (max-width: 560px) { .q2 { grid-template-columns: 1fr; } }
   pre.out { font-size: .82rem; }
+
+  .ck-parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin: 14px 0 6px; }
+  .ck-parts .card { margin: 0; padding: 12px 14px; }
+  .ck-parts h4 { margin: 0 0 4px; font-size: .9rem; }
+  .ck-parts ol { margin: 0; padding-left: 20px; font-size: .86rem; }
+  .ck-part { margin: 40px 0 0; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 6px; }
+  .ck-part strong { display: block; font-size: 1.02rem; } .ck-part span { font-size: .88rem; }
+  .ck-card { display: grid; grid-template-columns: 150px 1fr; gap: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .ck-card dt, .ck-card dd { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .ck-card dt { font-weight: 700; background: var(--surface); }
+  .ck-card dt:last-of-type, .ck-card dd:last-of-type { border-bottom: 0; }
+  .ck-words dt { font-weight: 700; margin-top: 8px; } .ck-words dd { margin: 2px 0 0 0; }
+  .ck-cause { display: grid; gap: 8px; margin: 10px 0; }
+  .ck-cause > div { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); }
+  .ck-cause .t { background: var(--surface); } .ck-cause .r { background: var(--warm-soft); border-color: var(--warm); }
+  .ck-cause b { display: block; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+  ol.ck-whys { list-style: none; padding: 0; margin: 10px 0; }
+  ol.ck-whys li { position: relative; padding: 8px 12px 8px 44px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 8px; }
+  ol.ck-whys li::before { content: counter(list-item); position: absolute; left: 10px; top: 8px; width: 24px; height: 24px; border-radius: 50%;
+    background: var(--accent); color: #fff; font: 700 .8rem/24px var(--sans); text-align: center; }
+  ol.ck-whys li:not(:last-child)::after { content: "↓"; position: absolute; left: 18px; bottom: -19px; font-weight: 700; color: var(--accent); }
+  ol.ck-whys li:last-child { border-color: var(--warm); background: var(--warm-soft); }
+  ol.ck-whys q { display: block; font-weight: 700; quotes: none; }
+  .ck-st { font: 700 .74rem var(--sans); padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+  .ck-st.c { background: var(--warm-soft); } .ck-st.r { background: var(--accent-soft); } .ck-st.p, .ck-st.n { background: var(--surface); border: 1px solid var(--line); }
+  .ck-debug h4 { margin: 14px 0 4px; } .ck-debug ol { margin-top: 0; }
+  .ck-ctl h4 { margin: 14px 0 4px; } .ck-ctl ol { margin-top: 0; }
+  .ck-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+  .ck-roles .card { margin: 0; } .ck-roles h4 { margin: 0 0 6px; } .ck-roles ul { margin: 0; padding-left: 18px; font-size: .9rem; }
+  .ck-self .row { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .ck-self .adv { font-size: .86rem; background: var(--warm-soft); padding: 6px 10px; border-radius: 8px; margin: 4px 0; }
+  .ck-self .score { font-weight: 700; margin-top: 10px; }
+  .ck-myth { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; overflow: hidden; }
+  .ck-myth > div { padding: 8px 12px; } .ck-myth > div:first-child { background: var(--warm-soft); } .ck-myth > div:last-child { background: var(--green-soft); }
+  .ck-myth b { display: block; font-size: .76rem; text-transform: uppercase; letter-spacing: .04em; }
+  details.ck-q { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+  details.ck-q summary { font-weight: 700; cursor: pointer; }
+  .ck-sure { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .ck-sure .card { margin: 0; } .ck-sure h4 { margin: 0 0 6px; } .ck-sure ul { margin: 0; padding-left: 18px; font-size: .88rem; }
+  @media (max-width: 640px) { .ck-card, .ck-myth { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body data-track="ai">
@@ -3517,31 +3557,41 @@ html.iks-open { overflow: hidden; }
   <aside class="toc">
     <h4>On this page</h4>
     <ol>
-      <li><a href="#situation">1. The situation</a></li>
-      <li><a href="#decision">2. What they built, and what it achieved</a></li>
-      <li><a href="#how">3. How it works</a></li>
-      <li><a href="#code">4. The trade-off in code</a></li>
-      <li><a href="#numbers">5. Try it: is a team worth it?</a></li>
-      <li><a href="#outcome">6. What went wrong on the way</a></li>
-      <li><a href="#lessons">7. Lessons: when the supervisor pattern pays</a></li>
-      <li><a href="#yourturn">8. Your turn</a></li>
-      <li><a href="#check">9. Check yourself</a></li>
-      <li><a href="#sources">10. Sources and further reading</a></li>
+      <li><a href="#summary">1. The case in one minute</a></li>
+      <li><a href="#words">2. Words you need first</a></li>
+      <li><a href="#happened">3. What happened?</a></li>
+      <li><a href="#problem">4. What problem were they solving?</a></li>
+      <li><a href="#options">5. Which options did they have?</a></li>
+      <li><a href="#choice">6. What did they choose, and why?</a></li>
+      <li><a href="#how">7. How does it work?</a></li>
+      <li><a href="#results">8. What were the results?</a></li>
+      <li><a href="#debug">9. How do you debug it when it goes wrong?</a></li>
+      <li><a href="#tests">10. Which tests keep it working?</a></li>
+      <li><a href="#risks">11. What can go wrong, and how do you prevent it?</a></li>
+      <li><a href="#policies">12. Which policies should be enforced?</a></li>
+      <li><a href="#roles">13. Who is responsible for what?</a></li>
+      <li><a href="#selfcheck">14. Are you ready to do this?</a></li>
+      <li><a href="#myths">15. Common misunderstandings</a></li>
+      <li><a href="#remember">16. Remember it</a></li>
+      <li><a href="#discuss">17. Questions to discuss</a></li>
+      <li><a href="#practice">18. Try it yourself</a></li>
+      <li><a href="#quiz">19. Check yourself</a></li>
+      <li><a href="#sources">20. Sources, and how sure we are</a></li>
     </ol>
   </aside>
 
   <main>
     <div class="eyebrow">AI engineering · Case study 11 · AI in the real world</div>
     <h1>Anthropic: a multi-agent research system</h1>
-    <p class="lede">When Claude's Research feature answers a broad question, it doesn't use one agent. A lead agent plans the research, starts several subagents that search in parallel, each in its own context window, and then writes the answer from their findings. In June 2025 Anthropic published how they built it, with numbers: a large gain over a single agent, a large token bill, and a list of ways early versions went wrong. It's the clearest public evidence for when the supervisor architecture pays.</p>
+    <p class="lede">When Claude's Research feature answers a broad question, a lead agent plans the work and several helper agents search in parallel. Anthropic published how they built it: much better answers, a much bigger token bill, and a list of early mistakes. This case explains, in plain words, the problem, the design, the results and when this pattern is worth it.</p>
     <!-- listen:start -->
     <section class="listen" aria-label="Listen to this page as a conversation">
       <div class="lc">
         <button type="button" class="lc-play" aria-label="Play the conversation"><span class="lc-ico" aria-hidden="true"></span><span class="lc-lbl">Listen</span></button>
         <div class="lc-mid">
-          <div class="lc-title">A 2-minute conversation: Sam asks, Priya explains</div>
-          <div class="lc-bar" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="128" aria-valuenow="0" tabindex="0"><span></span></div>
-          <div class="lc-meta"><span class="lc-time">0:00 / 2:08</span><span class="lc-note"></span></div>
+          <div class="lc-title">A 8-minute conversation: Sam asks, Priya explains</div>
+          <div class="lc-bar" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="505" aria-valuenow="0" tabindex="0"><span></span></div>
+          <div class="lc-meta"><span class="lc-time">0:00 / 8:24</span><span class="lc-note"></span></div>
         </div>
         <div class="lc-tools">
           <button type="button" class="lc-back" aria-label="Back 10 seconds">−10s</button>
@@ -3552,50 +3602,144 @@ html.iks-open { overflow: hidden; }
       <div class="lc-panel" hidden>
         <div class="lc-opts"><label><input type="checkbox" class="lc-follow" checked> Follow along on the page</label><label><input type="checkbox" class="lc-asks" checked> Pause on “your turn” questions</label></div>
         <ol class="lc-lines">
-        <li data-i="0" class="ln-S"><b>Sam</b> Is there real evidence that multiple agents beat one?</li>
-        <li data-i="1" class="ln-P"><b>Priya</b> For one kind of work, yes. In June twenty twenty-five Anthropic described how Claude's Research feature works: a lead agent plans, starts several subagents that search in parallel, each in its own context window, and writes the answer from their findings.</li>
-        <li data-i="2" class="ln-S"><b>Sam</b> What did it achieve?</li>
-        <li data-i="3" class="ln-P"><b>Priya</b> It beat a single agent by ninety point two percent on their internal research evaluation. But agents use about four times the tokens of a chat, and the multi-agent system about fifteen times. On one benchmark, token usage alone explained eighty percent of the difference in performance. Parallel searching cut research time by up to ninety percent on complex questions. They say it fits breadth-first questions with many independent directions, and only high-value tasks.</li>
-        <li data-i="4" class="ln-S"><b>Sam</b> How does it work step by step?</li>
-        <li data-i="5" class="ln-P"><b>Priya</b> The lead thinks through its approach and saves the plan to memory. It gives each subagent an objective, an output format, and guidance on tools and sources. The subagents search in parallel in their own windows and return summaries. The lead decides whether to dig further, writes the report, and a citation step attaches sources.</li>
-        <li data-i="6" class="ln-S"><b>Sam</b> And the demo?</li>
-        <li data-i="7" class="ln-P"><b>Priya</b> A model with illustrative numbers. For a simple fact, the team is slower and costs two and a half times the tokens. For broad research, one agent answers four of eight sub-questions before its window fills; the team answers all eight, faster, for about one point seven times the tokens.</li>
-        <li data-i="8" class="ln-P ask"><b>Priya</b> Your turn. Early versions spawned fifty subagents for a simple question. What fixed it?</li>
-        <li data-i="9" class="ln-P"><b>Priya</b> Telling the lead to scale effort to the question. A simple fact needs one agent and a few tool calls.</li>
-        <li data-i="10" class="ln-S"><b>Sam</b> What should I take from it?</li>
-        <li data-i="11" class="ln-P"><b>Priya</b> Use a supervisor for breadth: research, multi-angle review, surveys. Not for coupled work, where the next case applies. Budget for the tokens. Brief subagents like a manager would. And treat subagents as a way to keep each search out of the lead's context.</li>
+        <li data-i="0" class="ln-S"><b>Sam</b> Today's case: Anthropic: a multi-agent research system. We'll take it question by question, in plain words.</li>
+        <li data-i="1" class="ln-P"><b>Priya</b> And if a term is new, we explain it first.</li>
+        <li data-i="2" class="ln-S"><b>Sam</b> The one-minute version?</li>
+        <li data-i="3" class="ln-P"><b>Priya</b> Anthropic built Claude's Research feature as a team of AI agents: a lead agent plans the research, starts several subagents that search in parallel, each with its own working memory, and writes the answer from what they find. 90.2% better than a single agent on Anthropic's internal research evaluation; up to 90% less time for complex queries; about 15 times the tokens of a chat.</li>
+        <li data-i="4" class="ln-S"><b>Sam</b> And the key point?</li>
+        <li data-i="5" class="ln-P"><b>Priya</b> Split broad work into independent parts, give each to an agent with its own context, and pay for it only when the better answer is worth it.</li>
+        <li data-i="6" class="ln-S"><b>Sam</b> Which words do we need?</li>
+        <li data-i="7" class="ln-P"><b>Priya</b> AI agent: An AI that works through a task step by step, using tools like web search. Multi-agent system: Several agents working together. Subagent: A helper agent given one part of the job, which reports back a summary. Context window: The amount of text an AI can keep in mind at once.</li>
+        <li data-i="8" class="ln-S"><b>Sam</b> So what happened?</li>
+        <li data-i="9" class="ln-P"><b>Priya</b> A newspaper editor gets a big story: who sits on the boards of every company in this industry? Instead of one reporter phoning everyone in turn, the editor splits the list, briefs five reporters clearly on what to find and how to report back, and writes the article from their notes. It's faster and better, but five reporters cost five salaries, so the editor only does it for stories that matter.</li>
+        <li data-i="10" class="ln-S"><b>Sam</b> And in reality?</li>
+        <li data-i="11" class="ln-P"><b>Priya</b> Research questions such as find all the board members of the companies in this sector have many independent leads. One agent working through them in order runs out of working memory and time: it has to hold every search result while deciding where to look next. So Anthropic built a team. A lead agent (Claude Opus 4) plans the research and starts subagents (Claude Sonnet 4) that search in parallel, each in its own context window, and return condensed findings.</li>
+        <li data-i="12" class="ln-S"><b>Sam</b> What problem were they solving?</li>
+        <li data-i="13" class="ln-P"><b>Priya</b> Broad research with many independent leads. Too much for one context window: One agent must hold every result at once. Too slow in sequence: Following leads one at a time takes a long time. Many directions at once: The right answer needs exploring several paths in parallel.</li>
+        <li data-i="14" class="ln-S"><b>Sam</b> What were the options?</li>
+        <li data-i="15" class="ln-P"><b>Priya</b> One agent, one context. Good: Simple; cheaper; all decisions in one place. Bad: Runs out of context and time on broad questions. Lead agent with parallel subagents. Good: Each part gets fresh context; faster; better on broad questions. Bad: About 15 times the tokens of a chat; coordination problems. Many agents talking freely to each other. Good: Flexible. Bad: Hard to control; excessive messages.</li>
+        <li data-i="16" class="ln-S"><b>Sam</b> What did they choose, and why?</li>
+        <li data-i="17" class="ln-P"><b>Priya</b> A supervisor pattern: a lead agent plans, scales effort to the question, briefs subagents in detail, runs them in parallel, and writes the final answer from their condensed findings.</li>
+        <li data-i="18" class="ln-P"><b>Priya</b> Why: Breadth-first research has many independent directions, Separate context windows let each subagent explore without overflowing the lead's and Parallel work cut time by up to 90% for complex queries.</li>
+        <li data-i="19" class="ln-S"><b>Sam</b> And what did they give up?</li>
+        <li data-i="20" class="ln-P"><b>Priya</b> About 15 times the tokens of a chat: only worth it for high-value tasks and Coordination failures: duplicated work, over-spawning.</li>
+        <li data-i="21" class="ln-S"><b>Sam</b> How does it work?</li>
+        <li data-i="22" class="ln-P"><b>Priya</b> Plan. The lead agent reads the question and decides how much effort it needs: a simple fact needs one agent and 3–10 tool calls; complex research may need more than 10 subagents. Brief. Each subagent gets an objective, an output format, guidance on tools and sources, and boundaries. Search in parallel. Subagents work at the same time, each using tools in parallel, in their own context windows. Condense. Each returns a summary of findings, not raw results. Write and cite. The lead writes the answer; a citation step links claims to sources.</li>
+        <li data-i="23" class="ln-S"><b>Sam</b> What were the results?</li>
+        <li data-i="24" class="ln-P"><b>Priya</b> Quality: 90.2% better than single-agent Opus 4 on the internal research evaluation. Speed: Up to 90% less research time for complex queries. Cost: About 15 times the tokens of a chat (agents alone about 4 times ). What drives results: Three factors explained 95% of BrowseComp performance; token usage alone 80%.</li>
+        <li data-i="25" class="ln-S"><b>Sam</b> How do you debug it when it goes wrong?</li>
+        <li data-i="26" class="ln-P"><b>Priya</b> Common failures in multi-agent systems, and how Anthropic dealt with them: Too many agents: Symptom: 50 subagents for a simple question. Duplicated or missing work: Symptom: two subagents research the same thing. Wrong paths: Symptom: agents misuse tools. Endless searching: Symptom: agents hunt for sources that don't exist or message each other excessively. One failure derails a long run: Fix: checkpoints, resuming from failures, and deployments that don't break running agents.</li>
+        <li data-i="27" class="ln-S"><b>Sam</b> Which tests keep it working?</li>
+        <li data-i="28" class="ln-P"><b>Priya</b> Small evaluation set early, from the start: About 20 real queries, checked on every change. Outcome-based grading, every change: Judge the final answer, not the exact path the agents took. LLM judge, every change: Score accuracy, citations, completeness and efficiency from 0.0 to 1.0. Human testing, regularly: People look for problems the judge misses.</li>
+        <li data-i="29" class="ln-S"><b>Sam</b> What can go wrong, and how do you prevent it?</li>
+        <li data-i="30" class="ln-P"><b>Priya</b> Token bill. Watch for: Costs far above a chat. Prevent it: Use only for high-value, broad questions; scale effort. Over-spawning. Watch for: Many agents for simple questions. Prevent it: Explicit effort guidance. Duplicated work. Watch for: Overlapping findings. Prevent it: Detailed, non-overlapping briefs. Low-quality sources. Watch for: Content farms in citations. Prevent it: Source guidance; human testing.</li>
+        <li data-i="31" class="ln-S"><b>Sam</b> And the policies behind those?</li>
+        <li data-i="32" class="ln-P"><b>Priya</b> A control is a mechanism; a policy says it must exist, who owns it and how you check. For example: Multi-agent designs are used only where the task splits into independent parts and the value justifies the cost. Every subagent brief includes objective, output format, tools and sources, and boundaries. Agent systems have an evaluation set graded on outcomes, with regular human testing.</li>
+        <li data-i="33" class="ln-S"><b>Sam</b> Who is responsible for what?</li>
+        <li data-i="34" class="ln-P"><b>Priya</b> AI engineers: Design the lead's planning and briefs. Product owners: Decide which questions are worth the cost. Platform team: Monitor tokens and reliability; safe deployments. Human testers: Find quality problems judges miss.</li>
+        <li data-i="35" class="ln-S"><b>Sam</b> Am I ready to do this?</li>
+        <li data-i="36" class="ln-P"><b>Priya</b> Use the checklist on the page; each no tells you what to fix. Start with the first question: Does your task split into independent parts?</li>
+        <li data-i="37" class="ln-S"><b>Sam</b> Common misunderstandings?</li>
+        <li data-i="38" class="ln-P"><b>Priya</b> More agents are always better. Early versions spawned 50 for simple questions. Multi-agent is the modern way to build everything. It suits broad, independent work. It's better because the agents are smarter. Token usage alone explained 80% of the performance difference: more agents spend more effort.</li>
+        <li data-i="39" class="ln-S"><b>Sam</b> The memory hook?</li>
+        <li data-i="40" class="ln-P"><b>Priya</b> Split for breadth, pay for depth. Use a lead and parallel subagents when work splits into independent parts and the answer is worth about 15 times the tokens.</li>
+        <li data-i="41" class="ln-S"><b>Sam</b> A question to discuss?</li>
+        <li data-i="42" class="ln-P"><b>Priya</b> Why does a team of agents beat one agent on research? Think about it, then open the model answer on the page.</li>
+        <li data-i="43" class="ln-S"><b>Sam</b> And to practise?</li>
+        <li data-i="44" class="ln-P"><b>Priya</b> About 40 minutes. Classify tasks. List five AI tasks you know; mark each as independent parts or coupled. Write a brief. For one independent task, write a subagent brief with objective, format, tools and boundaries. Cost it. Estimate tokens for one agent vs a lead plus four subagents; is the better answer worth it? Plan evaluation. Write five test questions and how you'd grade outcomes.</li>
         </ol>
       </div>
-      <script type="application/json" class="lc-data">{"src": "https://sunil-bodeddula-pro.github.io/notebook-audio/ai/cases/11-anthropic-multi-agent-research.ogg?v=107da96f82", "dur": 128.1, "names": {"S": "Sam", "P": "Priya"}, "lines": [["S", "Is there real evidence that multiple agents beat one?", 0.0, 3.52, "", 0, "Is there real evidence that multiple agents beat one?"], ["P", "For one kind of work, yes. In June twenty twenty-five Anthropic described how Claude's Research feature works: a lead agent plans, starts several subagents that search in parallel, each in its own context window, and writes the answer from their findings.", 3.84, 19.82, "", 0, "For one kind of work, yes. In June twenty twenty-five Anthropic described how Claude's Research feature works: a lead agent plans, starts several subagents that search in parallel, each in its own context window, and writes the answer from their findings."], ["S", "What did it achieve?", 20.57, 21.96, "decision", 0, "What did it achieve?"], ["P", "It beat a single agent by ninety point two percent on their internal research evaluation. But agents use about four times the tokens of a chat, and the multi-agent system about fifteen times. On one benchmark, token usage alone explained eighty percent of the difference in performance. Parallel searching cut research time by up to ninety percent on complex questions. They say it fits breadth-first questions with many independent directions, and only high-value tasks.", 22.28, 52.52, "decision", 0, "It beat a single agent by ninety point two percent on their internal research evaluation. But agents use about four times the tokens of a chat, and the multi-agent system about fifteen times. On one benchmark, token usage alone explained eighty percent of the difference in performance. Parallel searching cut research time by up to ninety percent on complex questions. They say it fits breadth-first questions with many independent directions, and only high-value tasks."], ["S", "How does it work step by step?", 53.27, 55.25, "how", 0, "How does it work step by step?"], ["P", "The lead thinks through its approach and saves the plan to memory. It gives each subagent an objective, an output format, and guidance on tools and sources. The subagents search in parallel in their own windows and return summaries. The lead decides whether to dig further, writes the report, and a citation step attaches sources.", 55.57, 76.18, "how", 0, "The lead thinks through its approach and saves the plan to memory. It gives each subagent an objective, an output format, and guidance on tools and sources. The subagents search in parallel in their own windows and return summaries. The lead decides whether to dig further, writes the report, and a citation step attaches sources."], ["S", "And the demo?", 76.93, 78.0, "code", 0, "And the demo?"], ["P", "A model with illustrative numbers. For a simple fact, the team is slower and costs two and a half times the tokens. For broad research, one agent answers four of eight sub-questions before its window fills; the team answers all eight, faster, for about one point seven times the tokens.", 78.32, 96.52, "code", 0, "A model with illustrative numbers. For a simple fact, the team is slower and costs two and a half times the tokens. For broad research, one agent answers four of eight sub-questions before its window fills; the team answers all eight, faster, for about one point seven times the tokens."], ["P", "Your turn. Early versions spawned fifty subagents for a simple question. What fixed it?", 96.84, 102.19, "code", 1, "Your turn. Early versions spawned fifty subagents for a simple question. What fixed it?"], ["P", "Telling the lead to scale effort to the question. A simple fact needs one agent and a few tool calls.", 102.51, 108.53, "code", 0, "Telling the lead to scale effort to the question. A simple fact needs one agent and a few tool calls."], ["S", "What should I take from it?", 109.28, 110.88, "lessons", 0, "What should I take from it?"], ["P", "Use a supervisor for breadth: research, multi-angle review, surveys. Not for coupled work, where the next case applies. Budget for the tokens. Brief subagents like a manager would. And treat subagents as a way to keep each search out of the lead's context.", 111.2, 127.64, "lessons", 0, "Use a supervisor for breadth: research, multi-angle review, surveys. Not for coupled work, where the next case applies. Budget for the tokens. Brief subagents like a manager would. And treat subagents as a way to keep each search out of the lead's context."]]}</script>
+      <script type="application/json" class="lc-data">{"src": "https://sunil-bodeddula-pro.github.io/notebook-audio/ai/cases/11-anthropic-multi-agent-research.ogg?v=d704ca46e1", "dur": 504.8, "names": {"S": "Sam", "P": "Priya"}, "lines": [["S", "Today's case: Anthropic: a multi-agent research system. We'll take it question by question, in plain words.", 0.0, 7.81, "", 0, "Today's case: Anthropic: a multi-agent research system. We'll take it question by question, in plain words."], ["P", "And if a term is new, we explain it first.", 8.13, 10.5, "", 0, "And if a term is new, we explain it first."], ["S", "The one-minute version?", 11.25, 12.61, "summary", 0, "The one-minute version?"], ["P", "Anthropic built Claude's Research feature as a team of AI agents: a lead agent plans the research, starts several subagents that search in parallel, each with its own working memory, and writes the answer from what they find. 90.2% better than a single agent on Anthropic's internal research evaluation; up to 90% less time for complex queries; about 15 times the tokens of a chat.", 12.93, 38.34, "summary", 0, "Anthropic built Claude's Research feature as a team of AI agents: a lead agent plans the research, starts several subagents that search in parallel, each with its own working memory, and writes the answer from what they find. 90.2% better than a single agent on Anthropic's internal research evaluation; up to 90% less time for complex queries; about 15 times the tokens of a chat."], ["S", "And the key point?", 38.66, 40.0, "summary", 0, "And the key point?"], ["P", "Split broad work into independent parts, give each to an agent with its own context, and pay for it only when the better answer is worth it.", 40.32, 48.58, "summary", 0, "Split broad work into independent parts, give each to an agent with its own context, and pay for it only when the better answer is worth it."], ["S", "Which words do we need?", 49.33, 50.87, "words", 0, "Which words do we need?"], ["P", "AI agent: An AI that works through a task step by step, using tools like web search. Multi-agent system: Several agents working together. Subagent: A helper agent given one part of the job, which reports back a summary. Context window: The amount of text an AI can keep in mind at once.", 51.19, 71.24, "words", 0, "AI agent: An AI that works through a task step by step, using tools like web search. Multi-agent system: Several agents working together. Subagent: A helper agent given one part of the job, which reports back a summary. Context window: The amount of text an AI can keep in mind at once."], ["S", "So what happened?", 71.99, 73.27, "happened", 0, "So what happened?"], ["P", "A newspaper editor gets a big story: who sits on the boards of every company in this industry? Instead of one reporter phoning everyone in turn, the editor splits the list, briefs five reporters clearly on what to find and how to report back, and writes the article from their notes. It's faster and better, but five reporters cost five salaries, so the editor only does it for stories that matter.", 73.59, 96.78, "happened", 0, "A newspaper editor gets a big story: who sits on the boards of every company in this industry? Instead of one reporter phoning everyone in turn, the editor splits the list, briefs five reporters clearly on what to find and how to report back, and writes the article from their notes. It's faster and better, but five reporters cost five salaries, so the editor only does it for stories that matter."], ["S", "And in reality?", 97.1, 98.44, "happened", 0, "And in reality?"], ["P", "Research questions such as find all the board members of the companies in this sector have many independent leads. One agent working through them in order runs out of working memory and time: it has to hold every search result while deciding where to look next. So Anthropic built a team. A lead agent (Claude Opus 4) plans the research and starts subagents (Claude Sonnet 4) that search in parallel, each in its own context window, and return condensed findings.", 98.76, 125.22, "happened", 0, "Research questions such as find all the board members of the companies in this sector have many independent leads. One agent working through them in order runs out of working memory and time: it has to hold every search result while deciding where to look next. So Anthropic built a team. A lead agent (Claude Opus 4) plans the research and starts subagents (Claude Sonnet 4) that search in parallel, each in its own context window, and return condensed findings."], ["S", "What problem were they solving?", 125.97, 127.8, "problem", 0, "What problem were they solving?"], ["P", "Broad research with many independent leads. Too much for one context window: One agent must hold every result at once. Too slow in sequence: Following leads one at a time takes a long time. Many directions at once: The right answer needs exploring several paths in parallel.", 128.12, 146.23, "problem", 0, "Broad research with many independent leads. Too much for one context window: One agent must hold every result at once. Too slow in sequence: Following leads one at a time takes a long time. Many directions at once: The right answer needs exploring several paths in parallel."], ["S", "What were the options?", 146.98, 148.26, "options", 0, "What were the options?"], ["P", "One agent, one context. Good: Simple; cheaper; all decisions in one place. Bad: Runs out of context and time on broad questions. Lead agent with parallel subagents. Good: Each part gets fresh context; faster; better on broad questions. Bad: About 15 times the tokens of a chat; coordination problems. Many agents talking freely to each other. Good: Flexible. Bad: Hard to control; excessive messages.", 148.58, 174.99, "options", 0, "One agent, one context. Good: Simple; cheaper; all decisions in one place. Bad: Runs out of context and time on broad questions. Lead agent with parallel subagents. Good: Each part gets fresh context; faster; better on broad questions. Bad: About 15 times the tokens of a chat; coordination problems. Many agents talking freely to each other. Good: Flexible. Bad: Hard to control; excessive messages."], ["S", "What did they choose, and why?", 175.74, 177.6, "choice", 0, "What did they choose, and why?"], ["P", "A supervisor pattern: a lead agent plans, scales effort to the question, briefs subagents in detail, runs them in parallel, and writes the final answer from their condensed findings.", 177.92, 189.65, "choice", 0, "A supervisor pattern: a lead agent plans, scales effort to the question, briefs subagents in detail, runs them in parallel, and writes the final answer from their condensed findings."], ["P", "Why: Breadth-first research has many independent directions, Separate context windows let each subagent explore without overflowing the lead's and Parallel work cut time by up to 90% for complex queries.", 189.97, 203.73, "choice", 0, "Why: Breadth-first research has many independent directions, Separate context windows let each subagent explore without overflowing the lead's and Parallel work cut time by up to 90% for complex queries."], ["S", "And what did they give up?", 204.05, 205.52, "choice", 0, "And what did they give up?"], ["P", "About 15 times the tokens of a chat: only worth it for high-value tasks and Coordination failures: duplicated work, over-spawning.", 205.84, 214.55, "choice", 0, "About 15 times the tokens of a chat: only worth it for high-value tasks and Coordination failures: duplicated work, over-spawning."], ["S", "How does it work?", 215.3, 216.66, "how", 0, "How does it work?"], ["P", "Plan. The lead agent reads the question and decides how much effort it needs: a simple fact needs one agent and 3–10 tool calls; complex research may need more than 10 subagents. Brief. Each subagent gets an objective, an output format, guidance on tools and sources, and boundaries. Search in parallel. Subagents work at the same time, each using tools in parallel, in their own context windows. Condense. Each returns a summary of findings, not raw results. Write and cite. The lead writes the answer; a citation step links claims to sources.", 216.98, 254.23, "how", 0, "Plan. The lead agent reads the question and decides how much effort it needs: a simple fact needs one agent and 3–10 tool calls; complex research may need more than 10 subagents. Brief. Each subagent gets an objective, an output format, guidance on tools and sources, and boundaries. Search in parallel. Subagents work at the same time, each using tools in parallel, in their own context windows. Condense. Each returns a summary of findings, not raw results. Write and cite. The lead writes the answer; a citation step links claims to sources."], ["S", "What were the results?", 254.98, 256.28, "results", 0, "What were the results?"], ["P", "Quality: 90.2% better than single-agent Opus 4 on the internal research evaluation. Speed: Up to 90% less research time for complex queries. Cost: About 15 times the tokens of a chat (agents alone about 4 times ). What drives results: Three factors explained 95% of BrowseComp performance; token usage alone 80%.", 256.6, 280.96, "results", 0, "Quality: 90.2% better than single-agent Opus 4 on the internal research evaluation. Speed: Up to 90% less research time for complex queries. Cost: About 15 times the tokens of a chat (agents alone about 4 times ). What drives results: Three factors explained 95% of BrowseComp performance; token usage alone 80%."], ["S", "How do you debug it when it goes wrong?", 281.71, 283.95, "debug", 0, "How do you debug it when it goes wrong?"], ["P", "Common failures in multi-agent systems, and how Anthropic dealt with them: Too many agents: Symptom: 50 subagents for a simple question. Duplicated or missing work: Symptom: two subagents research the same thing. Wrong paths: Symptom: agents misuse tools. Endless searching: Symptom: agents hunt for sources that don't exist or message each other excessively. One failure derails a long run: Fix: checkpoints, resuming from failures, and deployments that don't break running agents.", 284.27, 317.27, "debug", 0, "Common failures in multi-agent systems, and how Anthropic dealt with them: Too many agents: Symptom: 50 subagents for a simple question. Duplicated or missing work: Symptom: two subagents research the same thing. Wrong paths: Symptom: agents misuse tools. Endless searching: Symptom: agents hunt for sources that don't exist or message each other excessively. One failure derails a long run: Fix: checkpoints, resuming from failures, and deployments that don't break running agents."], ["S", "Which tests keep it working?", 318.02, 319.74, "tests", 0, "Which tests keep it working?"], ["P", "Small evaluation set early, from the start: About 20 real queries, checked on every change. Outcome-based grading, every change: Judge the final answer, not the exact path the agents took. LLM judge, every change: Score accuracy, citations, completeness and efficiency from 0.0 to 1.0. Human testing, regularly: People look for problems the judge misses.", 320.06, 344.45, "tests", 0, "Small evaluation set early, from the start: About 20 real queries, checked on every change. Outcome-based grading, every change: Judge the final answer, not the exact path the agents took. LLM judge, every change: Score accuracy, citations, completeness and efficiency from 0.0 to 1.0. Human testing, regularly: People look for problems the judge misses."], ["S", "What can go wrong, and how do you prevent it?", 345.2, 347.82, "risks", 0, "What can go wrong, and how do you prevent it?"], ["P", "Token bill. Watch for: Costs far above a chat. Prevent it: Use only for high-value, broad questions; scale effort. Over-spawning. Watch for: Many agents for simple questions. Prevent it: Explicit effort guidance. Duplicated work. Watch for: Overlapping findings. Prevent it: Detailed, non-overlapping briefs. Low-quality sources. Watch for: Content farms in citations. Prevent it: Source guidance; human testing.", 348.14, 374.79, "risks", 0, "Token bill. Watch for: Costs far above a chat. Prevent it: Use only for high-value, broad questions; scale effort. Over-spawning. Watch for: Many agents for simple questions. Prevent it: Explicit effort guidance. Duplicated work. Watch for: Overlapping findings. Prevent it: Detailed, non-overlapping briefs. Low-quality sources. Watch for: Content farms in citations. Prevent it: Source guidance; human testing."], ["S", "And the policies behind those?", 375.54, 377.52, "policies", 0, "And the policies behind those?"], ["P", "A control is a mechanism; a policy says it must exist, who owns it and how you check. For example: Multi-agent designs are used only where the task splits into independent parts and the value justifies the cost. Every subagent brief includes objective, output format, tools and sources, and boundaries. Agent systems have an evaluation set graded on outcomes, with regular human testing.", 377.84, 402.99, "policies", 0, "A control is a mechanism; a policy says it must exist, who owns it and how you check. For example: Multi-agent designs are used only where the task splits into independent parts and the value justifies the cost. Every subagent brief includes objective, output format, tools and sources, and boundaries. Agent systems have an evaluation set graded on outcomes, with regular human testing."], ["S", "Who is responsible for what?", 403.74, 405.68, "roles", 0, "Who is responsible for what?"], ["P", "AI engineers: Design the lead's planning and briefs. Product owners: Decide which questions are worth the cost. Platform team: Monitor tokens and reliability; safe deployments. Human testers: Find quality problems judges miss.", 406.0, 421.75, "roles", 0, "AI engineers: Design the lead's planning and briefs. Product owners: Decide which questions are worth the cost. Platform team: Monitor tokens and reliability; safe deployments. Human testers: Find quality problems judges miss."], ["S", "Am I ready to do this?", 422.5, 424.16, "selfcheck", 0, "Am I ready to do this?"], ["P", "Use the checklist on the page; each no tells you what to fix. Start with the first question: Does your task split into independent parts?", 424.48, 432.7, "selfcheck", 0, "Use the checklist on the page; each no tells you what to fix. Start with the first question: Does your task split into independent parts?"], ["S", "Common misunderstandings?", 433.45, 435.2, "myths", 0, "Common misunderstandings?"], ["P", "More agents are always better. Early versions spawned 50 for simple questions. Multi-agent is the modern way to build everything. It suits broad, independent work. It's better because the agents are smarter. Token usage alone explained 80% of the performance difference: more agents spend more effort.", 435.52, 455.33, "myths", 0, "More agents are always better. Early versions spawned 50 for simple questions. Multi-agent is the modern way to build everything. It suits broad, independent work. It's better because the agents are smarter. Token usage alone explained 80% of the performance difference: more agents spend more effort."], ["S", "The memory hook?", 456.08, 457.28, "remember", 0, "The memory hook?"], ["P", "Split for breadth, pay for depth. Use a lead and parallel subagents when work splits into independent parts and the answer is worth about 15 times the tokens.", 457.6, 467.77, "remember", 0, "Split for breadth, pay for depth. Use a lead and parallel subagents when work splits into independent parts and the answer is worth about 15 times the tokens."], ["S", "A question to discuss?", 468.52, 470.12, "discuss", 0, "A question to discuss?"], ["P", "Why does a team of agents beat one agent on research? Think about it, then open the model answer on the page.", 470.44, 477.23, "discuss", 0, "Why does a team of agents beat one agent on research? Think about it, then open the model answer on the page."], ["S", "And to practise?", 477.98, 479.19, "practice", 0, "And to practise?"], ["P", "About 40 minutes. Classify tasks. List five AI tasks you know; mark each as independent parts or coupled. Write a brief. For one independent task, write a subagent brief with objective, format, tools and boundaries. Cost it. Estimate tokens for one agent vs a lead plus four subagents; is the better answer worth it? Plan evaluation. Write five test questions and how you'd grade outcomes.", 479.51, 504.3, "practice", 0, "About 40 minutes. Classify tasks. List five AI tasks you know; mark each as independent parts or coupled. Write a brief. For one independent task, write a subagent brief with objective, format, tools and boundaries. Cost it. Estimate tokens for one agent vs a lead plus four subagents; is the better answer worth it? Plan evaluation. Write five test questions and how you'd grade outcomes."]]}</script>
     </section>
     <!-- listen:end -->
     <button type="button" class="tour-btn" id="tour">▶ Take the 60-second tour of this case</button>
+    <div class="callout warn"><strong>AI-prepared, not human-verified</strong>Prepared by AI agents from the sources cited at the end. Check the primary source before relying on a detail. Examples and demo data are invented unless a source is cited.</div>
+    <h3>The questions this case answers</h3>
+    <div class="ck-parts">
+      <div class="card"><h4>Part 1 · The story</h4><ol><li><a href="#summary">The case in one minute</a></li><li><a href="#words">Words you need first</a></li><li><a href="#happened">What happened?</a></li></ol></div>
+      <div class="card"><h4>Part 2 · Why it worked</h4><ol><li><a href="#problem">What problem were they solving?</a></li><li><a href="#options">Which options did they have?</a></li><li><a href="#choice">What did they choose, and why?</a></li><li><a href="#how">How does it work?</a></li><li><a href="#results">What were the results?</a></li></ol></div>
+      <div class="card"><h4>Part 3 · Doing it yourself</h4><ol><li><a href="#debug">How do you debug it when it goes wrong?</a></li><li><a href="#tests">Which tests keep it working?</a></li><li><a href="#risks">What can go wrong, and how do you prevent it?</a></li><li><a href="#policies">Which policies should be enforced?</a></li><li><a href="#roles">Who is responsible for what?</a></li><li><a href="#selfcheck">Are you ready to do this?</a></li></ol></div>
+      <div class="card"><h4>Part 4 · Make it stick</h4><ol><li><a href="#myths">Common misunderstandings</a></li><li><a href="#remember">Remember it</a></li><li><a href="#discuss">Questions to discuss</a></li><li><a href="#practice">Try it yourself</a></li><li><a href="#quiz">Check yourself</a></li><li><a href="#sources">Sources, and how sure we are</a></li></ol></div>
+    </div>
+    <div class="ck-part"><strong>Part 1 · The story</strong><span>What they built, in plain words.</span></div>
 
     <!-- 1 -->
-    <h2 id="situation">1. The situation</h2>
-    <p>Research questions such as "find all the board members of the companies in this sector" have many independent leads. One agent working through them in sequence runs out of context window and time; it has to keep every search result in one place while it decides where to look next.</p>
-    <div class="callout tip"><strong>Real case, from the builders</strong>All facts and quotes are from <a href="https://www.anthropic.com/engineering/multi-agent-research-system" target="_blank" rel="noopener">"How we built our multi-agent research system"</a> (Anthropic Engineering, 13 June 2025). The demo's numbers are illustrative.</div>
+    <h2 id="summary">1. The case in one minute</h2>
+    <dl class="ck-card">
+      <dt>What happened</dt><dd>Anthropic built Claude's Research feature as a team of AI agents: a lead agent plans the research, starts several subagents that search in parallel, each with its own working memory, and writes the answer from what they find.</dd>
+      <dt>Who</dt><dd>Anthropic's engineering team.</dd>
+      <dt>When</dt><dd>Published 13 June 2025.</dd>
+      <dt>Result</dt><dd>90.2% better than a single agent on Anthropic's internal research evaluation; up to 90% less time for complex queries; about 15 times the tokens of a chat.</dd>
+      <dt>Key idea</dt><dd>Split broad work into independent parts, give each to an agent with its own context, and pay for it only when the better answer is worth it.</dd>
+      <dt>Status now</dt><dd>In production as Claude's Research feature.</dd>
+      <dt>How sure we are</dt><dd>High for what was reported: Anthropic's own engineering post. The evaluation is internal.</dd>
+    </dl>
 
     <!-- 2 -->
-    <h2 id="decision">2. What they built, and what it achieved</h2>
-    <table class="tl">
-      <thead><tr><th>Finding</th><th>Reported</th></tr></thead>
-      <tbody>
-        <tr><td>Quality</td><td>A lead (Claude Opus 4) with subagents (Claude Sonnet 4) beat a single Opus 4 agent by 90.2% on Anthropic's internal research evaluation</td></tr>
-        <tr><td>Cost</td><td>Agents use about 4× the tokens of a chat; "multi-agent systems use about 15× more tokens than chats"</td></tr>
-        <tr><td>What drives results</td><td>On the BrowseComp evaluation, three factors explained 95% of the variance in performance; token usage alone explained 80%</td></tr>
-        <tr><td>Speed</td><td>Running subagents in parallel, each using tools in parallel, cut research time by up to 90% for complex queries</td></tr>
-        <tr><td>Fit</td><td>Best for breadth-first questions with many independent directions; the economics work only for high-value tasks</td></tr>
-      </tbody>
-    </table>
+    <h2 id="words">2. Words you need first</h2>
+    <p>Five minutes with these terms makes the rest of the case easy to follow.</p>
+    <dl class="ck-words">
+      <dt>AI agent</dt><dd>An AI that works through a task step by step, using tools like web search.</dd>
+      <dt>Multi-agent system</dt><dd>Several agents working together. Here, one lead ("supervisor") and several subagents.</dd>
+      <dt>Subagent</dt><dd>A helper agent given one part of the job, which reports back a summary.</dd>
+      <dt>Context window</dt><dd>The amount of text an AI can keep in mind at once. Too many search results overflow it.</dd>
+      <dt>Tokens</dt><dd>The units AI usage is measured and billed in, roughly pieces of words. More agents, more tokens, more cost.</dd>
+      <dt>Parallel</dt><dd>Several things happening at the same time instead of one after another.</dd>
+      <dt>LLM judge</dt><dd>An AI used to grade answers against criteria, from 0 to 1 here.</dd>
+    </dl>
 
     <!-- 3 -->
-    <h2 id="how">3. How it works</h2>
-    <p>Orchestrator-worker: the architecture Module 07a calls a supervisor.</p>
-    <div id="sc-main"></div>
+    <h2 id="happened">3. What happened?</h2>
+    <div class="analogy">A newspaper editor gets a big story: "who sits on the boards of every company in this industry?" Instead of one reporter phoning everyone in turn, the editor splits the list, briefs five reporters clearly on what to find and how to report back, and writes the article from their notes. It's faster and better, but five reporters cost five salaries, so the editor only does it for stories that matter.</div>
+    <p>Research questions such as "find all the board members of the companies in this sector" have many independent leads. One agent working through them in order runs out of working memory and time: it has to hold every search result while deciding where to look next.</p>
+    <p>So Anthropic built a team. A <strong>lead agent</strong> (Claude Opus 4) plans the research and starts <strong>subagents</strong> (Claude Sonnet 4) that search in parallel, each in its own context window, and return condensed findings. The lead then writes the answer, and a citation step attributes claims to sources.</p>
+    <p>On Anthropic's internal research evaluation, this beat a single Opus 4 agent by 90.2%. On the BrowseComp evaluation, three factors explained 95% of the difference in performance, and token usage alone explained 80%: more agents can spend more tokens on the problem. The cost: agents use about 4 times the tokens of a chat, and "multi-agent systems use about 15× more tokens than chats".</p>
+    <p>Early versions went wrong in instructive ways, from spawning 50 subagents for simple questions to duplicating each other's work. The fixes are as useful as the results.</p>
+    <h3>Timeline</h3>
+    <div class="table-scroll"><table class="timeline">
+      <thead><tr><th>When</th><th>What happened</th></tr></thead>
+      <tbody>
+        <tr><td>Early versions</td><td>Too many subagents, vague delegation, duplicated work, endless searching.</td></tr>
+        <tr><td>Iterations</td><td>Effort scaled to the question; clear briefs; better tool descriptions; checkpoints; LLM judge plus human testers.</td></tr>
+        <tr><td>13 Jun 2025</td><td>Anthropic publishes "How we built our multi-agent research system".</td></tr>
+      </tbody>
+    </table></div>
+    <div class="ck-part"><strong>Part 2 · Why it worked</strong><span>The problem, the options, the choice, how it works and the results.</span></div>
 
     <!-- 4 -->
-    <h2 id="code">4. The trade-off in code</h2>
+    <h2 id="problem">4. What problem were they solving?</h2>
+    <p>Broad research with many independent leads.</p>
+    <div class="callout"><strong>Too much for one context window</strong>One agent must hold every result at once.</div>
+    <div class="callout"><strong>Too slow in sequence</strong>Following leads one at a time takes a long time.</div>
+    <div class="callout"><strong>Many directions at once</strong>The right answer needs exploring several paths in parallel.</div>
+    <div class="callout"><strong>Long-running and fragile</strong>Errors compound over many steps.</div>
+
+    <!-- 5 -->
+    <h2 id="options">5. Which options did they have?</h2>
+    <p>Single agent or a team? The code and lab below let you test when a team is worth it.</p>
+    <div class="table-scroll"><table class="ck-opt">
+      <thead><tr><th>Option</th><th>Good</th><th>Bad</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>One agent, one context</td><td>Simple; cheaper; all decisions in one place.</td><td>Runs out of context and time on broad questions.</td><td>Best for simple or tightly connected tasks.</td></tr>
+        <tr><td>Lead agent with parallel subagents</td><td>Each part gets fresh context; faster; better on broad questions.</td><td>About 15× the tokens of a chat; coordination problems.</td><td>Anthropic's choice for research.</td></tr>
+        <tr><td>Many agents talking freely to each other</td><td>Flexible.</td><td>Hard to control; excessive messages.</td><td>Not recommended.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 6 -->
+    <h2 id="choice">6. What did they choose, and why?</h2>
+    <div class="ck-cause"><div class="r"><b>The choice</b>A supervisor pattern: a lead agent plans, scales effort to the question, briefs subagents in detail, runs them in parallel, and writes the final answer from their condensed findings.</div><div class="t"><b>Why</b><ul><li>Breadth-first research has many independent directions.</li><li>Separate context windows let each subagent explore without overflowing the lead's.</li><li>Parallel work cut time by up to 90% for complex queries.</li><li>Results improved sharply over a single agent.</li></ul></div><div class="t"><b>What they gave up</b><ul><li>About 15 times the tokens of a chat: only worth it for high-value tasks.</li><li>Coordination failures: duplicated work, over-spawning.</li><li>Not suited to tasks where parts depend on each other's decisions (see C12).</li></ul></div></div>
+
+    <h3>Try it: is a team worth it?</h3>
+    <div class="card widget" id="ma-lab">
+      <div class="q2"><label for="ma-dirs">How many independent directions does the question have?</label><select id="ma-dirs"><option value="1">One: a single fact</option><option value="3">A few: a comparison</option><option value="10">Many: a broad survey</option></select></div>
+      <div class="q2"><label for="ma-coup">Do the parts depend on each other's decisions?</label><select id="ma-coup"><option value="no">No, each can be researched alone</option><option value="yes">Yes, later parts build on earlier ones</option></select></div>
+      <div class="q2"><label for="ma-val">How valuable is a better answer?</label><select id="ma-val"><option value="low">Low: a quick lookup</option><option value="high">High: a decision rests on it</option></select></div>
+      <div class="verdict no-gl" id="ma-out"></div>
+    </div>
+
+
+    <h3>The trade-off in code</h3>
     <p>A model of the trade-off, with illustrative numbers. One agent keeps every result in one window, rereading it each step, until the window is full. A lead with subagents gives each sub-question a fresh window, so subagents can dig deeper and all run at once. For a simple fact, the team is slower and costs 2.5× the tokens. For broad research, one agent answers only half the sub-questions before its window fills; the team answers all eight, faster, for 1.7× the tokens. The program was run in all three languages; each prints the output below it.</p>
 <pre><code class="python">WINDOW = 30000       # tokens one agent&#x27;s context can usefully hold
 RESULT = 2000        # tokens each search or page read adds
@@ -3726,49 +3870,169 @@ broad research, 8 sub-questions:
   one agent:        answered 4/8,  48 s, 162,500 tokens
   lead + subagents: answered 8/8,  20 s, 280,500 tokens (1.7x the tokens)</code></pre>
 
-    <!-- 5 -->
-    <h2 id="numbers">5. Try it: is a team worth it?</h2>
-    <div class="card widget" id="ma-lab">
-      <div class="q2"><label for="ma-dirs">How many independent directions does the question have?</label><select id="ma-dirs"><option value="1">One: a single fact</option><option value="3">A few: a comparison</option><option value="10">Many: a broad survey</option></select></div>
-      <div class="q2"><label for="ma-coup">Do the parts depend on each other's decisions?</label><select id="ma-coup"><option value="no">No, each can be researched alone</option><option value="yes">Yes, later parts build on earlier ones</option></select></div>
-      <div class="q2"><label for="ma-val">How valuable is a better answer?</label><select id="ma-val"><option value="low">Low: a quick lookup</option><option value="high">High: a decision rests on it</option></select></div>
-      <div class="verdict no-gl" id="ma-out"></div>
-    </div>
-
-    <!-- 6 -->
-    <h2 id="outcome">6. What went wrong on the way</h2>
-    <ul>
-      <li><strong>Too many agents.</strong> Early versions spawned 50 subagents for simple queries. The fix: tell the lead to scale effort to the question; a simple fact needs one agent and 3 to 10 tool calls, complex research may need more than 10 subagents.</li>
-      <li><strong>Vague delegation.</strong> Short instructions led to duplicated work: one subagent explored the 2021 automotive chip crisis while two others duplicated work on 2025 supply chains. "Each subagent needs an objective, an output format, guidance on the tools and sources to use."</li>
-      <li><strong>Bad tool descriptions.</strong> They sent agents down wrong paths; having an agent test and rewrite tool descriptions cut task completion time by 40% for later agents.</li>
-      <li><strong>Endless searching.</strong> Agents looked for sources that didn't exist and sent each other excessive updates.</li>
-      <li><strong>Compounding errors.</strong> In long-running stateful agents, one failure derails the run, so they added checkpoints, resuming from failures, and rainbow deployments that don't break running agents.</li>
-      <li><strong>Evaluation.</strong> They started with about 20 test queries, judged outcomes rather than exact paths, used an LLM judge with a 0.0 to 1.0 score, and kept human testers, who caught agents preferring content farms over authoritative sources.</li>
-    </ul>
 
     <!-- 7 -->
-    <h2 id="lessons">7. Lessons: when the supervisor pattern pays</h2>
-    <ul>
-      <li><strong>Use it for breadth.</strong> Many independent directions, valuable answers: research, reviews from several angles, surveys (<a href="../modules/07a-agent-architectures.html">Module 07a</a>).</li>
-      <li><strong>Don't use it for coupled work.</strong> When parts depend on each other's decisions, Cognition's single-agent argument applies (<a href="12-cognition-single-agent.html">C12</a>).</li>
-      <li><strong>Budget for tokens.</strong> About 15× a chat. Worth it only when the better answer is worth the bill.</li>
-      <li><strong>Delegate like a manager.</strong> Objective, output format, tools and sources, boundaries (<a href="../modules/16a-teams-of-agents.html">Module 16a</a>).</li>
-      <li><strong>Subagents are context isolation.</strong> Each explores in its own window and returns a summary (<a href="../modules/05a-context-engineering-for-agents.html">Module 05a</a>).</li>
-    </ul>
+    <h2 id="how">7. How does it work?</h2>
+    <p>How the system works, step by step. Step through the animation.</p>
+    <ol><li><strong>Plan.</strong> The lead agent reads the question and decides how much effort it needs: a simple fact needs one agent and 3–10 tool calls; complex research may need more than 10 subagents.</li><li><strong>Brief.</strong> Each subagent gets an objective, an output format, guidance on tools and sources, and boundaries.</li><li><strong>Search in parallel.</strong> Subagents work at the same time, each using tools in parallel, in their own context windows.</li><li><strong>Condense.</strong> Each returns a summary of findings, not raw results.</li><li><strong>Write and cite.</strong> The lead writes the answer; a citation step links claims to sources.</li><li><strong>Recover from failures.</strong> Checkpoints let long runs resume instead of restarting.</li></ol>
+    <h3>How it works</h3>
+    <p>Orchestrator-worker: the architecture Module 07a calls a supervisor.</p>
+    <div id="sc-main"></div>
+
 
     <!-- 8 -->
-    <h2 id="yourturn">8. Your turn</h2>
-    <ol class="lab">
-      <li><strong>Find the breadth (10 min).</strong> Name one task in your work with many independent directions, and one that looks similar but is coupled.</li>
-      <li><strong>Write a brief (10 min).</strong> For one subagent: objective, output format, tools and sources, boundaries.</li>
-      <li><strong>Price it (10 min).</strong> Estimate the tokens of a single agent and a team for that task. Is the better answer worth the difference?</li>
-    </ol>
-    <div class="callout tip"><strong>Say it in the interview</strong><ul>
-      <li><strong>"When would you use multiple agents?"</strong> For breadth-first work with independent parts, like research or multi-angle review. Anthropic's research system beat a single agent by 90% that way, but used about 15× a chat's tokens, so I'd reserve it for valuable tasks and keep coupled work in one agent.</li>
-    </ul></div>
+    <h2 id="results">8. What were the results?</h2>
+    <p>What Anthropic reported.</p>
+    <div class="table-scroll"><table class="ck-dmg">
+      <thead><tr><th>Area</th><th>What happened</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Quality</td><td>90.2% better than single-agent Opus 4 on the internal research evaluation.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+        <tr><td>Speed</td><td>Up to 90% less research time for complex queries.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+        <tr><td>Cost</td><td>About 15× the tokens of a chat (agents alone about 4×).</td><td><span class="ck-st c">Confirmed</span></td></tr>
+        <tr><td>What drives results</td><td>Three factors explained 95% of BrowseComp performance; token usage alone 80%.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+        <tr><td>Tool descriptions</td><td>Having an agent test and rewrite them cut later task time by 40%.</td><td><span class="ck-st c">Confirmed</span></td></tr>
+      </tbody>
+    </table></div>
+    <p><small><strong>Confirmed</strong>: stated by the organisation, in its own published material. <strong>Reported</strong>: by others, or claims not independently checked. <strong>Possible</strong>: expected, not measured.</small></p>
+    <div class="ck-part"><strong>Part 3 · Doing it yourself</strong><span>Debugging, tests, risks, policies and who owns them.</span></div>
 
     <!-- 9 -->
-    <h2 id="check">9. Check yourself</h2>
+    <h2 id="debug">9. How do you debug it when it goes wrong?</h2>
+    <p>Common failures in multi-agent systems, and how Anthropic dealt with them:</p>
+    <div class="ck-debug">
+      <h4>1. Too many agents</h4>
+      <ol><li>Symptom: 50 subagents for a simple question.</li><li>Fix: tell the lead to scale effort to the question, with concrete guidance.</li></ol>
+      <h4>2. Duplicated or missing work</h4>
+      <ol><li>Symptom: two subagents research the same thing.</li><li>Fix: detailed briefs with objective, format, tools, sources and boundaries.</li></ol>
+      <h4>3. Wrong paths</h4>
+      <ol><li>Symptom: agents misuse tools.</li><li>Fix: test and rewrite tool descriptions.</li></ol>
+      <h4>4. Endless searching</h4>
+      <ol><li>Symptom: agents hunt for sources that don't exist or message each other excessively.</li><li>Fix: limits and stopping rules.</li></ol>
+      <h4>5. One failure derails a long run</h4>
+      <ol><li>Fix: checkpoints, resuming from failures, and deployments that don't break running agents.</li></ol>
+    </div>
+
+    <!-- 10 -->
+    <h2 id="tests">10. Which tests keep it working?</h2>
+    <p>Tests that keep this working as models, data and code change. <strong>When</strong> says at which stage of building and running the system it belongs.</p>
+    <div class="table-scroll"><table class="ck-tests">
+      <thead><tr><th>Test</th><th>When</th><th>What it checks</th><th>Example for this case</th></tr></thead>
+      <tbody>
+        <tr><td>Small evaluation set early</td><td>From the start</td><td>About 20 real queries, checked on every change.</td><td>Anthropic started with about 20.</td></tr>
+        <tr><td>Outcome-based grading</td><td>Every change</td><td>Judge the final answer, not the exact path the agents took.</td><td>Agents may find different valid routes.</td></tr>
+        <tr><td>LLM judge</td><td>Every change</td><td>Score accuracy, citations, completeness and efficiency from 0.0 to 1.0.</td><td>Scales grading beyond a person.</td></tr>
+        <tr><td>Human testing</td><td>Regularly</td><td>People look for problems the judge misses.</td><td>Testers caught agents preferring content farms over authoritative sources.</td></tr>
+        <tr><td>Cost and effort tracking</td><td>Every change</td><td>Tokens and subagent counts per query type.</td><td>Catches over-spawning.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 11 -->
+    <h2 id="risks">11. What can go wrong, and how do you prevent it?</h2>
+    <p>What typically goes wrong with this approach, the early warning sign, and what prevents it.</p>
+    <div class="table-scroll"><table class="ck-risk">
+      <thead><tr><th>Risk</th><th>Warning sign</th><th>Prevention</th></tr></thead>
+      <tbody>
+        <tr><td>Token bill</td><td>Costs far above a chat.</td><td>Use only for high-value, broad questions; scale effort.</td></tr>
+        <tr><td>Over-spawning</td><td>Many agents for simple questions.</td><td>Explicit effort guidance.</td></tr>
+        <tr><td>Duplicated work</td><td>Overlapping findings.</td><td>Detailed, non-overlapping briefs.</td></tr>
+        <tr><td>Low-quality sources</td><td>Content farms in citations.</td><td>Source guidance; human testing.</td></tr>
+        <tr><td>Coupled tasks split badly</td><td>Parts that conflict when combined.</td><td>Use one agent when parts depend on each other (C12).</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 12 -->
+    <h2 id="policies">12. Which policies should be enforced?</h2>
+    <p>A control is a mechanism; a policy is the rule that says it must exist, who owns it and how anyone knows it's working. Without the policy, controls drift.</p>
+    <div class="table-scroll"><table class="ck-pol">
+      <thead><tr><th>Policy (the rule)</th><th>Why</th><th>Owner</th><th>How it's checked</th></tr></thead>
+      <tbody>
+        <tr><td>Multi-agent designs are used only where the task splits into independent parts and the value justifies the cost.</td><td>15× tokens isn't always worth it.</td><td>AI engineering lead</td><td>Design review with cost estimate.</td></tr>
+        <tr><td>Every subagent brief includes objective, output format, tools and sources, and boundaries.</td><td>Vague briefs cause duplicate work.</td><td>AI engineers</td><td>Prompt review.</td></tr>
+        <tr><td>Agent systems have an evaluation set graded on outcomes, with regular human testing.</td><td>Paths vary; outcomes matter.</td><td>AI engineering lead</td><td>Evaluation reports.</td></tr>
+        <tr><td>Token use per task is monitored with budgets.</td><td>Prevents runaway cost.</td><td>Platform team</td><td>Cost dashboard.</td></tr>
+      </tbody>
+    </table></div>
+
+    <!-- 13 -->
+    <h2 id="roles">13. Who is responsible for what?</h2>
+    <div class="ck-roles">
+      <div class="card"><h4>AI engineers</h4><ul><li>Design the lead's planning and briefs.</li><li>Build evaluation and checkpoints.</li></ul></div>
+      <div class="card"><h4>Product owners</h4><ul><li>Decide which questions are worth the cost.</li></ul></div>
+      <div class="card"><h4>Platform team</h4><ul><li>Monitor tokens and reliability; safe deployments.</li></ul></div>
+      <div class="card"><h4>Human testers</h4><ul><li>Find quality problems judges miss.</li></ul></div>
+    </div>
+
+    <!-- 14 -->
+    <h2 id="selfcheck">14. Are you ready to do this?</h2>
+    <div class="card widget ck-self" id="k11-self">
+      <p style="margin-top:0">Answer for a system you work on, or one you use. Each "no" shows what to do about it.</p>
+      <div id="k11-self-q"></div>
+      <div class="score" id="k11-self-s"></div>
+    </div>
+    <div class="ck-part"><strong>Part 4 · Make it stick</strong><span>Misunderstandings, takeaways, discussion, practice and sources.</span></div>
+
+    <!-- 15 -->
+    <h2 id="myths">15. Common misunderstandings</h2>
+    <div class="ck-myth"><div><b>Myth</b>"More agents are always better."</div><div><b>Fact</b>Early versions spawned 50 for simple questions. Scale effort to the question.</div></div>
+    <div class="ck-myth"><div><b>Myth</b>"Multi-agent is the modern way to build everything."</div><div><b>Fact</b>It suits broad, independent work. For connected work, one agent is better (C12).</div></div>
+    <div class="ck-myth"><div><b>Myth</b>"It's better because the agents are smarter."</div><div><b>Fact</b>Token usage alone explained 80% of the performance difference: more agents spend more effort.</div></div>
+    <div class="ck-myth"><div><b>Myth</b>"An LLM judge is enough to test it."</div><div><b>Fact</b>Human testers caught the content-farm problem.</div></div>
+
+    <!-- 16 -->
+    <h2 id="remember">16. Remember it</h2>
+    <div class="callout memory"><strong>Memory hook: "Split for breadth, pay for depth"</strong>Use a lead and parallel subagents when work splits into independent parts and the answer is worth about 15 times the tokens.</div>
+    <details class="hookx" open>
+      <summary>How this hook works: what “Split for breadth, pay for depth” means</summary>
+      <h4>What the slogan means, phrase by phrase</h4>
+      <dl class="hookx-phrases">
+        <dt>“Split for breadth”</dt><dd>Many independent directions, each in its own context.</dd>
+        <dt>“pay for depth”</dt><dd>More agents spend more tokens; only worth it for valuable answers.</dd>
+      </dl>
+      <p class="hookx-why"><strong>Why this picture fits:</strong> Anthropic's gains came with a token bill to match.</p>
+      <h4>The story → the concept</h4>
+      <table class="hookx-map">
+        <thead><tr><th>The newspaper editor</th><th>Anthropic's research system</th></tr></thead>
+        <tbody>
+          <tr><td>The editor</td><td>The lead agent</td></tr>
+          <tr><td>Five briefed reporters</td><td>Parallel subagents</td></tr>
+          <tr><td>Clear briefs</td><td>Objective, format, tools, boundaries</td></tr>
+          <tr><td>Five salaries</td><td>About 15× the tokens</td></tr>
+        </tbody>
+      </table>
+      <h4>Watch it on an example</h4>
+      <ol class="hookx-trace">
+        <li>A broad question arrives.</li>
+        <li>The lead splits it and briefs subagents.</li>
+        <li>They search in parallel; the lead writes the answer.</li>
+      </ol>
+      <h4>The trap it saves you from</h4>
+      <p>Using a team of agents for everything, including small or connected tasks.</p>
+      <h4>It still works when…</h4>
+      <p>It's market research, code review from several angles or literature reviews: same pattern.</p>
+    </details>
+    <h3>Key takeaways</h3>
+    <ol><li>Use a team of agents for breadth: many independent directions.</li><li>Don't split work whose parts depend on each other.</li><li>Budget for about 15 times the tokens.</li><li>Delegate like a manager: objective, format, tools, boundaries.</li><li>Evaluate outcomes, with a judge and with people.</li></ol>
+
+    <!-- 17 -->
+    <h2 id="discuss">17. Questions to discuss</h2>
+    <p>For a team discussion, a study group or an interview. Think of your own answer before opening the model answer.</p>
+    <details class="ck-q"><summary>Why does a team of agents beat one agent on research?</summary><p>Each subagent explores in its own context window in parallel, so the system can spend far more effort without overflowing one context; token usage alone explained 80% of the difference.</p></details>
+    <details class="ck-q"><summary>When would you not use this pattern?</summary><p>For tasks whose parts depend on each other's decisions, simple questions, or low-value tasks where 15× the tokens isn't worth it.</p></details>
+    <details class="ck-q"><summary>What makes a good subagent brief?</summary><p>An objective, an output format, guidance on tools and sources, and clear boundaries so work doesn't overlap.</p></details>
+    <details class="ck-q"><summary>How do Anthropic's and Cognition's views (C12) fit together?</summary><p>Both are right for their tasks: research splits into independent searches; writing code has hidden decisions that must stay in one context.</p></details>
+
+    <!-- 18 -->
+    <h2 id="practice">18. Try it yourself</h2>
+    <p>About 40 minutes, on your own machine, against systems you own, with made-up data.</p>
+    <ol class="lab">
+      <li><strong>Classify tasks (10 min).</strong> List five AI tasks you know; mark each as independent parts or coupled.</li>
+      <li><strong>Write a brief (10 min).</strong> For one independent task, write a subagent brief with objective, format, tools and boundaries.</li>
+      <li><strong>Cost it (10 min).</strong> Estimate tokens for one agent vs a lead plus four subagents; is the better answer worth it?</li>
+      <li><strong>Plan evaluation (10 min).</strong> Write five test questions and how you'd grade outcomes.</li>
+    </ol>
+
+    <!-- 19 -->
+    <h2 id="quiz">19. Check yourself</h2>
     <div class="card">
       <div class="quiz-q" data-answer="90.2%">
         <p>By how much did Anthropic's multi-agent system beat a single agent on its internal research evaluation?</p>
@@ -3792,16 +4056,23 @@ broad research, 8 sub-questions:
       </div>
     </div>
 
-    <!-- 10 -->
-    <h2 id="sources">10. Sources and further reading</h2>
-    <table>
-      <thead><tr><th>Resource</th><th>Why</th></tr></thead>
+    <!-- 20 -->
+    <h2 id="sources">20. Sources, and how sure we are</h2>
+    <div class="table-scroll"><table class="ck-src">
+      <thead><tr><th>Source</th><th>Kind</th><th>Why read it</th></tr></thead>
       <tbody>
-        <tr><td><a href="https://www.anthropic.com/engineering/multi-agent-research-system" target="_blank" rel="noopener">How we built our multi-agent research system</a> (Anthropic, June 2025)</td><td>Every fact and quote on this page.</td></tr>
-        <tr><td><a href="12-cognition-single-agent.html">C12: Cognition, don't build multi-agents</a></td><td>The counter-argument, for coupled work.</td></tr>
-        <tr><td>Modules <a href="../modules/07a-agent-architectures.html">07a</a> and <a href="../modules/16a-teams-of-agents.html">16a</a></td><td>Architectures, and running teams of agents.</td></tr>
+        <tr><td><a href="https://www.anthropic.com/engineering/multi-agent-research-system" target="_blank" rel="noopener">How we built our multi-agent research system</a> (Anthropic, June 2025)</td><td>Engineering post</td><td>Every fact and quote on this page.</td></tr>
+        <tr><td><a href="12-cognition-single-agent.html">C12: Cognition, don't build multi-agents</a></td><td>Case study</td><td>The counter-argument, for coupled work.</td></tr>
+        <tr><td>Modules <a href="../modules/07a-agent-architectures.html">07a</a> and <a href="../modules/16a-teams-of-agents.html">16a</a></td><td>Module</td><td>Architectures, and running teams of agents.</td></tr>
       </tbody>
-    </table>
+    </table></div>
+    <h3>How sure are we?</h3>
+    <div class="ck-sure">
+      <div class="card"><h4>Confirmed by the organisation or records</h4><ul><li>The architecture, results, costs and early failures (Anthropic's post).</li></ul></div>
+      <div class="card"><h4>Reported by researchers or press</h4><ul><li>The evaluation is internal; results may differ on other tasks.</li></ul></div>
+      <div class="card"><h4>Not known</h4><ul><li>Exact costs in money; how results compare with other vendors' systems.</li></ul></div>
+    </div>
+
     <nav class="pager">
       <a href="10-google-ai-code-migrations.html"><small>Previous case</small>← C10 · Google: AI-assisted code migrations</a>
       <a class="next" href="12-cognition-single-agent.html"><small>Next case</small>C12 · Cognition: don't build multi-agents →</a>
@@ -3859,13 +4130,29 @@ broad research, 8 sub-questions:
   ["ma-dirs", "ma-coup", "ma-val"].forEach((id) => $(id).addEventListener("change", ma));
   ma();
 
+
   Viz.tour("#tour", [
-    { el: "#decision", title: "1 · The results", text: "90.2% better, about 15× the tokens." },
-    { el: "#sc-main", title: "2 · How it works", text: "Plan, delegate, search in parallel, condense, answer." },
-    { el: "#code", title: "3 · In code", text: "One agent vs a team, on a simple and a broad question." },
-    { el: "#ma-lab", title: "4 · Try it", text: "Is a team worth it for your question?" },
-    { el: "#lessons", title: "5 · Lessons", text: "When the supervisor pattern pays." },
+    { el: "#summary", title: "1 · In one minute", text: "The whole case in seven lines." },
+    { el: "#choice", title: "2 · The choice", text: "What they chose, and why." },
+    { el: "#sc-main", title: "3 · See it", text: "Step through the animation." },
+    { el: "#ma-lab", title: "4 · Try it", text: "Change the settings and watch the result." },
+    { el: "#selfcheck", title: "5 · Your system", text: "Check your own system against this case." },
   ]);
+
+  (function () {
+    const D = [{"q": "Does your task split into independent parts?", "a": "If not, use a single agent (see C12)."}, {"q": "Is the better answer worth roughly 15 times the tokens?", "a": "Estimate the value per task before choosing a team of agents."}, {"q": "Does each subagent get a clear brief: objective, format, tools, boundaries?", "a": "Write briefs like a manager delegating work."}, {"q": "Do you evaluate final outcomes with a judge and human testers?", "a": "Start with 20 real queries and grade outcomes."}, {"q": "Can long runs resume after a failure?", "a": "Add checkpoints."}], q = $("k11-self-q"), s = $("k11-self-s"), got = {};
+    q.innerHTML = D.map((it, k) => `<div class="row"><span>${it.q}</span><span class="seg"><button type="button" data-k="${k}" data-v="1" aria-pressed="false">Yes</button><button type="button" data-k="${k}" data-v="0" aria-pressed="false">No</button></span></div><div class="adv" id="k11-self-a${k}" hidden>${it.a}</div>`).join("");
+    q.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      const k = +b.dataset.k, yes = b.dataset.v === "1";
+      q.querySelectorAll(`button[data-k="${k}"]`).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      $("k11-self-a" + k).hidden = yes; got[k] = yes;
+      const n = Object.keys(got).length, y = Object.values(got).filter(Boolean).length;
+      s.textContent = n < D.length ? `${n} of ${D.length} answered` :
+        (y === D.length ? "All yes: this incident would be hard to repeat on your system." :
+         `${D.length - y} gap${D.length - y > 1 ? "s" : ""} found. Start with the first "no": the list is in priority order.`);
+    });
+  })();
 })();
 </script>
 </body>
