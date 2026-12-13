@@ -25,7 +25,7 @@ TRACKS = {
     "coding": {"out": "review.html", "label": "Coding patterns", "pages": ["start-here.html", "follow-ups.html", "cheatsheet.html", "structures/*.html", "patterns/*.html"]},
     "ai": {"out": "ai/review.html", "label": "AI engineering", "pages": ["ai/start-here.html", "ai/modules/*.html", "ai/cases/*.html"]},
     "system-design": {"out": "system-design/review.html", "label": "System design", "pages": ["system-design/start-here.html", "system-design/framework.html", "system-design/modules/*.html", "system-design/designs/*.html", "system-design/guides/*.html"]},
-    "ai-security": {"out": "ai-security/review.html", "label": "AI security", "pages": ["ai-security/start-here.html", "ai-security/modules/*.html"],
+    "ai-security": {"out": "ai-security/review.html", "label": "AI security", "pages": ["ai-security/start-here.html", "ai-security/modules/*.html", "ai-security/cases/*.html"],
                     "note": "This track was prepared by AI agents from published sources and has not been verified by a human expert."},
     "behavioural": {"out": "behavioural/review.html", "label": "Behavioural interviews", "pages": ["behavioural/start-here.html", "behavioural/modules/*.html"]},
     "styles": {"out": "styles/review.html", "label": "Architecture styles", "pages": ["styles/start-here.html", "styles/modules/*.html"]},
