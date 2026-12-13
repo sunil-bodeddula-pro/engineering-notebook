@@ -1135,7 +1135,7 @@
   // "system-design" = the System design pages (<body data-track="system-design">);
   // "architecture" = the Software architecture pages (<body data-track="architecture">);
   // "behavioural" = the Behavioural interviews pages; "lld" = the Low-level design pages; "styles" = the Architecture styles pages;
-  // "design-patterns" = the Design patterns pages.
+  // "design-patterns" = the Design patterns pages; "ai-security" = the AI security pages.
   const GLOSSARY = [
     ["Adjacency list", ["adjacency lists"], "A graph stored as a dict or list of lists: graph[u] holds u's neighbours."],
     ["Amortised", ["amortized"], "Averaged over many operations. One call can be slow, but the total over n calls is still small: list.append is amortised O(1)."],
@@ -1709,6 +1709,32 @@
     ["Follow-up question", ["follow-ups", "follow-up questions", "probe", "probing"], "A question the interviewer asks about your story (\"What did you do?\", \"Why?\", \"What would you change?\") to test whether it holds up.", "behavioural"],
     ["Levelling", ["levelled"], "Deciding which level of the job to offer. In behavioural rounds it rests mostly on the scope and judgement in your stories.", "behavioural"],
     ["Mock interview", ["mock interviews", "mock round", "mock rounds"], "A practice round with someone playing the interviewer, ideally recorded, so you hear your answers the way they will.", "behavioural"],
+    ["CIA triad", ["confidentiality, integrity and availability"], "Confidentiality (only the right people read it), integrity (it is correct and unchanged) and availability (it works when needed): the three properties every security failure damages.", "ai-security"],
+    ["Trust boundary", ["trust boundaries"], "A line on a system diagram where data passes between parts with different owners or levels of trust. Most vulnerabilities sit on flows that cross one.", "ai-security"],
+    ["STRIDE", [], "A checklist for finding threats: Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege.", "ai-security"],
+    ["Least privilege", [], "Give each identity only the permissions its task needs, for only as long as it needs them.", "ai-security"],
+    ["Confused deputy", ["confused deputies"], "A program with legitimate privileges that is tricked into using them for someone else. LLM agents are the textbook case.", "ai-security"],
+    ["Zero trust", [], "Never trust a request because of where it comes from; verify identity and authorization every time, and assume a breach has already happened.", "ai-security"],
+    ["Egress control", ["egress"], "Rules on what a system may connect to outbound. For agents and code sandboxes: deny by default and allowlist destinations.", "ai-security"],
+    ["Prompt injection", ["prompt injections"], "Input that makes a model follow an attacker's instructions instead of the developer's. Indirect injection hides the instructions in content the model reads later.", "ai-security"],
+    ["Indirect prompt injection", [], "Prompt injection delivered through content the model reads (a web page, email, document or tool result) rather than typed by the attacker.", "ai-security"],
+    ["Jailbreak", ["jailbreaks", "jailbreaking"], "Input that makes a model ignore its safety training and produce content it was trained to refuse.", "ai-security"],
+    ["Lethal trifecta", [], "An agent with access to private data, exposure to untrusted content and a way to communicate externally can be made to leak the data. Remove one leg to close the path.", "ai-security"],
+    ["Excessive agency", [], "An agent with more functions, permissions or autonomy than its task needs (OWASP LLM06).", "ai-security"],
+    ["Data poisoning", ["poisoning", "poisoned data"], "Corrupting training or fine-tuning data so the model learns wrong or hidden behaviour.", "ai-security"],
+    ["Backdoor", ["backdoors", "trojan"], "Hidden behaviour planted in a model that appears only when a secret trigger is present; normal tests don't reveal it.", "ai-security"],
+    ["Adversarial example", ["adversarial examples"], "An input changed slightly and deliberately so that a model's output changes, while a human sees no meaningful difference.", "ai-security"],
+    ["Membership inference", [], "An attack that tells whether a specific record was in a model's training data.", "ai-security"],
+    ["Differential privacy", ["DP-SGD"], "A training guarantee that the model would behave almost the same with or without any one record, measured by epsilon (smaller is more private).", "ai-security"],
+    ["Model extraction", ["model stealing"], "Copying a model's behaviour or parameters by querying it and training on the answers.", "ai-security"],
+    ["Safetensors", ["safetensors"], "A model-weights file format that stores tensors only, with no code, so loading it cannot run an attacker's program (unlike pickle).", "ai-security"],
+    ["TEE", ["trusted execution environment", "trusted execution environments"], "Hardware-isolated memory that even the host OS and hypervisor cannot read or change; confidential VMs and GPU confidential computing are TEEs.", "ai-security"],
+    ["Attestation", ["remote attestation"], "Hardware-signed evidence of what a machine is and what software it runs, checked by a verifier before secrets are released to it.", "ai-security"],
+    ["Safety brake", [], "A tested way for an authorized person to pause an agent, revoke its credentials or stop its activity, working independently of the AI system.", "ai-security"],
+    ["Guardrail", ["guardrails"], "A classifier or rule that checks a model's inputs or outputs. Useful as a tripwire; it has error rates and is not a security boundary.", "ai-security"],
+    ["Attack success rate", ["ASR"], "Successful attacks divided by attempts, per category. Report it with a confidence interval.", "ai-security"],
+    ["SSRF", ["server-side request forgery"], "Making a server fetch a URL the attacker chooses, often an internal one such as the cloud metadata endpoint.", "ai-security"],
+    ["AI-BOM", ["ML-BOM", "AI bill of materials"], "A bill of materials listing the models, datasets, versions, licences and provenance a system uses, alongside its software components.", "ai-security"],
     ["Class", ["classes"], "A blueprint that bundles data (fields) and the operations on it (methods). Objects are made from it.", "lld"],
     ["Object", ["objects", "instance", "instances"], "One thing made from a class, with its own values: one particular parking spot, one particular ticket.", "lld"],
     ["Interface", ["interfaces"], "A contract listing methods without implementing them. Any class that implements it can be used wherever the interface is expected.", "lld"],

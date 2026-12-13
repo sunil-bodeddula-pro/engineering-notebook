@@ -31,6 +31,7 @@ TRACKS = {
     "system-design": ("System design", "/system-design/"),
     "architecture": ("Software architecture", "/architecture/"),
     "behavioural": ("Behavioural interviews", "/behavioural/"),
+    "ai-security": ("AI security", "/ai-security/"),
     "lld": ("Low-level design", "/lld/"),
     "styles": ("Architecture styles", "/styles/"),
     "design-patterns": ("Design patterns", "/design-patterns/"),
@@ -40,7 +41,7 @@ START, END = "<!-- seo:start -->", "<!-- seo:end -->"
 
 def pages():
     out = [p for p in glob.glob("*.html") if p != "404.html"] + glob.glob("patterns/*.html") + glob.glob("structures/*.html")
-    for t in ("ai", "system-design", "architecture", "behavioural", "lld", "styles", "design-patterns"):
+    for t in ("ai", "ai-security", "system-design", "architecture", "behavioural", "lld", "styles", "design-patterns"):
         out += glob.glob(f"{t}/**/*.html", recursive=True)
     return sorted(out)
 
@@ -63,7 +64,7 @@ def ld(obj):
 def block(path, title, desc):
     url, plain_t, plain_d = url_of(path), html.unescape(title), html.unescape(desc)
     track = path.split("/")[0] if "/" in path and path.split("/")[0] in TRACKS else ""
-    hub = path in ("index.html", "ai/index.html", "system-design/index.html", "architecture/index.html", "behavioural/index.html", "styles/index.html", "design-patterns/index.html", "lld/index.html")
+    hub = path in ("index.html", "ai/index.html", "system-design/index.html", "architecture/index.html", "behavioural/index.html", "ai-security/index.html", "styles/index.html", "design-patterns/index.html", "lld/index.html")
     org = {"@type": "Organization", "name": "InterviewKata", "url": SITE + "/", "logo": SITE + "/favicon.svg"}
     tags = [
         f'<link rel="canonical" href="{url}">',
@@ -93,6 +94,7 @@ def block(path, title, desc):
             {"@type": "Course", "name": "Architecture styles course", "description": "Sixteen software architecture styles, each built for the same bike-share app with runnable code in Python, TypeScript and Java.", "url": SITE + "/styles/", "provider": org, "isAccessibleForFree": True, "inLanguage": "en"},
             {"@type": "Course", "name": "Design patterns course", "description": "All 23 classic design patterns plus dependency injection and repositories, each built into the same bike-share app with runnable code in Python, TypeScript and Java.", "url": SITE + "/design-patterns/", "provider": org, "isAccessibleForFree": True, "inLanguage": "en"},
             {"@type": "Course", "name": "AI engineering course", "description": "From how LLMs work to agents, MCP, RAG, evals and AI system design.", "url": SITE + "/ai/", "provider": org, "isAccessibleForFree": True, "inLanguage": "en"},
+            {"@type": "Course", "name": "AI security course", "description": "Securing AI systems: the security basics AI needs, attacks on models, prompt injection, agent and RAG security, supply chain, confidential computing, red teaming and governance.", "url": SITE + "/ai-security/", "provider": org, "isAccessibleForFree": True, "inLanguage": "en"},
         ]}))
     elif hub:
         tags.append(ld({"@context": "https://schema.org", "@type": "Course", "name": TRACKS[track][0] + " course", "description": plain_d, "url": url, "provider": org, "isAccessibleForFree": True, "inLanguage": "en"}))

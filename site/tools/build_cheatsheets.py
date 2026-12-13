@@ -1,6 +1,6 @@
 """Build a one-page cheat sheet for each track from the pages themselves.
 
-    python3 tools/build_cheatsheets.py          # writes ai/, system-design/, architecture/, lld/ and behavioural/cheatsheet.html
+    python3 tools/build_cheatsheets.py          # writes ai/, ai-security/, system-design/, architecture/, lld/ and behavioural/cheatsheet.html
     python3 tools/build_cheatsheets.py --check  # exit 1 if any cheat sheet is out of date (CI runs this)
 
 The groups and their order come from assets/nav.json (every group except "Get started"). Each page becomes one card,
@@ -22,7 +22,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pagegen  # noqa: E402
 
 TRACKS = {"ai": "AI engineering", "system-design": "System design", "architecture": "Software architecture",
-          "lld": "Low-level design", "behavioural": "Behavioural interviews", "styles": "Architecture styles", "design-patterns": "Design patterns"}
+          "lld": "Low-level design", "behavioural": "Behavioural interviews", "ai-security": "AI security", "styles": "Architecture styles", "design-patterns": "Design patterns"}
+# A callout shown under the lede of a track's cheat sheet (optional).
+NOTES = {"ai-security": '    <div class="callout warn"><strong>AI-prepared, not human-verified</strong>This track was prepared by AI agents from published research, standards and vendor documentation. No human expert has verified it yet: check the page and its primary sources before relying on a card.</div>\n'}
 
 text = lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", s))).strip()
 esc = lambda s: html.escape(s, quote=False)
@@ -116,7 +118,7 @@ PAGE = """<!DOCTYPE html>
     <div class="eyebrow">__LABEL__ · Revise in 10 minutes</div>
     <h1>Cheat sheet: __LABEL__</h1>
     <p class="lede no-print">Every __WHAT__ on one page: its memory hook and the points worth saying out loud. Print it (<kbd>Ctrl/⌘ P</kbd>) and re-read it before a practice session; open the page behind any card when something doesn't come back to you. Built automatically from the pages, so it always matches them.</p>
-__BODY__
+__NOTE____BODY__
   </main>
 </div>
 <footer class="site">
@@ -160,7 +162,7 @@ def build(track, nav):
     what = {"system-design": "module and worked design", "lld": "module and problem", "architecture": "module and case study", "styles": "style", "design-patterns": "pattern"}.get(track, "module")
     desc = f"Cheat sheet for the {label} track: every {what} on one printable page, with its memory hook and key points."
     out = (PAGE.replace("__STYLE__", STYLE).replace("__LABEL__", esc(label)).replace("__DESC__", esc(desc)).replace("__TRACK__", track)
-           .replace("__TOC__", "".join(toc)).replace("__WHAT__", what).replace("__BODY__", "\n".join(body)))
+           .replace("__TOC__", "".join(toc)).replace("__WHAT__", what).replace("__NOTE__", NOTES.get(track, "")).replace("__BODY__", "\n".join(body)))
     return out, n
 
 

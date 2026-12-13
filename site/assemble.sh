@@ -10,6 +10,7 @@
 #   /system-design/    site/system-design/ (the System design track)
 #   /architecture/     site/architecture/ (the Software architecture track)
 #   /behavioural/      site/behavioural/ (the Behavioural interviews track)
+#   /ai-security/      site/ai-security/ (the AI security track)
 #   /lld/              site/lld/ (the Low-level design track)
 #   /styles/           site/styles/ (the Architecture styles track)
 #   /design-patterns/  site/design-patterns/ (the Design patterns track)
@@ -19,7 +20,7 @@ OUT="${1:-_site}"
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp site/*.html "$OUT/"
-for d in patterns structures assets ai system-design architecture behavioural lld styles design-patterns; do [ -d "site/$d" ] && cp -r "site/$d" "$OUT/"; done
+for d in patterns structures assets ai ai-security system-design architecture behavioural lld styles design-patterns; do [ -d "site/$d" ] && cp -r "site/$d" "$OUT/"; done
 cp site/assets/favicon.svg "$OUT/"
 touch "$OUT/.nojekyll"
 

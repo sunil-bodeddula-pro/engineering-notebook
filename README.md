@@ -8,6 +8,7 @@ design, algorithms and programming languages.
 | Folder | What it covers | Start with |
 | --- | --- | --- |
 | [`ai-engineering/`](ai-engineering/) | Using AI tools well — product development with agents, integrations (MCP), plugins, skills, automation, security — and leading a team's adoption | [The roadmap and handbook](ai-engineering/AI-Engineering-Leadership-Roadmap.md) |
+| [`ai-security/`](ai-security/) | Securing AI systems: the cyber-security basics AI needs, attacks on models, LLM and agent security, AI infrastructure, red teaming and governance (AI-prepared, not yet human-verified) | [The roadmap](ai-security/ROADMAP.md) |
 | [`system-design/`](system-design/) | Building blocks, trade-offs and worked designs of real systems (the source notes for the [System design track](site/system-design/)) | [Topic map](system-design/README.md#topics) |
 | [`site/`](site/) | The interviewkata.com website: coding patterns, system design and AI engineering tracks, with their build tools | [Site README](site/README.md) |
 | [`languages/`](languages/) | Idioms, internals and gotchas — Kotlin, TypeScript, Dart and more | [Languages](languages/README.md#languages) |
@@ -28,6 +29,7 @@ runs [`.github/workflows/pages.yml`](.github/workflows/pages.yml), which builds 
 | `interviewkata.com/architecture/` | [`site/architecture/`](site/architecture/): the Software architecture track |
 | `interviewkata.com/lld/` | [`site/lld/`](site/lld/): the Low-level design track |
 | `interviewkata.com/behavioural/` | [`site/behavioural/`](site/behavioural/): the Behavioural interviews track |
+| `interviewkata.com/ai-security/` | [`site/ai-security/`](site/ai-security/): the AI security track |
 | `interviewkata.com/404.html` | [`site/404.html`](site/404.html) |
 
 To preview locally: `site/assemble.sh /tmp/site && python3 -m http.server -d /tmp/site 8000`.
