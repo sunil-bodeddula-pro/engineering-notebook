@@ -4108,7 +4108,10 @@ public class Main {
         <dt>The problem</dt><dd>Clouddriver had grown complex retry logic and a homegrown saga framework, and kept task state on each instance, so a crash lost operations in flight. About 4% of deployments failed on transient errors, often forcing a whole multi-day pipeline to restart.</dd>
         <dt>What they did</dt><dd>Each cloud operation became a Temporal workflow; activities make the cloud API calls with retries and backoff; Temporal holds the state, so Clouddriver instances became stateless. A runner abstraction in Orca, switched by dynamic configuration, moved traffic per stage type, account, application or provider.</dd>
         <dt>Numbers</dt><dd>Transient deployment failures fell from 4% to 0.0001%. All Netflix applications were onboarded within two quarters. Activity retries default to two hours, long enough to fix or roll back a bad release before customers' deployments fail.</dd>
+        <dt>Why it worked</dt><dd>Moving state into Temporal made the Clouddriver instances stateless, and retries with backoff absorbed the transient errors behind the 4% of failed deployments.</dd>
         <dt>The lesson</dt><dd>Avoid child workflows used only to organise code; pass one serialisable argument object so adding a field doesn't break determinism; return a result object for business failures; and writing activities to be idempotent fixed old retry bugs on its own.</dd>
+        <dt>When not to copy it</dt><dd>When work fits in one request or one short job, adding a durable workflow engine adds a system to run for little benefit.</dd>
+        <dt>What to watch for</dt><dd>Determinism: workflow code changes that break replay of workflows already running; pass one argument object so new fields don't break it.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4119,7 +4122,10 @@ public class Main {
         <dt>The problem</dt><dd>Long-running and multi-step work across Uber (microservice orchestration, batch jobs, distributed cron, data pipelines, model training) needed retries, timers and state that survive failures, without each team building its own.</dd>
         <dt>What they did</dt><dd>Workflows are code; the platform offers start, signal, schedule, cancel and terminate APIs, configurable auto-retries, region failover, workflow resets, versioning for workflows already running, and testing by replaying and shadowing real histories.</dd>
         <dt>Numbers</dt><dd>12 billion executions and 270 billion actions a month, over 1,000 services from the most critical tier down, with a 99.9% availability guarantee.</dd>
+        <dt>Why it worked</dt><dd>One platform gave every team retries, timers and state that survive failures, instead of each team building its own.</dd>
         <dt>The lesson</dt><dd>At this scale the hard features are operational: versioning in-flight workflows, replay testing before a deploy, resets, and limits for noisy neighbours.</dd>
+        <dt>When not to copy it</dt><dd>A small organisation with a few background jobs gets more from a job queue than from running a workflow platform.</dd>
+        <dt>What to watch for</dt><dd>Versioning workflows already in flight, replay testing before deploys, and limits so one team's workflows don't crowd out others.</dd>
       </dl>
     </div>
     </div>

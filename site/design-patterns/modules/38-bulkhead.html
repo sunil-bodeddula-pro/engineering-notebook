@@ -3911,7 +3911,10 @@ public class Main {
         <dt>The problem</dt><dd>Any one of those, slowing down, could tie up the request threads that every other call needed, and the latency spread through the whole API.</dd>
         <dt>What they did</dt><dd>Hystrix wrapped each dependency in a command that ran on that dependency's own small thread pool (or behind a semaphore for cheap in-process calls), with a timeout, a circuit breaker and a fallback. A slow dependency could fill only its own pool; extra calls were rejected immediately and served the fallback.</dd>
         <dt>Numbers</dt><dd>The project reports no load figures in its README. For new work, Netflix now recommends Resilience4j, which has bulkhead modules for both semaphores and thread pools, and adaptive concurrency limits.</dd>
+        <dt>Why it worked</dt><dd>A small pool per dependency limits the damage to that dependency's calls; the rest are rejected at once and served the fallback.</dd>
         <dt>The lesson</dt><dd>Isolation per dependency, not per service, is what stops one slow call from spreading.</dd>
+        <dt>When not to copy it</dt><dd>Thread pools add a context switch per call; for cheap in-process calls use a semaphore, as Hystrix itself did.</dd>
+        <dt>What to watch for</dt><dd>Pool sizes set too small (they reject healthy traffic) or too large (they don't isolate).</dd>
       </dl>
     </div>
     <div class="card">
@@ -3922,7 +3925,10 @@ public class Main {
         <dt>The problem</dt><dd>Processes don't share memory, so an in-process bulkhead can't limit how many workers on a host are stuck on the same slow MySQL shard. And a circuit breaker alone loses capacity until every worker has tripped its own circuit.</dd>
         <dt>What they did</dt><dd>Semian keeps a count of "tickets" per resource in SysV semaphores shared by every process on the host. A worker must take a ticket to call the resource; with none free it fails at once (a timeout of 0 is recommended). Requests check the circuit first, then the bulkhead, then call the driver.</dd>
         <dt>Numbers</dt><dd>The docs' worked example: if a worker has a 10% chance of talking to one MySQL shard at any moment, five workers doing so at once is about a 0.001% event, so 5 tickets is a safe cap and the sixth fails instantly. Their rule of thumb is fewer tickets than half the workers on the host.</dd>
+        <dt>Why it worked</dt><dd>Semaphores shared by every process on the host bound how many workers can wait on one slow resource, which an in-process limit can't do.</dd>
         <dt>The lesson</dt><dd>Bulkheads guarantee a minimum capacity; breakers recover full capacity. Together they beat either alone.</dd>
+        <dt>When not to copy it</dt><dd>In a single-process, multi-threaded server an in-process bulkhead is enough; shared semaphores are for multi-process servers.</dd>
+        <dt>What to watch for</dt><dd>Ticket counts per resource that don't match real capacity, and checking order: circuit first, then bulkhead.</dd>
       </dl>
     </div>
     </div>

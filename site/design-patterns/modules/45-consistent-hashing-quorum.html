@@ -3995,7 +3995,10 @@ public class Main {
         <dt>The problem</dt><dd>Any node or network link could fail at any moment, and "add to cart" must never be rejected. Nodes come and go constantly, so data placement must adapt without large reshuffles.</dd>
         <dt>What they did</dt><dd>Keys are placed on a consistent-hashing ring with virtual nodes; each key is replicated to N nodes with tunable R and W. A sloppy quorum uses the first N healthy nodes, and hinted handoff returns data to the right node when it recovers. Vector clocks detect conflicting versions, which the application merges: carts are merged on read, so an added item is never lost (a deleted one can reappear).</dd>
         <dt>Numbers</dt><dd>The common setting was (N, R, W) = (3, 2, 2). Services targeted 300 ms at the 99.9th percentile; 99.94% of requests saw exactly one version; the cart service handled tens of millions of requests and over 3 million checkouts in a day.</dd>
+        <dt>Why it worked</dt><dd>Sloppy quorums and hinted handoff kept writes accepted during failures, and merging carts on read meant an added item was never lost.</dd>
         <dt>The lesson</dt><dd>Consistent hashing, replication and quorums are separate dials. Dynamo turned them towards availability and pushed conflict resolution to the application, which only works because merging carts is easy.</dd>
+        <dt>When not to copy it</dt><dd>Data whose conflicts can't be merged simply (a balance, a seat), where a deleted item reappearing or a lost update is unacceptable.</dd>
+        <dt>What to watch for</dt><dd>Conflicting versions piling up, and merges that bring back deleted items.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4006,7 +4009,10 @@ public class Main {
         <dt>The problem</dt><dd>The ring was owned by a single Erlang process. When many sessions reconnected at once, a stampede of ring lookups overwhelmed that one process, and the whole system could overload. Discord estimated that after a session server crash, ring lookups alone would take about 30 seconds.</dd>
         <dt>What they did</dt><dd>They rewrote the ring in pure Elixir and published it as <code>ex_hash_ring</code>, storing it with their FastGlobal library so every calling process does its own lookup instead of queuing behind one owner.</dd>
         <dt>Numbers</dt><dd>Up to 500,000 live sessions per session server, and 5 million concurrent users across the system at the time of writing.</dd>
+        <dt>Why it worked</dt><dd>Giving every process its own copy of the ring removed the single process every lookup had to queue behind.</dd>
         <dt>The lesson</dt><dd>The algorithm was fine; the bottleneck was where the ring lived. Lookups must be local and lock-free when every request needs one.</dd>
+        <dt>When not to copy it</dt><dd>If lookups are rare, a single owner process is simpler and its bottleneck won't show.</dd>
+        <dt>What to watch for</dt><dd>Ring updates reaching every copy, and stampedes after a crash, which is when lookups spike.</dd>
       </dl>
     </div>
     </div>

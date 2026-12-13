@@ -3970,7 +3970,10 @@ public class Main {
         <dt>The problem</dt><dd>Two active schedulers would bind pods twice; two controller managers would fight over the same resources. And the control plane needs a cheap way to know which nodes have gone silent.</dd>
         <dt>What they did</dt><dd>Each component uses a Lease object: one instance holds it and renews it, the others stand by and take over if renewals stop. Every node has its own Lease that the kubelet renews as a heartbeat, and each API server publishes an identity Lease. Applications can use the same Lease API for their own controllers' leader election.</dd>
         <dt>Numbers</dt><dd>API server identity Leases use a 3,600-second duration and are garbage-collected an hour after their server disappears. A newer alpha feature (v1.36) lets kube-controller-manager release its lease on exit instead of waiting for it to expire, shortening handovers.</dd>
+        <dt>Why it worked</dt><dd>One small object type with renewals gave leader election, node heartbeats and identity, all through the API server already running.</dd>
         <dt>The lesson</dt><dd>A lease is a tiny, general primitive: the same object serves leader election, liveness heartbeats and identity.</dd>
+        <dt>When not to copy it</dt><dd>Outside Kubernetes, use whatever lease your coordination store offers instead of building one.</dd>
+        <dt>What to watch for</dt><dd>Lease durations against renewal intervals, and work a former leader is still doing after it lost the lease.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3981,7 +3984,10 @@ public class Main {
         <dt>The problem</dt><dd>Followers must notice a dead leader quickly, but not mistake a slow network for one; frequent false elections stall every write.</dd>
         <dt>What they did</dt><dd>The leader sends heartbeats; a follower that hears none for the election timeout starts an election for a new term and asks for votes. A majority makes it leader; an old leader in a lower term is ignored. Operators tune the two timers to the network.</dd>
         <dt>Numbers</dt><dd>Defaults: a 100 ms heartbeat interval and a 1,000 ms election timeout. Guidance: heartbeat about 0.5 to 1.5 times the round-trip time between members, election timeout at least 10 times the round-trip time, and the same values on every member.</dd>
+        <dt>Why it worked</dt><dd>Heartbeats plus terms let followers replace a dead leader and ignore an old one, so there's only ever one leader per term.</dd>
         <dt>The lesson</dt><dd>Every leader election trades failover speed against false alarms. The right numbers come from measured network latency, not from defaults.</dd>
+        <dt>When not to copy it</dt><dd>Don't tune these timers from defaults or from another network; measure your own latency.</dd>
+        <dt>What to watch for</dt><dd>Election timeouts too short for your network (false elections stall writes) or too long (slow failover).</dd>
       </dl>
     </div>
     </div>

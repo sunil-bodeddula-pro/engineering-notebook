@@ -4074,7 +4074,10 @@ public class Main {
         <dt>The problem</dt><dd>A lost acknowledgement made producer retries create duplicate records in the log, and a leader failover could forget what it had seen.</dd>
         <dt>What they did</dt><dd>With <code>enable.idempotence=true</code>, each batch carries a sequence number and the broker discards a batch it has already written, like TCP. The sequence numbers live in the replicated log, so a new leader still recognises duplicates after a failover. For read-process-write pipelines, transactions commit the consumer's offsets together with its output, and <code>read_committed</code> consumers see only committed results.</dd>
         <dt>Numbers</dt><dd>Idempotence has negligible cost. Transactions with 1 KB messages and 100 ms commits cost 3% throughput against <code>acks=all</code> with one request in flight; Kafka Streams with 100 ms commits loses 15 to 30%.</dd>
+        <dt>Why it worked</dt><dd>Sequence numbers make a duplicate easy to recognise, and keeping them in the replicated log means a new leader still recognises it after a failover.</dd>
         <dt>The lesson</dt><dd>Even the broker de-duplicates rather than trying to prevent duplicates. And the guarantee stops at Kafka's edge: side effects such as calls to other services remain the application's job.</dd>
+        <dt>When not to copy it</dt><dd>It covers Kafka's own log only. If your consumer calls other services or writes to another database, you still need your own idempotency there.</dd>
+        <dt>What to watch for</dt><dd>Processing that has side effects outside Kafka, and consumers reading uncommitted data (set read_committed).</dd>
       </dl>
     </div>
     <div class="card">
@@ -4085,7 +4088,10 @@ public class Main {
         <dt>The problem</dt><dd>Endpoints time out and fail, so Stripe retries; an endpoint can receive the same event more than once, and events can arrive out of order.</dd>
         <dt>What they did</dt><dd>Stripe tells receivers to log the event ids they've processed and skip ones already logged, and, for the rare case where two separate event objects describe the same change, to match on the object id and event type. It asks them to return a 2xx quickly and process events through their own asynchronous queue: an inbox.</dd>
         <dt>Numbers</dt><dd>Live-mode deliveries are retried with exponential backoff for up to three days; events can be resent by hand for up to 15 days in the dashboard or 30 days with the CLI.</dd>
+        <dt>Why it worked</dt><dd>Logging event ids makes the receiver safe whatever the sender does, and acknowledging quickly keeps the sender from timing out and sending the event yet again.</dd>
         <dt>The lesson</dt><dd>Keep processed ids at least as long as the sender's retry window, and never use timestamps to detect duplicates or order: Stripe says events can share a creation time.</dd>
+        <dt>When not to copy it</dt><dd>Where handling an event is already idempotent (it sets a status that's the same however often it's applied), the id log adds little.</dd>
+        <dt>What to watch for</dt><dd>Ids kept for less time than the sender's retry window; events arriving out of order; and receivers that do slow work before acknowledging.</dd>
       </dl>
     </div>
     </div>

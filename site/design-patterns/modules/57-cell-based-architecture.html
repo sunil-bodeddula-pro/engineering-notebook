@@ -3949,7 +3949,10 @@ public class Main {
         <dt>The problem</dt><dd>Adding capacity loses against attackers who can add fake clients cheaply, and buying enough scrubbing appliances to protect every domain would have cost tens of millions of dollars and months of delay. The team needed an attack on one domain to cost only that domain's share of resources.</dd>
         <dt>What they did</dt><dd>Route 53 has 2,048 virtual name servers and assigns each domain 4 of them, chosen so that the combination is effectively unique. An attack on a domain lands on its 4 name servers; other domains share at most 2 of them, and DNS resolvers retry across the others.</dd>
         <dt>Numbers</dt><dd>With 8 workers and shards of 2, there are 28 combinations, about 7 times better isolation than 4 regular shards. With 2,048 servers and 4 per domain, there are about 730 billion combinations: enough for every domain to have its own, and no two domains share more than two name servers.</dd>
+        <dt>Why it worked</dt><dd>Giving each domain a nearly unique combination of name servers meant an attack on one domain hit few others, with no extra hardware.</dd>
         <dt>The lesson</dt><dd>Isolation can come from combinatorics instead of more hardware: the same fleet, assigned differently.</dd>
+        <dt>When not to copy it</dt><dd>A small fleet with few customers has too few combinations to isolate them.</dd>
+        <dt>What to watch for</dt><dd>Shard combinations that overlap too much, and clients that don't retry across shards.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3960,7 +3963,10 @@ public class Main {
         <dt>The problem</dt><dd>On 30 June 2021, a network link between one zone and the others failed intermittently. Components disagreed about which backends were healthy (a grey failure), users saw errors, and there was no quick way to take one zone out of service.</dd>
         <dt>What they did</dt><dd>Slack siloed its most critical services so each serves traffic only from its own zone and calls only servers in that zone. Each zone became a cell. Edge load balancers (Envoy, configured by Slack's own control plane) can set a zone's weight to zero: in-flight requests finish and new ones go to other zones, in 1% steps if needed.</dd>
         <dt>Numbers</dt><dd>The design goal is to drain most traffic from a zone within 5 minutes; weight changes propagate in seconds. Slack's 99.99% availability target allows under an hour of downtime a year. The migration took about 18 months.</dd>
+        <dt>Why it worked</dt><dd>Keeping traffic inside a zone made a zone removable, and draining in small steps let operators test it safely.</dd>
         <dt>The lesson</dt><dd>Draining must be a generic mitigation that works before the root cause is known, must not cause errors itself, must not depend on the zone being drained, and should be incremental so operators can test it on 1% of traffic.</dd>
+        <dt>When not to copy it</dt><dd>If you run in one zone, or your services can't be siloed per zone, cells need redesign first.</dd>
+        <dt>What to watch for</dt><dd>Calls crossing zones despite the silo, and capacity in the other zones to take a drained zone's traffic.</dd>
       </dl>
     </div>
     </div>

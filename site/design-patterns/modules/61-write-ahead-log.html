@@ -4008,7 +4008,10 @@ public class Main {
         <dt>The problem</dt><dd>Flushing every changed page on every commit would mean scattered writes and an fsync per data file, making commits slow.</dd>
         <dt>What they did</dt><dd>PostgreSQL writes WAL records describing each change and flushes only the WAL file to commit. Because the WAL is written sequentially, syncing it costs much less than flushing data pages, and when many small transactions commit concurrently one fsync of the WAL can commit them all. Data pages are written later at checkpoints; after a crash, changes not yet in the pages are redone from the WAL. Archiving the WAL also allows online backups and point-in-time recovery: restore a base backup and replay WAL up to the chosen moment, which even repairs a backup taken over a period of time.</dd>
         <dt>Numbers</dt><dd>One WAL flush per commit instead of one per changed data file; and one fsync can cover many concurrent commits.</dd>
+        <dt>Why it worked</dt><dd>Sequential WAL writes and one fsync for many commits make commits cheap, and replaying the log rebuilds anything not yet in the data files.</dd>
         <dt>The lesson</dt><dd>The log is the durable truth; data files are a lazily written cache of it that can be rebuilt.</dd>
+        <dt>When not to copy it</dt><dd>You rarely build this yourself; use a database's WAL rather than writing your own.</dd>
+        <dt>What to watch for</dt><dd>WAL growth and archiving, and checkpoint timing that spikes I/O.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4019,7 +4022,10 @@ public class Main {
         <dt>The problem</dt><dd>With a rollback journal, a writer blocks readers, and each transaction needs several fsyncs.</dd>
         <dt>What they did</dt><dd>WAL mode inverts the approach: the database file keeps the original content, and changes are appended to a separate WAL file; a commit is a commit record appended to the WAL. Readers keep reading the database plus the WAL up to their snapshot, so readers don't block writers and a writer doesn't block readers. A checkpoint copies WAL content back into the database, automatically once the WAL reaches 1,000 pages.</dd>
         <dt>Numbers</dt><dd>Automatic checkpoint at 1,000 pages by default; SQLite notes WAL can be 1-2% slower for read-mostly workloads and needs all processes on the same host.</dd>
+        <dt>Why it worked</dt><dd>Appending changes to a separate file let readers keep their snapshot, so readers and writers stopped blocking each other.</dd>
         <dt>The lesson</dt><dd>The same idea that makes a database durable also gives better concurrency; the cost is checkpoints and some constraints.</dd>
+        <dt>When not to copy it</dt><dd>Databases on network file systems, or opened by processes on different hosts, which WAL mode doesn't support.</dd>
+        <dt>What to watch for</dt><dd>The WAL growing when long-running readers stop checkpoints.</dd>
       </dl>
     </div>
     </div>

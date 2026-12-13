@@ -4063,7 +4063,10 @@ public class Main {
         <dt>The problem</dt><dd>Complex queries spanning several data stores slowed down popular features, and a database's built-in materialized view couldn't help because the data wasn't in one database.</dd>
         <dt>What they did</dt><dd>Riverbed defines each view's query in GraphQL. Change data capture events from the sources flow through Kafka, repartitioned by view document id so each document's updates apply in order; the joined documents are written to a read-optimised store. A Spark job generated from the same definitions backfills and reconciles from daily warehouse snapshots, and optimistic concurrency control stops batch and streaming writes clobbering each other. Airbnb chose this Lambda design over a stream-only (Kappa) one because backfills and out-of-order events were easier.</dd>
         <dt>Numbers</dt><dd>About 2.4 billion events processed and 350 million documents written a day, powering over 50 materialized views.</dd>
+        <dt>Why it worked</dt><dd>Events partitioned by view document applied each document's updates in order, and the batch path repaired whatever the stream missed.</dd>
         <dt>The lesson</dt><dd>At scale the read side becomes a product of its own: ordering per document, a batch path to repair what streaming missed, and concurrency control between them.</dd>
+        <dt>When not to copy it</dt><dd>If the data lives in one database, use its own views or a read replica; this design is several systems to run.</dd>
+        <dt>What to watch for</dt><dd>Out-of-order events, backfills overwriting fresh streaming writes (the reason for optimistic concurrency), and divergence between the two paths.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4074,7 +4077,10 @@ public class Main {
         <dt>The problem</dt><dd>Merchants need consistent, constrained data (a relational database's strength); shoppers need full-text search and faceted filtering (a search engine's). One model couldn't serve both well.</dd>
         <dt>What they did</dt><dd>A product-management service keeps a normalised relational model and publishes events (product created, updated, deleted; image added; availability updated). A product-view service consumes them and keeps one denormalised Elasticsearch document per product, with availability already computed. No event sourcing: just events over the existing message bus.</dd>
         <dt>Numbers</dt><dd>The post gives no performance figures.</dd>
+        <dt>Why it worked</dt><dd>Each store did what it does best: the relational model for consistent merchant data, a denormalised search document for fast shopper queries.</dd>
         <dt>The lesson</dt><dd>Keeping two stores in step is hard even when you accept eventual consistency. A small event that rewrote the whole document erased other fields, so they switched to partial updates; message ordering was left as an open problem, with optimistic concurrency suggested as the fix.</dd>
+        <dt>When not to copy it</dt><dd>If your database's own full-text search is good enough, a second store adds sync work for little gain.</dd>
+        <dt>What to watch for</dt><dd>Partial updates versus whole-document rewrites (a small event erased fields), and message order, which they left open.</dd>
       </dl>
     </div>
     </div>

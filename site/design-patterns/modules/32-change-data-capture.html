@@ -4014,7 +4014,10 @@ public class Main {
         <dt>The problem</dt><dd>Log-based CDC only sees changes from the moment it starts, and a database's log doesn't keep history forever. Taking a full dump usually means locking tables or pausing the change stream, which hurts the source or loses ordering.</dd>
         <dt>What they did</dt><dd>DBLog reads the transaction log continuously and, alongside it, selects rows from tables in chunks. Watermarks written into the log mark where each chunk was taken, so chunk rows that a later change has superseded are dropped and nothing is emitted out of order. Chunks can pause and resume, and no locks are taken.</dd>
         <dt>Numbers</dt><dd>The paper reports DBLog in use by tens of microservices at Netflix.</dd>
+        <dt>Why it worked</dt><dd>Watermarks written into the log tell the reader exactly which chunk rows a later change has superseded, so the snapshot and the stream join with no locks, gaps or reordering.</dd>
         <dt>The lesson</dt><dd>CDC needs two halves, a snapshot and a stream, and the hard part is joining them without gaps or reordering. Debezium later added incremental snapshots built on the same watermark idea.</dd>
+        <dt>When not to copy it</dt><dd>If you can afford a short pause or a table lock for the first copy, a one-off dump plus the stream is far simpler.</dd>
+        <dt>What to watch for</dt><dd>Chunks that run for a long time on very large tables, and log retention shorter than the time the snapshot takes.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4025,7 +4028,10 @@ public class Main {
         <dt>The problem</dt><dd>Earlier CDC systems loaded the primary database whenever a consumer fell behind and had to catch up, so one slow consumer could hurt the source.</dd>
         <dt>What they did</dt><dd>A relay pulls committed changes from the source and keeps them in a fast in-memory log for consumers. A separate bootstrap service keeps a rolling snapshot by applying the same change stream. A consumer that falls too far behind, or a brand-new one, catches up from the bootstrap service (a consolidated set of changes or a consistent snapshot) and then switches back to the relay, never touching the source.</dd>
         <dt>Numbers</dt><dd>The SoCC 2012 slides give relay latencies of about 10 to 15 ms and relay buffers holding 2 to 7 days of changes.</dd>
+        <dt>Why it worked</dt><dd>Only the relay reads the source, and catching up is served from a separate bootstrap store, so a slow or new consumer can never add load to the database.</dd>
         <dt>The lesson</dt><dd>Isolate the source from consumers' catch-up: one reader of the log, and a separate store for anyone who needs history.</dd>
+        <dt>When not to copy it</dt><dd>With a few consumers that keep up, reading the log directly is enough; a relay and a bootstrap service are two more systems to run.</dd>
+        <dt>What to watch for</dt><dd>The bootstrap store's snapshot drifting from the source, and the hand-off from bootstrap back to the relay.</dd>
       </dl>
     </div>
     </div>

@@ -4157,7 +4157,10 @@ public class Main {
         <dt>The problem</dt><dd>Kafka producer latency spiked during security patches and cluster upgrades, so requests timed out, and Kafka was a single point of failure that could lose events.</dd>
         <dt>What they did</dt><dd>Each pod writes the accepted event to a local SQLite outbox on a persistent EBS volume, and a background poller emits rows to Kafka, deleting a row only after Kafka acknowledges it (so producer calls had to be synchronous). SQLITE_BUSY errors were fixed with WAL mode, 50 SQLite shards per pod and a lock per shard.</dd>
         <dt>Numbers</dt><dd>Peak about 15,000 events a second; 50 shards per pod was about the limit before CPU and memory suffered.</dd>
+        <dt>Why it worked</dt><dd>The request only had to reach local disk, so Kafka's latency spikes and upgrades stopped reaching users; the poller deletes a row only after Kafka acknowledges it, so nothing is lost in between.</dd>
         <dt>The lesson</dt><dd>It gave years of calm operation, but stateful pods slowed deploys and scaling, and changing the shard count remapped events. Zapier is moving to a sidecar that writes only failed events to S3 and queues them in SQS for replay: an outbox only when it's needed.</dd>
+        <dt>When not to copy it</dt><dd>If your broker is reliable enough, or your pods can't keep state, a stateful outbox costs more in deploys and scaling than it saves; Zapier itself is moving to an outbox used only when a send fails.</dd>
+        <dt>What to watch for</dt><dd>Outbox depth and the age of the oldest row; lock errors on the outbox (SQLITE_BUSY here); and what happens to queued events when you change the number of shards.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4168,7 +4171,10 @@ public class Main {
         <dt>The problem</dt><dd>Polling consumers broke service boundaries and loaded the source databases; publishing directly had the dual-write problem; raw CDC pushed schema work onto every consumer. A classic outbox table can become a write bottleneck and needs cleanup.</dd>
         <dt>What they did</dt><dd>Services call <code>pg_logical_emit_message()</code> inside the business transaction, writing the event straight into Postgres's write-ahead log with its topic, key and tracing context. Debezium on Kafka Connect reads the log; a custom transform routes events and applies schemas. Heartbeat writes let Postgres reclaim old log segments.</dd>
         <dt>Numbers</dt><dd>The post reports no figures, only that a load test of a simulated on-sale showed strong throughput and negligible database overhead.</dd>
+        <dt>Why it worked</dt><dd>The event goes into the same transaction log as the business change, so both commit or neither does, with no extra table to write to and clean up.</dd>
         <dt>The lesson</dt><dd>It took real effort to build and operate, depends on observability, and is far easier in new services than retrofitted. They grew it in steps: proof of concept, full build, then fault tolerance.</dd>
+        <dt>When not to copy it</dt><dd>Without people to run Debezium and Kafka Connect, or in an old service you'd have to retrofit, a plain outbox table is simpler and usually fast enough.</dd>
+        <dt>What to watch for</dt><dd>Connector lag; write-ahead log that can't be reclaimed (the reason for the heartbeat writes); and schema changes in the events.</dd>
       </dl>
     </div>
     </div>

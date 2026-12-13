@@ -3970,7 +3970,10 @@ run(new CircuitBreaker(3, 2000));</code></pre></div><div class="lang-alt" data-l
         <dt>The problem</dt><dd>One slow or failing dependency could tie up the threads that every other request needed, turning a partial failure into a cascading one.</dd>
         <dt>What they did</dt><dd>Hystrix wrapped every remote call: each dependency got its own thread pool or semaphore (a bulkhead), a circuit breaker that opened on a high error rate, a timeout and a fallback, plus real-time metrics and dashboards. It became the reference implementation of the pattern for a generation of Java services.</dd>
         <dt>Numbers</dt><dd>The project is no longer developed: the final release was 1.5.18. Netflix keeps it in existing applications, recommends resilience4j for new projects, and points to adaptive concurrency limits, which react to measured performance instead of preset thresholds.</dd>
+        <dt>Why it worked</dt><dd>A bulkhead, a breaker, a timeout and a fallback on every call meant one failing dependency couldn't take the threads every other call needed.</dd>
         <dt>The lesson</dt><dd>The pattern outlived the library. Netflix's own direction is away from hand-tuned thresholds towards limits that adapt to what the dependency is actually doing.</dd>
+        <dt>When not to copy it</dt><dd>With few dependencies, or ones that rarely fail, the per-call overhead and tuning aren't worth it; and the library itself is now in maintenance, so use a maintained one.</dd>
+        <dt>What to watch for</dt><dd>Thresholds that were tuned once and never revisited; Netflix's own direction is towards limits that adapt.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3981,7 +3984,10 @@ run(new CircuitBreaker(3, 2000));</code></pre></div><div class="lang-alt" data-l
         <dt>The problem</dt><dd>A breaker that's slightly misconfigured can be as bad as none. With 42 Redis instances, a 0.25 s timeout, an error timeout of 2 s and a half-open timeout equal to the normal timeout, an outage of every instance would have needed 263% extra worker utilisation: workers spent their time timing out on trial calls.</dd>
         <dt>What they did</dt><dd>Polan modelled worker utilisation during an outage as an equation of the breaker's parameters, then tuned them: the half-open timeout dropped to 50 ms (99% of Redis calls finish under 50 ms) and the error timeout rose to 30 s, trading slower recovery for less wasted time. Each instance got a unique breaker name so one outage doesn't open every circuit.</dd>
         <dt>Numbers</dt><dd>Extra utilisation during a full Redis outage fell from 263% to 4% (the target was under 30%), and a live test matched the prediction.</dd>
+        <dt>Why it worked</dt><dd>Modelling worker utilisation during an outage showed which two parameters mattered, so tuning them cut the wasted time from trial calls.</dd>
         <dt>The lesson</dt><dd>Model the outage before it happens. The half-open timeout and the error timeout matter most, and they have to be chosen together.</dd>
+        <dt>When not to copy it</dt><dd>Don't copy their numbers: the right half-open and error timeouts depend on your own latencies and instance count.</dd>
+        <dt>What to watch for</dt><dd>One breaker shared across instances (one outage opens every circuit), and half-open trials that take as long as normal calls.</dd>
       </dl>
     </div>
     </div>

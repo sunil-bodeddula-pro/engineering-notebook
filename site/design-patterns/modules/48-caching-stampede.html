@@ -3930,7 +3930,10 @@ public class Main {
         <dt>The problem</dt><dd>Two failure modes. Stale sets: a client reads an old value from the database, a newer write invalidates the key, and the slow client then writes its old value into the cache. Thundering herds: a hot key is updated and invalidated, and every reader misses and goes to the database at once.</dd>
         <dt>What they did</dt><dd>On a miss, memcached gives the client a 64-bit lease token bound to the key; the client must present it to set the value, and a delete in between invalidates the token, which stops stale sets. To stop herds, each server hands out a token for a key only once every 10 seconds; other clients are told to wait briefly and retry, by which time the value is usually back. Where slightly stale data is fine, a recently deleted value can be returned, marked stale, instead of waiting.</dd>
         <dt>Numbers</dt><dd>On a week of misses for keys prone to herds, the peak database query rate fell from 17,000 a second without leases to 1,300 a second with them.</dd>
+        <dt>Why it worked</dt><dd>One lease per key per window let a single client rebuild a hot value while others waited briefly, and lease tokens stopped stale values being written back.</dd>
         <dt>The lesson</dt><dd>Databases are provisioned for peak load, so cutting the peak of rebuilds is a direct saving. One token per key per window is enough.</dd>
+        <dt>When not to copy it</dt><dd>Keys with little traffic, where a few concurrent misses don't hurt the database.</dd>
+        <dt>What to watch for</dt><dd>Waiting clients piling up if the rebuild is slow, and where serving slightly stale values is acceptable.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3941,7 +3944,10 @@ public class Main {
         <dt>The problem</dt><dd>With an empty cache, every concurrent request for the same key missed and went to the backend: a thundering herd at every cluster turn-up.</dd>
         <dt>What they did</dt><dd>Instead of caching only finished values, they cached a promise for the value: the first request for a key starts the backend fetch and stores the promise; concurrent requests for the same key receive the same promise and wait on it. One backend call per key, however many requests arrive while it's in flight.</dd>
         <dt>Numbers</dt><dd>The post's point is the shape of the fix rather than a single figure: duplicate concurrent backend requests per key drop to one.</dd>
+        <dt>Why it worked</dt><dd>Concurrent requests share one in-flight fetch, so a cold cache causes one backend call per key instead of one per request.</dd>
         <dt>The lesson</dt><dd>Single-flight can live inside the process. Across machines, the same idea needs a shared lease or lock with an expiry, as Redis's own write-up on promises and locks points out.</dd>
+        <dt>When not to copy it</dt><dd>Across many machines an in-process promise doesn't help; that needs a shared lease or lock.</dd>
+        <dt>What to watch for</dt><dd>Failed promises that stay cached (every waiter gets the error), and fetches that never finish.</dd>
       </dl>
     </div>
     </div>

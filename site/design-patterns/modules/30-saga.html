@@ -4074,7 +4074,10 @@ public class Main {
         <dt>The problem</dt><dd>Netflix started with choreography (services reacting to each other's events) and found it didn't scale: process flows were buried in the code of many applications, tight coupling and assumptions about inputs, outputs and SLAs made change hard, and there was almost no systematic way to see how far a process had got.</dd>
         <dt>What they did</dt><dd>Netflix built Conductor, an orchestration engine. Workflows are JSON blueprints; worker tasks are microservices that poll for work over HTTP or gRPC; system tasks for forks, joins and branches run inside the engine. Workflows can be paused, resumed, restarted and stopped, and every execution is visible.</dd>
         <dt>Numbers</dt><dd>Before open-sourcing it in December 2016, Netflix had run Conductor in production for about a year and executed about 2.6 million workflows, from simple linear ones to dynamic workflows running over several days.</dd>
+        <dt>Why it worked</dt><dd>The orchestrator holds each process's state in one place, so its flow, progress and failures can be seen and changed without editing many services.</dd>
         <dt>The lesson</dt><dd>Choreography is fine for a short chain; once a process has many steps, owners and failure paths, an orchestrator that holds the state and shows progress pays for itself.</dd>
+        <dt>When not to copy it</dt><dd>For a short chain of two or three steps owned by one team, events between services are simpler than running an engine.</dd>
+        <dt>What to watch for</dt><dd>The orchestrator becoming a central bottleneck or a place where business logic piles up; keep the tasks in the services.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4085,7 +4088,10 @@ public class Main {
         <dt>The problem</dt><dd>Clouddriver grew its own retry logic and a homegrown saga framework for rollbacks and replays, which was never adopted across all cloud providers. Task state lived on each instance, so a crashed instance lost its in-flight operations, and about 4% of deployments failed on transient errors.</dd>
         <dt>What they did</dt><dd>Netflix moved cloud operations onto Temporal workflows, whose activities make the cloud API calls and are retried with backoff, while Temporal stores the state. A switch let them move traffic gradually, per application, account or operation type.</dd>
         <dt>Numbers</dt><dd>Transient deployment failures fell from about 4% to 0.0001%, and every Netflix application was onboarded within two quarters.</dd>
+        <dt>Why it worked</dt><dd>Temporal keeps the saga's state durably, so a crashed instance no longer loses work in flight; activities retry transient errors with backoff instead of failing the deployment.</dd>
         <dt>The lesson</dt><dd>A saga's hardest part is not the compensations but keeping its state through crashes. Writing every step as idempotent, which the move forced, also fixed old retry bugs.</dd>
+        <dt>When not to copy it</dt><dd>If your multi-step work is short and a failure can simply be restarted from the beginning, a workflow engine is more than you need.</dd>
+        <dt>What to watch for</dt><dd>Steps that aren't idempotent (retries will repeat them), and moving traffic over gradually, as Netflix did with its switch.</dd>
       </dl>
     </div>
     </div>

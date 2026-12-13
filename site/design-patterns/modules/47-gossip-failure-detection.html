@@ -4087,7 +4087,10 @@ public class Main {
         <dt>The problem</dt><dd>A cluster of hundreds of nodes, spread across data centres, needs a shared and current view of membership without a coordinator.</dd>
         <dt>What they did</dt><dd>Every second, each node increments its own heartbeat, picks a random peer to gossip with, may contact an unreachable node, and gossips with a seed if it hasn't already that round. State is versioned with generation and version numbers so newer information always wins. Each node runs its own phi accrual failure detector over the heartbeats it receives and stops routing reads to a node it convicts. UP and DOWN are each node's local decision and aren't spread by gossip; a node is marked UP again only when it can actually be reached.</dd>
         <dt>Numbers</dt><dd>One gossip exchange per node per second; seeds differ from other nodes only in that they can bootstrap without seeing another seed.</dd>
+        <dt>Why it worked</dt><dd>Gossiping heartbeats rather than verdicts lets every node judge liveness from its own evidence, without a coordinator.</dd>
         <dt>The lesson</dt><dd>Gossip the facts (heartbeats), not the verdicts; let each node judge liveness for itself.</dd>
+        <dt>When not to copy it</dt><dd>Small clusters with a reliable coordinator can track membership there more simply.</dd>
+        <dt>What to watch for</dt><dd>Slow gossip in very large clusters, and phi thresholds that are too sensitive.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4098,7 +4101,10 @@ public class Main {
         <dt>The problem</dt><dd>SWIM assumes the node doing the probing is healthy. When a node was itself overloaded (CPU starved, its network saturated), it missed acks and wrongly suspected healthy peers, causing false alarms across the cluster.</dd>
         <dt>What they did</dt><dd>Lifeguard adds local health awareness to SWIM. A node that notices signs it is the slow one (missed acks, being suspected itself) slows its own probing and gives others more time; suspicion timeouts shrink as more independent nodes confirm a suspicion; and a suspected node is told directly so it can refute quickly.</dd>
         <dt>Numbers</dt><dd>HashiCorp reported that Lifeguard reduced the false-positive rate by more than 50 times, without slowing the detection of real failures much.</dd>
+        <dt>Why it worked</dt><dd>A node that knows it is the slow one gives others more time, which removed most false suspicions.</dd>
         <dt>The lesson</dt><dd>Most false positives come from the observer, not the observed: a detector should know when it's the slow one.</dd>
+        <dt>When not to copy it</dt><dd>Copy the idea, not necessarily the protocol: in a small cluster, plain heartbeats with sensible timeouts may be enough.</dd>
+        <dt>What to watch for</dt><dd>False suspicions during overload, and suspicion timeouts tuned without measuring.</dd>
       </dl>
     </div>
     </div>

@@ -3969,7 +3969,10 @@ public class Main {
         <dt>The problem</dt><dd>With Kafka, a consumer that doesn't commit a failing message's offset reads it again and again, and every later message in the partition waits behind it.</dd>
         <dt>What they did</dt><dd>Failed messages are published to a chain of retry topics, each with its own consumers and a longer processing delay; the end of the chain is a dead-letter topic. The original consumer commits and moves on. Errors are classified: network flakiness is retried, while bugs such as null-pointer exceptions go straight to the dead-letter topic, since retrying can't fix them. Dead letters can be listed, purged, or merged back into the first retry topic, separate from live traffic.</dd>
         <dt>Numbers</dt><dd>The post's framing: these are less retry queues than delayed-processing queues, where re-execution is best effort.</dd>
+        <dt>Why it worked</dt><dd>Moving failed messages to separate topics let the main partition keep flowing, and classifying errors stopped retries on messages that will never succeed.</dd>
         <dt>The lesson</dt><dd>Moving failures out of the main topic keeps successes flowing; routing by error type keeps retries from wasting time on messages that will never succeed.</dd>
+        <dt>When not to copy it</dt><dd>Where messages for the same key must stay in order: moving one aside lets later messages overtake it.</dd>
+        <dt>What to watch for</dt><dd>Misclassified errors, and dead letters that nobody looks at.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3980,7 +3983,10 @@ public class Main {
         <dt>The problem</dt><dd>A message that always fails would be received forever, and a consumer bug could move healthy messages aside too eagerly.</dd>
         <dt>What they did</dt><dd>A redrive policy sets <code>maxReceiveCount</code>; once a message has been received that many times without being deleted, SQS moves it to the dead-letter queue. A redrive-allow policy controls which queues may use a DLQ, and DLQ redrive moves messages back to the source once fixed. AWS advises setting <code>maxReceiveCount</code> high enough for genuine retries and alarming on messages arriving in the DLQ.</dd>
         <dt>Numbers</dt><dd>Two documented traps: in a standard queue a message's expiry is based on its original enqueue time, so a DLQ needs a longer retention than its source or dead letters expire early; and a DLQ breaks strict ordering, so AWS warns against one where the exact order of operations matters.</dd>
+        <dt>Why it worked</dt><dd>A receive count stops a poison message being retried forever, and redrive returns messages once the cause is fixed.</dd>
         <dt>The lesson</dt><dd>A DLQ is part of the system's data, with its own retention, alarms and runbook, not a place where failures go to be forgotten.</dd>
+        <dt>When not to copy it</dt><dd>Don't set maxReceiveCount low to clear a queue faster: it moves healthy messages that only needed a retry.</dd>
+        <dt>What to watch for</dt><dd>Messages arriving in the DLQ (alarm on them), and a DLQ retention shorter than your time to fix.</dd>
       </dl>
     </div>
     </div>

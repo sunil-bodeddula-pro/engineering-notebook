@@ -3911,7 +3911,10 @@ public class Main {
         <dt>The problem</dt><dd>Even rare slowness on individual servers (garbage collection, background daemons, shared resources, queueing) becomes common slowness for the user once a request touches many of them: if each server is slow 1 time in 100, a request touching 100 servers is slow 63% of the time.</dd>
         <dt>What they did</dt><dd>The paper argues for tolerating variability rather than trying to remove it, and describes hedged requests: send a backup request once the first has been outstanding longer than the 95th-percentile expected latency, and cancel the rest when one answers. It also describes tied requests, where the copies are enqueued on two servers that tell each other to cancel when one starts the work.</dd>
         <dt>Numbers</dt><dd>In a Google benchmark reading 1,000 keys from BigTable tables spread across 100 servers, hedging after a 10 ms delay cut the 99.9th-percentile latency from 1,800 ms to 74 ms while sending just 2% more requests. Tied requests in a real Google system cut median latency by 16% and the 99.9th percentile by 40%.</dd>
+        <dt>Why it worked</dt><dd>Sending a backup only after the 95th-percentile wait adds a little load but cuts the long tail, because the user stops waiting for the slowest server.</dd>
         <dt>The lesson</dt><dd>You can't make every server fast every time; you can stop waiting for the slow one.</dd>
+        <dt>When not to copy it</dt><dd>Requests that aren't safe to repeat, or a backend already near capacity, where extra copies add to the problem.</dd>
+        <dt>What to watch for</dt><dd>Extra load from hedges, and copies that aren't cancelled when one answers.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3922,7 +3925,10 @@ public class Main {
         <dt>The problem</dt><dd>Hand-written hedging is easy to get wrong: forgetting to cancel the loser, hedging non-idempotent calls, or exceeding the call's deadline.</dd>
         <dt>What they did</dt><dd>gRPC clients accept a <code>hedgingPolicy</code> per method in the service config: <code>maxAttempts</code> (values above 5 are treated as 5), <code>hedgingDelay</code> between copies, and <code>nonFatalStatusCodes</code> that send the next copy immediately instead of failing. The first successful response is committed and the others cancelled; the deadline applies to the whole chain. A method has either a retry policy or a hedging policy, not both, and retry throttling stops hedges when too many calls fail.</dd>
         <dt>Numbers</dt><dd>Three settings, at most five attempts: hedging becomes configuration rather than code.</dd>
+        <dt>Why it worked</dt><dd>Putting hedging in the RPC layer gives every caller the cap, the deadline and throttling without hand-written code.</dd>
         <dt>The lesson</dt><dd>Put hedging in the RPC layer with a cap, a deadline and throttling, and reserve it for methods that are safe to repeat.</dd>
+        <dt>When not to copy it</dt><dd>Methods that aren't idempotent: a hedge sends the same request more than once.</dd>
+        <dt>What to watch for</dt><dd>Hedges during widespread failures (throttling should stop them), and setting both a retry and a hedging policy on one method.</dd>
       </dl>
     </div>
     </div>

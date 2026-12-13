@@ -3960,7 +3960,10 @@ public class Main {
         <dt>The problem</dt><dd>Guessed timeouts fail both ways: too low and healthy calls time out and are retried, adding load; too high and threads wait on calls that won't succeed.</dd>
         <dt>What they did</dt><dd>Teams pick an acceptable false-timeout rate and set the timeout at that percentile of the downstream's measured latency (0.1% means p99.9), adding headroom for clients far away on the internet or services where p99.9 is close to p50. Every remote call gets both a connection and a request timeout.</dd>
         <dt>Numbers</dt><dd>The article's cautionary example: a 20 ms timeout caused errors after every deployment, because the first calls on new hosts had to set up connections and TLS within those 20 ms. Opening connections at process start fixed it.</dd>
+        <dt>Why it worked</dt><dd>Basing the timeout on measured latency at a chosen percentile makes the false-timeout rate a deliberate choice instead of a guess.</dd>
         <dt>The lesson</dt><dd>Measure latency at the percentile you choose, and remember everything the timeout covers, including connection setup.</dd>
+        <dt>When not to copy it</dt><dd>Calls with highly variable legitimate latency (large reports, uploads) need a different contract, such as an asynchronous job, not a percentile timeout.</dd>
+        <dt>What to watch for</dt><dd>Latency changing over time (re-measure), and connection setup, which the timeout must cover too.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3971,7 +3974,10 @@ public class Main {
         <dt>The problem</dt><dd>With no deadline set, gRPC waits forever by default, and a server several hops down has no idea how long the original caller is willing to wait.</dd>
         <dt>What they did</dt><dd>Clients set a deadline on each call; when it passes, the call fails with <code>DEADLINE_EXCEEDED</code> and the server sees the call cancelled. Servers that call other servers propagate the deadline, enabled by default in Java and Go and opt-in in C++, sent as the remaining time rather than a timestamp to avoid clock skew. Long-running server work checks for cancellation and stops.</dd>
         <dt>Numbers</dt><dd>The documentation's key default: no deadline at all. Its key advice: always set an explicit, realistic deadline, estimated from latency and validated by load testing.</dd>
+        <dt>Why it worked</dt><dd>The deadline travels with the request, so every hop knows how much time is left and stops working once the caller has gone.</dd>
         <dt>The lesson</dt><dd>Make the deadline part of the request itself, so every hop shares one budget and work stops when the caller has gone.</dd>
+        <dt>When not to copy it</dt><dd>Fire-and-forget or background work that should finish even if the caller leaves shouldn't inherit the caller's deadline.</dd>
+        <dt>What to watch for</dt><dd>Libraries where propagation is opt-in (C++), and long-running server code that never checks for cancellation.</dd>
       </dl>
     </div>
     </div>

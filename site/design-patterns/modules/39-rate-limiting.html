@@ -3989,7 +3989,10 @@ public class Main {
         <dt>The problem</dt><dd>Some users sent bursts that hurt everyone else, and during incidents Stripe needed critical requests (creating charges) to keep working while less important ones waited.</dd>
         <dt>What they did</dt><dd>Four layers. A request rate limiter caps each user at N requests a second, with room for short bursts. A concurrent requests limiter caps requests in flight, for CPU-heavy endpoints. A fleet usage load shedder reserves capacity for critical methods and returns 503 to non-critical ones beyond the rest. A worker utilisation load shedder sheds low-priority traffic (test mode first) when workers are overloaded. The rate limiter is a token bucket per user in Redis.</dd>
         <dt>Numbers</dt><dd>In the month of writing, the request rate limiter rejected millions of requests (often test-mode scripts), the concurrent limiter about 12,000, and the last-resort worker shedder only 100. The fleet shedder reserved 20% of capacity for critical requests.</dd>
+        <dt>Why it worked</dt><dd>Separate layers handle different problems (bursts, heavy endpoints, fleet overload), and reserving capacity for critical requests kept charges working during incidents.</dd>
         <dt>The lesson</dt><dd>Start with the request rate limiter. Fail open if Redis breaks, make errors actionable, keep kill switches, and dark-launch each limiter to see what it would block before turning it on.</dd>
+        <dt>When not to copy it</dt><dd>A small API with few users needs one rate limiter, not four layers.</dd>
+        <dt>What to watch for</dt><dd>The limiter's own store failing (fail open), unclear errors for clients, and turning a limiter on without dark-launching it first.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4000,7 +4003,10 @@ public class Main {
         <dt>The problem</dt><dd>Fixed windows let a burst through at each boundary; a leaky bucket needed two hard-to-tune parameters and multiple operations that memcache can't do atomically.</dd>
         <dt>What they did</dt><dd>A sliding window approximation: keep the previous and current minute's counts and estimate the rate as previous × (60 − seconds into this minute) / 60 + current. That's two numbers per counter, fetched with one request, updated with an atomic increment. Counters live in each data centre, since anycast keeps a client's traffic at the same one.</dd>
         <dt>Numbers</dt><dd>Tested on 400 million requests from 270,000 sources: 0.003% of requests were wrongly allowed or limited, the estimate was 6% off the real rate on average, and nobody under the threshold was limited. It handles several billion requests a day and has stopped attacks of 400,000 requests a second on one domain.</dd>
+        <dt>Why it worked</dt><dd>Two counters, one fetch and an atomic increment made a nearly exact rate cheap enough to run for millions of domains at the edge.</dd>
         <dt>The lesson</dt><dd>An approximation that is cheap, atomic and almost always right beats an exact algorithm you can't run at the edge.</dd>
+        <dt>When not to copy it</dt><dd>When you need exact limits (billing, quotas), an approximation isn't enough.</dd>
+        <dt>What to watch for</dt><dd>Clients whose traffic moves between data centres, since counters are per data centre.</dd>
       </dl>
     </div>
     </div>

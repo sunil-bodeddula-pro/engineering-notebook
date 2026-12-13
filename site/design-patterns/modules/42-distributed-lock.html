@@ -3941,7 +3941,10 @@ run(true);</code></pre></div><div class="lang-alt" data-lang="java"><pre><code c
         <dt>The problem</dt><dd>Kleppmann showed that a client can stall (garbage collection, page faults, delayed network packets) after acquiring a lock, its lease expires, another client takes the lock, and the first client then writes as if it still held it. Redlock can't produce fencing tokens to stop that, and its safety also depends on assumptions about clock drift and pause lengths.</dd>
         <dt>What they did</dt><dd>His recommendation: if the lock is only for efficiency, a single Redis instance is fine. If correctness depends on it, use a consensus system such as ZooKeeper and fence every write with a monotonically increasing token checked by the storage. Redis's own page now carries a disclaimer: implement fencing tokens, and note that Redis expiry doesn't use a monotonic clock, so a wall-clock jump can let two clients hold a lock.</dd>
         <dt>Numbers</dt><dd>Redlock's reference setup uses N = 5 masters, needs a majority (3), and per-instance acquire timeouts of about 5 to 50 ms for a 10-second lock.</dd>
+        <dt>Why it worked</dt><dd>Separating efficiency locks from correctness locks gave a clear rule: only a fencing token checked by the storage can stop a stale holder.</dd>
         <dt>The lesson</dt><dd>Decide first whether the lock is for efficiency or correctness. For correctness, the resource must reject stale holders; no lock service can do that for you.</dd>
+        <dt>When not to copy it</dt><dd>If an occasional duplicate run is harmless (efficiency only), a single Redis lock is fine; don't build consensus and fencing for it.</dd>
+        <dt>What to watch for</dt><dd>Pauses longer than the lease, clock jumps, and storage that doesn't check the token.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3952,7 +3955,10 @@ run(true);</code></pre></div><div class="lang-alt" data-lang="java"><pre><code c
         <dt>The problem</dt><dd>Services needed to agree on things like which server is the primary, and needed that agreement to stay correct across crashes, partitions and delayed messages.</dd>
         <dt>What they did</dt><dd>Chubby favoured availability and reliability over raw performance and offered coarse-grained locks, held for hours or days rather than seconds. A lock holder can ask for a <em>sequencer</em>, an opaque string describing the lock and its generation, and pass it to servers it talks to, which check it is still current before acting: the same idea as a fencing token.</dd>
         <dt>Numbers</dt><dd>The paper reports several Chubby cells, each serving a few tens of thousands of clients at once, after more than a year in production.</dd>
+        <dt>Why it worked</dt><dd>Locks held for hours suit a small, highly available service, and sequencers let other servers reject an outdated holder.</dd>
         <dt>The lesson</dt><dd>Coarse-grained locks (who is primary) suit a lock service; fine-grained ones (every request) are better handled by the data store itself.</dd>
+        <dt>When not to copy it</dt><dd>Per-request locking at high rates; the paper's own lesson is to leave fine-grained locking to the data store.</dd>
+        <dt>What to watch for</dt><dd>Servers that don't check the sequencer, and lock-holder failover times.</dd>
       </dl>
     </div>
     </div>

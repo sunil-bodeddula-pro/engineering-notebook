@@ -4024,7 +4024,10 @@ public class Main {
         <dt>The problem</dt><dd>A client that times out on "create charge" can't know whether the card was charged. Without help, it must choose between possibly charging twice and possibly not charging at all.</dd>
         <dt>What they did</dt><dd>Every <code>POST</code> accepts an <code>Idempotency-Key</code>. In API v1 the server saves the status code and body of the first execution, even a 500, and replays it; parameters are compared and a mismatch is an error. Requests that fail validation or clash with a concurrent request aren't saved, so they can be retried. Clients retry with exponential backoff and random jitter. API v2 goes further: a retry finishes failed or partly done work where it can.</dd>
         <dt>Numbers</dt><dd>Keys up to 255 characters; prunable after 24 hours. Brandur Leach's companion design for Postgres suggests a reaper at about 72 hours, so a bug shipped on Friday can be fixed and the stuck requests finished on Monday.</dd>
+        <dt>Why it worked</dt><dd>The client names the attempt, so a retry is recognised however it arrives; saving the first response, even an error, means the retry gets the same answer instead of a second charge.</dd>
         <dt>The lesson</dt><dd>The key is only half the design; the other half is what the server stores and when. Saving the response only once execution has begun keeps cheap failures retryable.</dd>
+        <dt>When not to copy it</dt><dd>If your operations are naturally idempotent (setting a value, an upsert by id), a key store adds a table and a lookup for nothing.</dd>
+        <dt>What to watch for</dt><dd>Keys reused with different parameters; how long keys are kept compared with how long clients retry; and concurrent requests carrying the same key.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4035,7 +4038,10 @@ public class Main {
         <dt>The problem</dt><dd>Two identical launch requests can both be intended (a customer may want two identical instances), so the service can't de-duplicate by parameters. And a retry that answers "already exists" would break the caller's flow.</dd>
         <dt>What they did</dt><dd>Callers send a unique <code>ClientToken</code>; if they don't, the SDK generates one and reuses it on its retries. The token is stored with the instance and shown in DescribeInstances and CloudTrail. A retry returns a response equivalent to the original; the same token with different parameters is a validation error.</dd>
         <dt>Numbers</dt><dd>Tokens are kept for the life of the instance plus an extra interval, after which a late request is treated as already handled or invalid.</dd>
+        <dt>Why it worked</dt><dd>Parameters can't tell two intended launches from a retry, but a token chosen by the caller can; making the retry's answer look like success keeps the caller's code simple.</dd>
         <dt>The lesson</dt><dd>Let the caller name the action, keep the token as long as a retry could plausibly arrive, and make the retry's answer look like success, not like a conflict.</dd>
+        <dt>When not to copy it</dt><dd>When identical requests can never both be intended, you can de-duplicate on the request's own fields and skip the token.</dd>
+        <dt>What to watch for</dt><dd>SDKs or callers that generate a new token on each retry (which defeats it), and how long tokens are kept.</dd>
       </dl>
     </div>
     </div>

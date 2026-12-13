@@ -3999,7 +3999,10 @@ public class Main {
         <dt>The problem</dt><dd>Without a check, two clients that read the same item and write it back silently overwrite each other's changes.</dd>
         <dt>What they did</dt><dd>Mark one attribute as the version (<code>@DynamoDBVersionAttribute</code> in the Java mapper). New items start at version 1; every update and delete becomes a conditional write that requires the stored version to equal the one read, and increments it. A mismatch throws <code>ConditionalCheckFailedException</code>; the client re-reads and retries. Underneath, it's DynamoDB's general conditional update and delete support.</dd>
         <dt>Numbers</dt><dd>The docs flag one important exception: global tables reconcile concurrent updates in different regions with "last writer wins", so the version check doesn't protect writes made in two regions at once.</dd>
+        <dt>Why it worked</dt><dd>The version check makes a lost update impossible within the item: a writer with a stale version is told to re-read.</dd>
         <dt>The lesson</dt><dd>Optimistic concurrency is only as strong as the scope of the check. Know where it stops: here, at the region boundary.</dd>
+        <dt>When not to copy it</dt><dd>Heavily contended items where most writes would conflict; there, a lock or an atomic update is better.</dd>
+        <dt>What to watch for</dt><dd>Where the check stops (here, at the region boundary), and retry loops that never succeed under contention.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4010,7 +4013,10 @@ public class Main {
         <dt>The problem</dt><dd>A controller that read an object, changed a field and wrote the whole object back could erase another controller's change made in between.</dd>
         <dt>What they did</dt><dd>Every object carries <code>metadata.resourceVersion</code>. A PUT must include the version it was based on; if the object has changed, the API server returns <code>409 Conflict</code>. Client libraries wrap updates in "retry on conflict" helpers that re-read and re-apply. Conditional PATCHes can also test the current value of a field before changing it.</dd>
         <dt>Numbers</dt><dd>The docs require that resource versions be passed back to the server unmodified: clients treat them as opaque, not as numbers to compare.</dd>
+        <dt>Why it worked</dt><dd>The server always detects the conflict, so no change is silently lost as long as clients retry.</dd>
         <dt>The lesson</dt><dd>The server always detects the conflict; the client must implement the retry. Make the retry helper the only way your code updates objects.</dd>
+        <dt>When not to copy it</dt><dd>Updates to a single field that the server can apply atomically (a conditional patch) don't need the whole read-modify-write loop.</dd>
+        <dt>What to watch for</dt><dd>Code that updates objects without the retry helper.</dd>
       </dl>
     </div>
     </div>

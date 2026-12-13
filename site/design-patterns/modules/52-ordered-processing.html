@@ -3898,7 +3898,10 @@ public class Main {
         <dt>The problem</dt><dd>Ordering everything in one queue would mean one consumer at a time, but most workloads only need order within a customer, an order or a device.</dd>
         <dt>What they did</dt><dd>Every FIFO message must carry a message group id. Within a group, messages are delivered strictly in order, and SQS won't hand out another message from that group until the current one is deleted or becomes visible again. Different groups go to different consumers in parallel. Producers can retry sends with the same deduplication id without creating duplicates or breaking order.</dd>
         <dt>Numbers</dt><dd>A receive can return up to 10 messages from the same group in one batch. AWS advises using many message group ids to maximise concurrency, and a single group id only when everything must be strictly sequential.</dd>
+        <dt>Why it worked</dt><dd>Ordering only within a group kept the order that mattered while other groups ran in parallel.</dd>
         <dt>The lesson</dt><dd>The group id is the whole design decision: too coarse and you serialise everything; too fine and you lose the order you needed.</dd>
+        <dt>When not to copy it</dt><dd>If no consumer cares about order, a standard queue is faster and cheaper.</dd>
+        <dt>What to watch for</dt><dd>Group ids too coarse (one hot group serialises everything) or too fine (lost order).</dd>
       </dl>
     </div>
     <div class="card">
@@ -3909,7 +3912,10 @@ public class Main {
         <dt>The problem</dt><dd>Ordering a whole topic would force a single partition and a single consumer, capping throughput.</dd>
         <dt>What they did</dt><dd>Producers attach a key to each record; the default partitioner hashes the key so all records with the same key land in the same partition, in the order sent. Within a consumer group each partition is consumed by exactly one member, so per-key order holds while partitions are processed in parallel. With the idempotent producer, retries don't reorder or duplicate records within a partition.</dd>
         <dt>Numbers</dt><dd>Parallelism is capped by the number of partitions: a consumer group can have at most one active consumer per partition, which is why partition counts are chosen ahead of growth.</dd>
+        <dt>Why it worked</dt><dd>Hashing a key to a partition keeps that key's records in order while partitions are consumed in parallel.</dd>
         <dt>The lesson</dt><dd>Choose the key for ordering and the partition count for parallelism, early: adding partitions later remaps keys.</dd>
+        <dt>When not to copy it</dt><dd>If you need order across all keys, partitioning can't give it; a single partition can.</dd>
+        <dt>What to watch for</dt><dd>Hot keys overloading one partition, and adding partitions later, which remaps keys.</dd>
       </dl>
     </div>
     </div>

@@ -3959,7 +3959,10 @@ retries at every layer: 5 layers x 3 tries each = 243x the load on the bottom se
         <dt>The problem</dt><dd>With plain exponential backoff, clients that failed together retried together: the calls stayed clustered and each wave repeated the contention.</dd>
         <dt>What they did</dt><dd>Brooker simulated contending clients and compared no jitter, full jitter, equal jitter and decorrelated jitter, then made jittered backoff the standard. The 2019 article adds the rest of Amazon's practice: retry at a single layer, limit attempts, and since 2016 the AWS SDKs throttle retries with a token bucket so that once tokens run out, retries continue only at a fixed rate.</dd>
         <dt>Numbers</dt><dd>With 100 contending clients, full jitter more than halved the number of calls compared with un-jittered backoff, and finished sooner. A five-layer stack retrying three times at each layer can put 3<sup>5</sup> = 243 times the load on the bottom database.</dd>
+        <dt>Why it worked</dt><dd>Random jitter spread the retries out in time, so clients that failed together stopped hitting the service together; limits and a retry token bucket capped the total.</dd>
         <dt>The lesson</dt><dd>The return on adding jitter is huge for a few lines of code; retrying at every layer is the bigger danger.</dd>
+        <dt>When not to copy it</dt><dd>For a single client retrying a single call there's nothing to spread out; plain backoff is enough.</dd>
+        <dt>What to watch for</dt><dd>Retries at more than one layer, which multiply, and retries with no limit on attempts.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3970,7 +3973,10 @@ retries at every layer: 5 layers x 3 tries each = 243x the load on the bottom se
         <dt>The problem</dt><dd>Under overload, retries multiply: each layer that retries multiplies the load on the one below, a combinatorial retry explosion.</dd>
         <dt>What they did</dt><dd>Each request gets at most three attempts. Each client keeps its retries under 10% of its requests. Only the layer directly above a failure retries. Clients send an attempt count so backends can spot widespread retries and answer "overloaded; don't retry". Clients also throttle themselves: when requests reach K times the requests accepted over two minutes (K = 2 is preferred), they start rejecting new requests locally.</dd>
         <dt>Numbers</dt><dd>Three attempts can at worst nearly triple the load; a 10% client budget caps it at about 1.1 times.</dd>
+        <dt>Why it worked</dt><dd>A budget caps the extra load retries can add, and only the layer above a failure retries, so retries don't multiply through every layer.</dd>
         <dt>The lesson</dt><dd>Retries need a budget as well as a backoff. The budget is what protects a service during a long outage, when backoff alone still adds load.</dd>
+        <dt>When not to copy it</dt><dd>With one client and one service, a simple attempt limit and backoff do the same job.</dd>
+        <dt>What to watch for</dt><dd>Retries hidden in libraries or proxies at other layers, and backends that never answer "overloaded; don't retry".</dd>
       </dl>
     </div>
     </div>

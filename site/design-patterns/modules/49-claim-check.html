@@ -3988,7 +3988,10 @@ public class Main {
         <dt>The problem</dt><dd>Applications regularly needed to send payloads larger than the limit through SQS.</dd>
         <dt>What they did</dt><dd>AWS published the Amazon SQS Extended Client Library, for Java and later Python, which implements a claim check behind the normal SQS client: a payload above the size threshold (or every payload, if configured) is stored in an S3 bucket, and the SQS message carries a reference to it. On receipt, the library fetches the payload from S3 transparently, and it can delete the S3 object when the message is deleted.</dd>
         <dt>Numbers</dt><dd>Payloads up to 2 GB through a queue whose own messages are capped at 1 MiB.</dd>
+        <dt>Why it worked</dt><dd>Putting the claim check inside the client library meant producers and consumers didn't change their calls.</dd>
         <dt>The lesson</dt><dd>A claim check can hide behind a client library, so producers and consumers keep the same send and receive calls.</dd>
+        <dt>When not to copy it</dt><dd>If your payloads fit the broker's limit, two stores cost more than they save.</dd>
+        <dt>What to watch for</dt><dd>Payloads deleted before every consumer has read them, and S3 objects left behind when messages are lost.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3999,7 +4002,10 @@ public class Main {
         <dt>The problem</dt><dd>Large payloads exceed the limits, slow the brokers, and cost more, while many consumers need only part of the data.</dd>
         <dt>What they did</dt><dd>Azure's guidance shows several ways: the producer uploads the payload to Blob Storage and sends a message with its location; or Event Grid raises an event automatically when a blob is created, so the store write itself produces the claim check. It also discusses deleting payloads after consumption, or leaving them for lifecycle rules when several consumers need them, and whether to apply the pattern to every message or only to large ones.</dd>
         <dt>Numbers</dt><dd>One store write can produce the event, with no separate send step to forget.</dd>
+        <dt>Why it worked</dt><dd>Storage events let the upload itself produce the message, so the producer can't forget to send it.</dd>
         <dt>The lesson</dt><dd>Decide who deletes the payload and when, and consider letting the storage event be the message.</dd>
+        <dt>When not to copy it</dt><dd>Small messages: they're faster and simpler on the broker.</dd>
+        <dt>What to watch for</dt><dd>Who deletes the payload and when, especially with several consumers.</dd>
       </dl>
     </div>
     </div>

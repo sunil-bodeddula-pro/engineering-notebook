@@ -3948,7 +3948,10 @@ public class Main {
         <dt>The problem</dt><dd>Health checks that are too shallow miss broken servers; checks that are too deep fail for shared reasons and take out whole fleets.</dd>
         <dt>What they did</dt><dd>The article describes a website rendering fleet where a bug made some servers return blank error pages: they didn't know they were unhealthy, and because they answered faster than healthy peers, the load balancer sent them more traffic. It also warns that turning a dependency into a health check turns it into a hard dependency, so the service goes down with it. Amazon's practice is to keep fast-acting load-balancer checks to local checks, add anomaly detection that compares each server with its peers, and treat the load balancer's fail-open behaviour (send to all when all fail) as a backstop rather than something to rely on.</dd>
         <dt>Numbers</dt><dd>With ten servers, one bad server means fleet availability of 90% or less; an error-returning server can attract more than its share because it is fast.</dd>
+        <dt>Why it worked</dt><dd>Local checks stop one server's problem from taking out the fleet, and comparing servers with their peers catches the failures a server can't see itself.</dd>
         <dt>The lesson</dt><dd>Fail the check only for what this server alone can fail; catch the rest by comparing servers with each other.</dd>
+        <dt>When not to copy it</dt><dd>Don't put shared dependencies in fast load-balancer checks, even if it looks more thorough.</dd>
+        <dt>What to watch for</dt><dd>Servers that are fast because they're failing, and load-balancer fail-open, which should be a backstop only.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3959,7 +3962,10 @@ public class Main {
         <dt>The problem</dt><dd>One combined check makes the wrong decision: restarting a container that only needs a moment, or sending traffic to one that's still warming up.</dd>
         <dt>What they did</dt><dd>Kubernetes separates liveness (restart when stuck), readiness (route traffic only when ready, and stop when not, without restarting) and startup (hold the other probes until initialisation finishes). On termination it marks the pod terminating and removes it from endpoints in parallel with running the preStop hook and sending SIGTERM; after the grace period it sends SIGKILL. Because endpoint removal happens in parallel, a pod can still receive requests briefly after SIGTERM, which is why servers should keep serving for a few seconds before closing.</dd>
         <dt>Numbers</dt><dd>Default grace period: 30 seconds; a preStop hook still running at the deadline gets a one-off 2-second extension.</dd>
+        <dt>Why it worked</dt><dd>Three separate questions get three right answers: restart only when stuck, route only when ready, and wait for startup.</dd>
         <dt>The lesson</dt><dd>Different questions need different probes, and a shutdown has to allow for the load balancer finding out late.</dd>
+        <dt>When not to copy it</dt><dd>Don't add a liveness probe that checks dependencies; it restarts healthy pods when the dependency fails.</dd>
+        <dt>What to watch for</dt><dd>Requests still arriving after SIGTERM, and grace periods shorter than shutdown takes.</dd>
       </dl>
     </div>
     </div>

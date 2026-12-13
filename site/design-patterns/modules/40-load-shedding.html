@@ -3922,7 +3922,10 @@ priority  useful  812, wasted   0, rejected fast 308, rides served in time 336/3
         <dt>The problem</dt><dd>Past an inflection point, latency rises sharply. When median latency reaches the client timeout, about half of requests fail, while the server keeps working on all of them, and client retries add load at every layer.</dd>
         <dt>What they did</dt><dd>Services reject excess requests early and cheaply, before they consume resources; prioritise load balancer health checks, requests that finish work already started (an end() over a start(), a next page over a first page); bound queues by length and age and use LIFO where the protocol allows; propagate client deadlines and drop work that can no longer finish in time; and load-test well past the breaking point to check goodput stays flat.</dd>
         <dt>Numbers</dt><dd>The article's key figure: if median latency equals the client timeout, availability falls to roughly 50%. Fast-failed requests must be excluded from latency metrics, or the median looks better than it is.</dd>
+        <dt>Why it worked</dt><dd>Rejecting excess early and cheaply keeps the server doing useful work at full speed, so goodput stays flat instead of collapsing.</dd>
         <dt>The lesson</dt><dd>Watch the interactions: shedding keeps CPU low, which can stop reactive autoscaling from adding capacity, and it can hide how little headroom is left for losing an Availability Zone.</dd>
+        <dt>When not to copy it</dt><dd>A service far from its limits gains little; start with capacity planning and timeouts.</dd>
+        <dt>What to watch for</dt><dd>Shedding that keeps CPU low enough to stop autoscaling, and hiding how little headroom is left.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3933,7 +3936,10 @@ priority  useful  812, wasted   0, rejected fast 308, rides served in time 336/3
         <dt>The problem</dt><dd>During overload, logging and background requests competed with the requests that start playback, so a partial outage stopped people watching.</dd>
         <dt>What they did</dt><dd>Zuul tags each request with a priority score on arrival, grouping requests as non-critical, degraded-experience or critical. When CPU, error rate or latency rise, it drops requests below a dynamic threshold, for one backend service or globally if Zuul itself is under load. Netflix tested which request types could be shed with failure injection, and checks the priority calculation continuously with A/B chaos experiments on small groups of real users.</dd>
         <dt>Numbers</dt><dd>Days after it was deployed, an outage that would have been major left members' ability to play unaffected until full service returned. (The coverage reports no figures beyond that.) Netflix's 2018 adaptive concurrency limits library, which sets in-flight limits from measured latency, is the other half of its approach.</dd>
+        <dt>Why it worked</dt><dd>Priorities decided in advance let Zuul drop logging and background traffic first, so playback kept working during overload.</dd>
         <dt>The lesson</dt><dd>Decide in advance which requests you can live without, and test that decision continuously; in an incident there's no time to classify traffic.</dd>
+        <dt>When not to copy it</dt><dd>If all your traffic is equally important, priorities add complexity without helping.</dd>
+        <dt>What to watch for</dt><dd>Priority rules that drift as new request types appear; test them continuously, as Netflix does.</dd>
       </dl>
     </div>
     </div>

@@ -4002,7 +4002,10 @@ public class Main {
         <dt>The problem</dt><dd>Agents running for minutes or hours, waiting on people or calling flaky tools, lost all progress when that process crashed or was redeployed.</dd>
         <dt>What they did</dt><dd>The integration runs an Agents SDK agent inside a Temporal workflow: each model call and tool call executes as a Temporal Activity, so its result is recorded in the workflow's event history and retried by policy if it fails. If a worker dies, another replays the history and the agent continues from the last completed step, without repeating model calls. Human approval becomes a workflow signal the agent can wait on indefinitely.</dd>
         <dt>Numbers</dt><dd>Temporal's own limits frame the design: an event history is capped at 51,200 events or 50 MB, with a warning at 10,240 events or 10 MB, so very long agent runs continue as a new execution.</dd>
+        <dt>Why it worked</dt><dd>Recording each model and tool call as an activity lets another worker replay the history and continue without repeating them.</dd>
         <dt>The lesson</dt><dd>Keep the agent framework for reasoning, and give its steps to an engine that records them.</dd>
+        <dt>When not to copy it</dt><dd>Short agents that finish in seconds and can simply be rerun.</dd>
+        <dt>What to watch for</dt><dd>Non-deterministic code in the workflow, and tool calls that aren't idempotent.</dd>
       </dl>
     </div>
     <div class="card">
@@ -4013,7 +4016,10 @@ public class Main {
         <dt>The problem</dt><dd>Agents need to pause for a person, continue a conversation days later, recover after a crash, or be inspected at an earlier point, none of which work if the state lives only in memory.</dd>
         <dt>What they did</dt><dd>A checkpointer saves the graph's state as checkpoints in a thread. Resuming the thread continues from the latest checkpoint; a step can interrupt to wait for human input and resume when it arrives; earlier checkpoints allow time travel for debugging. The documentation points to durable implementations such as PostgresSaver for production, with SqliteSaver for local development, and warns that the in-memory saver loses everything on restart.</dd>
         <dt>Numbers</dt><dd>One idea, four features: continuity, human-in-the-loop, time travel and fault tolerance all come from saving state after each step.</dd>
+        <dt>Why it worked</dt><dd>Checkpointing state durably made pausing for people, resuming later and recovering from crashes the same mechanism.</dd>
         <dt>The lesson</dt><dd>If an agent's state is checkpointed durably, pausing for people and recovering from crashes become the same mechanism.</dd>
+        <dt>When not to copy it</dt><dd>Throwaway agents where losing state on restart doesn't matter.</dd>
+        <dt>What to watch for</dt><dd>The in-memory saver in production, and checkpoint storage growing without cleanup.</dd>
       </dl>
     </div>
     </div>

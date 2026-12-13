@@ -3983,7 +3983,10 @@ public class Main {
         <dt>The problem</dt><dd>Databases, locks and transactions in the critical path made the matching logic slow and hard to reason about.</dd>
         <dt>What they did</dt><dd>All business logic runs on one thread, entirely in memory, with no database. Every input event is journaled to durable storage first, so the in-memory state can always be rebuilt by replaying the journal; nightly snapshots shorten that. Replica processors consume the same inputs, so failover is almost instant. Replaying recorded events in development helps reproduce odd behaviour.</dd>
         <dt>Numbers</dt><dd>The business logic processor handled 6 million orders a second on a single thread; a full restart, replaying a day's journal, took under a minute.</dd>
+        <dt>Why it worked</dt><dd>With no database or locks on the critical path, one thread could run at memory speed, and journaling every input first meant the state could always be rebuilt.</dd>
         <dt>The lesson</dt><dd>Event sourcing isn't only for audit: a journal of inputs plus in-memory state can be the fastest design there is. With no automatic rollback, inputs must be fully validated before they change state.</dd>
+        <dt>When not to copy it</dt><dd>If your state doesn't fit in memory, or you need ad-hoc queries over it, a database is the right tool.</dd>
+        <dt>What to watch for</dt><dd>Inputs not validated before they change state (there is no automatic rollback), and replay time as the journal grows (the reason for snapshots).</dd>
       </dl>
     </div>
     <div class="card">
@@ -3994,7 +3997,10 @@ public class Main {
         <dt>The problem</dt><dd>Rules such as how long a download licence lasts and how many devices may hold a title needed an accurate, real-time history of each member's licence actions.</dd>
         <dt>What they did</dt><dd>Netflix built the download licensing service on event sourcing, with Cassandra as the event store. Only events are persisted, not aggregate state; a repository rebuilds aggregates by replaying their events from the latest snapshot; an aggregate service enforces the business rules; events are versioned with a serialisation library that supports schema changes.</dd>
         <dt>Numbers</dt><dd>The talk reported no load figures. The main drawback was disk space as events accumulated; snapshots let older events move to cheaper, slower storage.</dd>
+        <dt>Why it worked</dt><dd>Licence rules depend on history, and with only events stored, every decision could be traced back and checked.</dd>
         <dt>The lesson</dt><dd>Every state change became traceable, which made debugging and auditing far simpler, and the database was abstracted away behind the event store.</dd>
+        <dt>When not to copy it</dt><dd>When nobody needs the history and the rules depend only on current state, storing state is simpler than replaying events.</dd>
+        <dt>What to watch for</dt><dd>Event schema changes over time (they used a serialisation library that handles them), and replay cost, kept down by snapshots.</dd>
       </dl>
     </div>
     </div>

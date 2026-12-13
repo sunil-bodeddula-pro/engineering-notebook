@@ -3967,7 +3967,10 @@ public class Main {
         <dt>The problem</dt><dd>During an incident, slow database calls slowed the workers; the backlog filled Redis to its memory limit, so it couldn't accept new jobs, and every Slack action that enqueued one failed. Dequeuing also needed free memory, so the queue stayed stuck after the database recovered.</dd>
         <dt>What they did</dt><dd>Instead of replacing Redis, they put Kafka in front of it. A stateless service (Kafkagate) writes jobs to Kafka; another (JQRelay) relays them into Redis at a configurable rate, advancing Kafka offsets only after a successful Redis write. Workers still compete for jobs from Redis as before. They rolled it out in shadow mode, double-writing and counting jobs at every stage.</dd>
         <dt>Numbers</dt><dd>Over 1.4 billion jobs on the busiest days, peaking at 33,000 jobs a second; 16 Kafka brokers, 32 partitions per topic, replication factor 3, 2-day retention.</dd>
+        <dt>Why it worked</dt><dd>Kafka absorbs the backlog on disk, and the relay feeds Redis at a rate it can handle, so a slow database no longer fills Redis's memory.</dd>
         <dt>The lesson</dt><dd>A queue that lives in memory isn't a buffer you can rely on in an incident. Put durable storage where the backlog grows, and control the rate into the part that can't.</dd>
+        <dt>When not to copy it</dt><dd>If your queue already stores jobs durably and has room to grow, a second queue adds a system to run.</dd>
+        <dt>What to watch for</dt><dd>Relay lag, and counting jobs at every stage, as they did in shadow mode.</dd>
       </dl>
     </div>
     <div class="card">
@@ -3978,7 +3981,10 @@ public class Main {
         <dt>The problem</dt><dd>Consumers must not lose a message if they crash, must not process one message twice at the same moment, and should scale with the backlog without anyone managing servers.</dd>
         <dt>What they did</dt><dd>The Functions runtime receives each message in PeekLock mode: the message stays in the queue but is hidden from other consumers. On success the runtime completes (deletes) it; on failure it abandons it so another instance can try; for long work it renews the lock. Messages that keep failing go to a dead-letter queue after a maximum delivery count. Functions scales the number of instances on queue depth.</dd>
         <dt>Numbers</dt><dd>The pattern's guidance notes that consumers can scale to zero when the queue is empty, and that ordering isn't guaranteed unless message sessions are used.</dd>
+        <dt>Why it worked</dt><dd>Completing a message only after the work is done turns a crash into a retry, and the platform scales consumers with the backlog.</dd>
         <dt>The lesson</dt><dd>Lock, process, then complete: the acknowledgement after the work is what turns a crash into a retry instead of a loss.</dd>
+        <dt>When not to copy it</dt><dd>Work that must happen in order, since competing consumers process messages in parallel.</dd>
+        <dt>What to watch for</dt><dd>Work that outlasts the lock (renew it), and the dead-letter queue filling quietly.</dd>
       </dl>
     </div>
     </div>
