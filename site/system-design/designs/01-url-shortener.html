@@ -2292,6 +2292,21 @@ html.iks-open { overflow: hidden; }
     ["TCP", [], "The transport protocol that gives a reliable, ordered stream of bytes between two machines. Most web traffic runs on it.", "system-design"],
     ["TLS", ["HTTPS"], "The encryption layer that keeps traffic private and proves the server's identity. HTTPS is HTTP over TLS.", "system-design"],
     ["HTTP", [], "The request/response protocol of the web: a method (GET, POST…), a path, headers and an optional body; the server replies with a status code.", "system-design"],
+    ["Base62", ["base-62"], "Writing numbers with 62 symbols (0–9, a–z, A–Z) instead of 10, so they take fewer characters: 3.5 trillion fits in 7.", "system-design"],
+    ["Cache-aside", [], "The app checks the cache first; on a miss it reads the database and stores the answer in the cache for next time.", "system-design"],
+    ["Zipf distribution", ["Zipf", "Zipfian"], "A pattern where a few items get most of the traffic: the 2nd most popular gets about half as much as the 1st, the 3rd a third, and so on.", "system-design"],
+    ["Idempotency key", ["Idempotency-Key", "idempotency keys"], "A unique ID the client sends with a request, so a retry is recognised as a repeat and gets the first answer instead of doing the work twice.", "system-design"],
+    ["Birthday problem", ["birthday paradox", "birthday bound"], "Random picks repeat far sooner than intuition says: among 23 people two probably share a birthday; among N possible values, expect a repeat after about √N picks.", "system-design"],
+    ["Kafka", ["Apache Kafka"], "A durable, append-only log: producers write events to it and consumers read them at their own pace, so it soaks up bursts.", "system-design"],
+    ["Redis", [], "An in-memory key-value store used as a cache, counter or queue; it answers in well under a millisecond.", "system-design"],
+    ["Key-value store", ["key-value stores", "KV store"], "A database that stores each value under a key and finds it only by that key, like a giant dictionary; easy to spread across many machines.", "system-design"],
+    ["Feistel network", ["Feistel cipher", "Feistel"], "A reversible way to scramble fixed-size numbers in a few keyed rounds; it turns 1, 2, 3 into random-looking values that never collide.", "system-design"],
+    ["Format-preserving encryption", [], "Encryption whose output has the same shape as its input, such as a 40-bit number in and a 40-bit number out (NIST FF1, FF3-1).", "system-design"],
+    ["Request collapsing", ["request coalescing", "singleflight"], "When many requests miss the cache for the same key at once, only one goes to the backend and the rest wait for its answer.", "system-design"],
+    ["Negative caching", [], "Caching “not found” answers for a short time, so repeated lookups of missing keys don't all reach the database.", "system-design"],
+    ["Cache hit ratio", ["cache hit rate", "hit ratio"], "The share of requests a cache answers by itself; 95% means only 1 request in 20 reaches the database.", "system-design"],
+    ["Last-writer-wins", ["last writer wins", "LWW"], "A conflict rule: when two copies are written at once, the later write silently replaces the earlier one.", "system-design"],
+    ["Registry lock", [], "A setting at the domain registry that stops a domain being changed or transferred without manual checks.", "system-design"],
     ["Round-trip time", ["RTT", "round trip"], "The time for a message to reach the other side and a reply to come back. Every handshake costs at least one.", "system-design"],
     ["Latency", ["latencies"], "How long one request takes, from sending it to getting the answer. Measured in milliseconds.", "system-design"],
     ["Throughput", [], "How much work a system finishes per second: requests per second, messages per second, megabytes per second.", "system-design"],
@@ -3487,6 +3502,7 @@ html.iks-open { overflow: hidden; }
 <!-- inline-assets:end -->
 <style>
   .b62 { font-family: var(--mono); letter-spacing: .04em; }
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
 </style>
 </head>
 <body data-track="system-design">
@@ -3523,6 +3539,7 @@ html.iks-open { overflow: hidden; }
       <li><a href="#breaks">11. When things break</a></li>
       <li><a href="#wrap">12. Wrap-up and the clock</a></li>
       <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#deeper">14. Go deeper (lead, staff, architect)</a></li>
     </ol>
   </aside>
   <main>
@@ -3582,11 +3599,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A short link is a nickname for a long web address. The service stores “nickname → real address”, and when someone opens the nickname it tells their browser to go to the real address (that's a <em>redirect</em>). People create links now and then, but open them all the time, and a link printed on a poster can't be fixed once it's printed. So the whole interview is really about one thing: making that lookup fast and making sure it never fails.</div>
     <p><em>"Design a URL shortener like bit.ly or TinyURL. Users paste a long URL and get a short one; anyone opening the short URL is sent to the original. Link owners want to see how often their links are clicked."</em></p>
     <p>The write side is tiny, and the read side is a flood that must never break, because short links end up printed on posters, packaging and business cards. Most of the interview is about the redirect path: how codes are made, how redirects stay fast and available, and how analytics stay out of the way.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Don't start drawing yet. Ask questions first, because each answer adds or removes work. For example, if a link can never be edited, a cached copy of it can never be out of date, so caching becomes easy. Read each question, guess the answer and what it would change, then open it to compare.</div>
     <p>Ask these first. Each answer changes something specific; guess before you open them.</p>
     <div class="qa">
       <details><summary>How many links are created, and how often are they opened?</summary><p class="ans">About 100M new links a month, and roughly 100 redirects for every link created.</p><p class="why">Writes are small (~40 a second); reads are 100× larger and bursty. The design is read-optimised.</p></details>
@@ -3600,6 +3619,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Pick the few things the product must do, and say out loud what you won't build today. Interviewers reward focus: three features designed well beat ten features listed. The “Not now” list shows you thought about the other features and chose not to build them yet, with a reason.</div>
     <ol>
       <li><strong>A user can create a short link</strong> for a long URL, optionally with a custom alias and an expiry date.</li>
       <li><strong>Anyone opening a short link is redirected</strong> to the long URL.</li>
@@ -3615,6 +3635,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> These are promises about quality, not features. “Fast” can't be checked; “p99 under 50 ms” can: it means 99 out of every 100 redirects finish in under 50 milliseconds. The grey tag after each target names the concern it comes from (speed, data safety, security…). Section 9 then shows how the design keeps each promise, so keep this table in mind.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3628,19 +3649,56 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> Before drawing any boxes, do a few rough sums to find out how big the system really is. You don't need exact numbers: round freely, and keep a number only if it changes a decision. Each row below asks one question, works it out step by step, and ends with the decision it leads to (“→ so we…”).</div>
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> = 30 × 86,400 ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> 10⁶ = a million, 10⁹ = a billion, 10¹² = a trillion. 62⁷ means 62 multiplied by itself 7 times.</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>New links</td><td>100M a month ÷ (2.5 × 10⁶ s)</td><td>~40/s, ~120/s at peak <strong>→ so one database handles writes easily</strong></td></tr>
-        <tr><td>Redirects</td><td>100 × writes</td><td>~4,000/s, ~12,000/s at peak <strong>→ so we cache hot links</strong></td></tr>
-        <tr><td>Storage</td><td>100M × 12 months × 5 years × ~500 bytes</td><td>6 billion links ≈ 3 TB <strong>→ so one large database or a key-value store; no sharding on day one</strong></td></tr>
-        <tr><td>Code length</td><td>62 characters (a–z, A–Z, 0–9); 62⁷ ≈ 3.5 × 10¹²</td><td><strong>→ so 7 characters</strong> lasts centuries at this rate (check with the calculator in section 13)</td></tr>
-        <tr><td>Cache</td><td>~350M redirects a day, mostly for recently shared links: say 50M hot links × 500 bytes</td><td>~25 GB <strong>→ so one Redis cluster holds the hot set</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many links are created each second?</strong></td><td data-l="Working"><ol>
+          <li>Seconds in a month: 30 days × 86,400 s = 2,592,000 ≈ 2.5 million.</li>
+          <li>100 million links ÷ 2.5 million seconds = <strong>40 links a second</strong> on average.</li>
+          <li>Peaks are about 3× the average: 40 × 3 = <strong>120 a second</strong>.</li></ol></td>
+          <td data-l="So we">~40/s, ~120/s at peak <strong>→ so one database handles writes easily</strong> (a single PostgreSQL server takes thousands of small inserts a second).</td></tr>
+        <tr><td data-l="Question"><strong>How many redirects each second?</strong></td><td data-l="Working"><ol>
+          <li>Each link is opened about 100 times (the answer to the first question in section 2).</li>
+          <li>40 links a second × 100 = <strong>4,000 redirects a second</strong> on average.</li>
+          <li>Peaks: 4,000 × 3 = <strong>12,000 a second</strong>.</li></ol></td>
+          <td data-l="So we">~4,000/s, ~12,000/s at peak <strong>→ so we cache hot links.</strong> Reads outnumber writes 100 to 1, so making reads cheap matters most.</td></tr>
+        <tr><td data-l="Question"><strong>How much storage over 5 years?</strong></td><td data-l="Working"><ol>
+          <li>Links a year: 100 million × 12 months = 1.2 billion.</li>
+          <li>Kept for 5 years: 1.2 billion × 5 = <strong>6 billion links</strong>.</li>
+          <li>One link ≈ 500 bytes: the long URL is often 100–200 characters, plus the code, owner, dates, status and index space. Round up to be safe.</li>
+          <li>6 billion × 500 bytes = 3,000 billion bytes = <strong>3 TB</strong>.</li></ol></td>
+          <td data-l="So we">≈ 3 TB <strong>→ so one large database (or a managed key-value store) holds it all; no sharding on day one.</strong> 3 TB fits on a single server's disks.</td></tr>
+        <tr><td data-l="Question"><strong>How long must the codes be?</strong></td><td data-l="Working"><ol>
+          <li>Each character can be one of 62 symbols: a–z (26), A–Z (26) and 0–9 (10). Writing numbers with 62 symbols is called <em>base62</em>.</li>
+          <li>7 characters give 62 × 62 × 62 × 62 × 62 × 62 × 62 = 62⁷ ≈ <strong>3.5 trillion</strong> different codes.</li>
+          <li>We use 1.2 billion a year, so 3.5 trillion ÷ 1.2 billion ≈ <strong>2,900 years</strong>.</li>
+          <li>Why not 6? 62⁶ ≈ 57 billion: about 47 years today, but under 5 years if traffic grows 10×.</li></ol></td>
+          <td data-l="So we"><strong>→ so 7 characters.</strong> Move the sliders in section 13 to see how length and traffic change this.</td></tr>
+        <tr><td data-l="Question"><strong>How big should the cache be?</strong></td><td data-l="Working"><ol>
+          <li>Redirects a day: 4,000 a second × 86,400 s ≈ <strong>350 million</strong>.</li>
+          <li>Most clicks go to links shared in the last few weeks. Assume about <strong>50 million “hot” links</strong> (half a month's new links).</li>
+          <li>50 million × 500 bytes = <strong>25 GB</strong>.</li></ol></td>
+          <td data-l="So we">~25 GB <strong>→ so the hot set fits in memory on one Redis cluster.</strong></td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> network bandwidth. A redirect response is about 500 bytes, so even at the 12,000-a-second peak that's 12,000 × 500 bytes = 6 MB a second, which is tiny. Say so in one sentence and move on.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> List the things the system stores (the nouns), then only the fields this design needs. Notice that a click is not stored as a counter we add 1 to on every redirect. Each click is written down as an <em>event</em> (“link x7Kp2Q was clicked at 10:04 from India”) and counted later by a separate job. Section 9.4 explains why.</div>
     <ul>
       <li><strong>Link</strong>: a short code and the URL it points to.</li>
       <li><strong>User</strong>: the owner.</li>
@@ -3653,6 +3711,7 @@ click_counts code, day, clicks                          (written by the aggregat
 
     <!-- 7 -->
     <h2 id="contract">7. The contract</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The contract is the exact list of requests the outside world can send and what comes back. Three requests cover everything here: create a link, open a link, read its stats. Two details matter. The owner is taken from the login token, never from the request body, so nobody can create links as someone else. And the <code>Idempotency-Key</code> header means that if the app retries a create after a network error, the user gets the same link back instead of two links.</div>
     <p>REST. The owner comes from the auth token. The redirect is a plain HTTP GET on the short domain, because that's what browsers do.</p>
     <pre><code>POST /v1/links                 Idempotency-Key: …     {long_url, custom_alias?, expires_at?}
   → 201 {code: "x7Kp2Q", short_url: "https://sho.rt/x7Kp2Q"}     (409 if the alias is taken)
@@ -3662,6 +3721,7 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
 
     <!-- 8 -->
     <h2 id="v1">8. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Build the simplest design that works, one request at a time, and write down what will break instead of fixing it now. Interviewers want to see a working baseline before the clever parts. “Stateless app servers behind a load balancer” means no server remembers anything between requests, so any server can answer any request and you add more servers when traffic grows. Press play on each animation and follow the request.</div>
     <p>Stateless app servers behind a load balancer and one database. Build each request, then note what will break.</p>
 
     <h3 id="v1-create">8.1 Creating a link</h3>
@@ -3689,8 +3749,10 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
 
     <!-- 9 -->
     <h2 id="hold-up">9. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each item on the “Parked for later” list. Each part starts from a promise in section 4, compares a bad, a good and a great option, and says what the choice costs. Focus on the “Why” column: that's the reasoning interviewers listen for. Hover over a dotted word for its meaning.</div>
 
     <h3 id="dd-codes">9.1 Generating unique short codes <span class="tgt">never shared · not enumerable</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Every link needs a new 7-character code that is never reused and hard to guess. There are three ways to get one. (1) <em>Hash</em> the long URL, which is like taking a fingerprint of it, and keep the first 7 characters. But two different URLs can end up with the same 7 characters. (2) Pick 7 random characters and let the database refuse a code that's already taken. This works, but now and then you must try again. (3) Count 1, 2, 3… so every number is new, then disguise the number so the codes don't look like 1, 2, 3. Option 3 can never produce the same code twice. To keep counting cheap, each server takes a batch of 1,000 numbers at a time, like a cashier who takes a whole roll of coins instead of one coin per customer.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3702,6 +3764,7 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
     <p>Try both calculators in section 13: how long codes last, and what a scrambled counter looks like.</p>
 
     <h3 id="dd-fast">9.2 Redirects in under 50 ms, at 12,000 a second <span class="tgt">fast · always work</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Reading the database for every click is like walking to the library every time you need one word. A <em>cache</em> keeps the answers to the most popular lookups in memory, close at hand. A small number of links get most of the clicks, so a small cache answers most redirects. The great option adds layers even closer to the user: a CDN (servers in many cities around the world) and a little memory inside each app server, so popular links never travel far.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3713,9 +3776,11 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
     <p>Keep the create path and the redirect path as <strong>separate services</strong>. They have different traffic, different scaling and different failure tolerance, and the redirect service should have no dependency it doesn't absolutely need.</p>
 
     <h3 id="dd-301">9.3 301 or 302? <span class="tgt">fast · analytics</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Both status codes tell the browser “go over there”. <code>301</code> means “moved for good, remember it”, so the browser stops asking us. <code>302</code> means “moved for now”, so the browser asks us every time. Being asked every time costs traffic, but it's the only way to count every click and to block a bad link later. Section 14.3 shows what real shorteners send.</div>
     <p>A <code>301 Moved Permanently</code> lets browsers and proxies cache the redirect, so repeat visits never reach you: less load, but you can't count those clicks or block the link later for people who already have it cached. A <code>302 Found</code> (or <code>307</code>) is checked each time: you see every click, at the cost of more traffic. Shorteners that sell analytics use <strong>302</strong>, with a short <code>Cache-Control</code> lifetime so CDNs can still absorb spikes. Say which you chose and why.</p>
 
     <h3 id="dd-clicks">9.4 Counting clicks without slowing redirects <span class="tgt">fast · analytics</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Adding 1 to a counter in the database on every click puts a slow write in the fastest path, and thousands of clicks on one viral link all fight over the same row. Instead, after answering the user, the redirect server drops a note (“link x7Kp2Q was clicked”) into a queue (Kafka). A separate job adds up the notes every minute. The user never waits for the counting, and the counts are only a minute behind.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3727,6 +3792,7 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
     <p>Clicks answered at the CDN edge never reach the origin; count them from CDN logs, merged into the same pipeline.</p>
 
     <h3 id="dd-rules">9.5 Aliases, expiry and abuse <span class="tgt">never shared · security</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Three rules every real shortener needs. A custom name must be unique and must never look like a generated code, or the two could collide later. An expired link answers “gone” and is deleted later by a cleanup job. And because short links are a favourite way to hide phishing pages, we need a way to block a link everywhere, including every cache, within a minute.</div>
     <ul>
       <li><strong>Custom aliases</strong> go in the same table; the primary key on <code>code</code> rejects duplicates atomically (a conditional insert, <a href="../modules/17-transactions-contention.html">Module 17</a>). Reserve words like <code>api</code> and <code>login</code>, and keep aliases out of the generated-code space (for example, require a character generated codes never use, such as <code>-</code>).</li>
       <li><strong>Expiry:</strong> check <code>expires_at</code> on every read (return 410); a background job deletes expired rows in batches and evicts them from the cache.</li>
@@ -3734,6 +3800,7 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
     </ul>
 
     <h3 id="dd-regions">9.6 Keeping printed links alive across regions <span class="tgt">always work · never lost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If all our servers live in one region (one group of data centres) and that region goes down, every link on every poster breaks. So copies of the links table and the cache live in several regions, and any region can answer a redirect. Creating links is rare, so creation can stay in one main region. And don't forget the domain name itself: if the <code>sho.rt</code> registration lapses, every link dies at once.</div>
     <ul>
       <li><strong>Reads everywhere:</strong> serve redirects from every region, with a regional cache and a read replica (or a multi-region key-value table) in each. A region outage only moves traffic.</li>
       <li><strong>Writes in one place, or blocks per region:</strong> creation is rare, so it can stay in one primary region with failover. Or each region leases its own counter blocks, so codes stay unique without cross-region coordination.</li>
@@ -3741,11 +3808,13 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
     </ul>
 
     <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The same requests as in section 8, now passing through everything the deep dives added. Step through it and, for each box, say out loud what its job is and what happens if it fails.</div>
     <p>Both paths through the final design: creating a link with a leased counter block, and redirecting through the edge, the cache and the database, with the click going to analytics.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
     <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Once the main design is done, interviewers push on it with “what if…” questions to see how you reason when the requirements change. A good answer has three parts: what breaks, what you change, and what it costs. Try answering each one aloud before you open it.</div>
     <div class="qa">
       <details><summary>Traffic grows 10×: 1 billion links a month.</summary><p class="ans">Writes reach ~400 a second, still modest. The links table grows to ~30 TB over five years, so partition it by hashing the code (or use a key-value store that does it for you). Counter blocks per region or per server keep generation local. Push more redirects to the edge; the origin load grows far less than 10× because popular links are served from caches.</p></details>
       <details><summary>One link goes viral: 1M clicks a minute.</summary><p class="ans">That's one key. The CDN serves it from every edge with a short cache lifetime, and the redirect service keeps the hottest codes in process memory, so neither Redis nor the database notices. Analytics events arrive in a burst; Kafka absorbs it.</p></details>
@@ -3760,6 +3829,7 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
 
     <!-- 11 -->
     <h2 id="breaks">11. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Every part fails sooner or later. For each failure, the table says what users notice, how we find out (ideally before users tell us), and what stops it getting worse. Notice how often the answer is “redirects keep working”: that's the promise from section 4 paying off.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3774,6 +3844,7 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
 
     <!-- 12 -->
     <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> End the interview by summing up your choices and what each one cost, what you'd watch in production, and what changes at 10× the traffic. The time plans show how to spend the minutes, and the level table shows what separates a mid-level answer from a senior or staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Leased counter blocks instead of random codes (no collisions; the predictability is fixed by scrambling).</li>
@@ -3834,6 +3905,7 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
 
     <!-- 13 -->
     <h2 id="try">13. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Move the sliders to watch the numbers from section 5 change, then test yourself with the quiz. The quiz questions also appear in the System design review deck.</div>
     <h3>How long do codes last?</h3>
     <div class="card widget" id="cs">
       <div class="ctl"><label for="cs-l">Code length</label><input id="cs-l" type="range" min="4" max="10" value="7"><output id="cs-l-out">7</output></div>
@@ -3874,6 +3946,151 @@ GET  /v1/links/{code}/stats    → {clicks_total, clicks_by_day: [...]}         
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/bitly" target="_blank" rel="noopener">Design a URL shortener like Bit.ly</a> (Hello Interview)</td><td>Another walkthrough with common follow-ups.</td></tr>
         <tr><td><a href="https://github.com/donnemartin/system-design-primer/blob/master/solutions/system_design/pastebin/README.md" target="_blank" rel="noopener">Design Pastebin and bit.ly</a> (System Design Primer)</td><td>A worked solution with estimates and code generation.</td></tr>
         <tr><td><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Redirections" target="_blank" rel="noopener">Redirections in HTTP</a> (MDN)</td><td>301, 302, 307 and 308, and how browsers cache them.</td></tr>
+      </tbody>
+    </table>
+
+    <!-- 14 -->
+    <h2 id="deeper">14. Go deeper: for leads, staff engineers and architects</h2>
+    <div class="callout tip plain"><strong>Who this section is for</strong> Sections 1–13 are enough for the interview. This section goes one level up: the full menu of options behind each choice, what each one costs, how real companies did it, and the words senior design discussions use. Read it once the design above feels comfortable.</div>
+
+    <h3 id="deeper-ids">14.1 Short-code generation: the full menu</h3>
+    <p>Section 9.1 compared three options. In practice there are at least eight, and the right one depends on scale, the number of regions that create links, and whether codes must be unguessable.</p>
+    <table class="stack-sm">
+      <thead><tr><th>Method</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Random + unique check</strong><br><small>Seen at: Many small shorteners</small></td><td data-l="How">7 random base62 characters; a unique constraint in the database rejects a duplicate; retry.</td><td data-l="Strengths">No coordination between servers; unguessable.</td><td data-l="Weaknesses">Retries grow as the table fills (14.2). Needs a strongly consistent uniqueness check, which is hard across regions.</td></tr>
+        <tr><td><strong>Truncated hash</strong> (MD5, SHA-256, MurmurHash)<br><small>Seen at: Content-addressed storage (Git keeps the full hash); rarely shorteners</small></td><td data-l="How">Hash the long URL and keep the first ~42 bits.</td><td data-l="Strengths">The same URL always gets the same code, so duplicates are free.</td><td data-l="Weaknesses">Collisions still need handling; one code across users merges their stats and reveals what others shortened.</td></tr>
+        <tr><td><strong>One database sequence</strong><br><small>Seen at: The first version of many products</small></td><td data-l="How"><code>INSERT</code> takes the next number from an auto-increment column; encode it in base62.</td><td data-l="Strengths">Simplest; dense, shortest possible codes.</td><td data-l="Weaknesses">One bottleneck and single point of failure; codes are sequential, so anyone can walk through them.</td></tr>
+        <tr><td><strong>Ticket servers</strong><br><small>Seen at: Flickr (2010)</small></td><td data-l="How">Two database servers each hand out every second number (one odd, one even).</td><td data-l="Strengths">No single point of failure; still dense.</td><td data-l="Weaknesses">Numbers are only roughly in order; adding a server means re-planning the offsets.</td></tr>
+        <tr><td><strong>Leased ranges</strong> (our choice)<br><small>Seen at: Common inside production ID services</small></td><td data-l="How">Each app server leases a block of, say, 1,000 numbers from a counter and hands them out from memory.</td><td data-l="Strengths">The counter is touched once per 1,000 links; never a collision.</td><td data-l="Weaknesses">A crashed server leaves a gap; codes are sequential unless scrambled.</td></tr>
+        <tr><td><strong>Snowflake-style IDs</strong><br><small>Seen at: Twitter (2010); Instagram's variant inside PostgreSQL: 41 bits of time, 13 bits of shard, 10 bits of sequence</small></td><td data-l="How">64 bits = 41-bit millisecond timestamp + 10-bit machine number + 12-bit sequence (4,096 IDs per millisecond per machine).</td><td data-l="Strengths">Unique without asking anyone; sorted by time.</td><td data-l="Weaknesses">Up to 11 base62 characters: too long for a short link. Depends on clocks never going backwards; reveals when a link was made.</td></tr>
+        <tr><td><strong>UUIDv7</strong><br><small>Seen at: Primary keys in modern databases</small></td><td data-l="How">128 bits: a 48-bit Unix-millisecond timestamp plus random bits (RFC 9562, 2024).</td><td data-l="Strengths">A standard; no coordination; sortable by time.</td><td data-l="Weaknesses">22 base62 characters: good as an internal ID, far too long for a short link.</td></tr>
+        <tr><td><strong>Counter + reversible scramble</strong> (Feistel network, format-preserving encryption)<br><small>Standardised by NIST as FF1 and FF3-1</small></td><td data-l="How">Run each counter value through a keyed shuffle of all 40-bit numbers. 2⁴⁰ ≈ 1.1 trillion values, which always fit in 7 base62 characters. Unscrambling gives the counter back.</td><td data-l="Strengths">Unique (a shuffle never maps two inputs to one output) yet random-looking; reversible for debugging.</td><td data-l="Weaknesses">The key becomes a secret to manage. It hides the order, but it isn't strong security if the key leaks.</td></tr>
+        <tr><td><strong>Sqids</strong> (formerly Hashids)<br><small>Seen at: Public-facing IDs in many apps</small></td><td data-l="How">A library that turns numbers into short strings with a shuffled alphabet and a blocklist of rude words.</td><td data-l="Strengths">Easy, available in many languages, avoids accidental profanity.</td><td data-l="Weaknesses">Obfuscation, not encryption: its own docs say not to rely on it for security.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>How to choose.</strong> One region creating links at our scale: leased ranges plus a scramble. Several regions creating links at once: give each region its own range, or its own bits inside the number (as Instagram does with shard bits), so regions never need to talk to each other to stay unique. Codes that must really be unguessable (links to private documents): use random codes of 8–10 characters, and don't make an unlisted link the only thing protecting a document.</p>
+    <div class="qa"><details>
+      <summary>A counter scrambled with a 4-round Feistel network (Python)</summary>
+      <pre><code>import hmac, hashlib
+
+ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+HALF = 20                      # 40-bit values: 2^40 ≈ 1.1 trillion, always fits in 7 base62 characters
+MASK = (1 &lt;&lt; HALF) - 1
+KEY = b"load-me-from-a-secret-store"
+
+def round_value(half: int, i: int) -&gt; int:
+    digest = hmac.new(KEY, f"{i}:{half}".encode(), hashlib.sha256).digest()
+    return int.from_bytes(digest[:4], "big") &amp; MASK
+
+def scramble(n: int, rounds: int = 4) -&gt; int:
+    left, right = n &gt;&gt; HALF, n &amp; MASK
+    for i in range(rounds):
+        left, right = right, left ^ round_value(right, i)
+    return (left &lt;&lt; HALF) | right
+
+def unscramble(n: int, rounds: int = 4) -&gt; int:
+    left, right = n &gt;&gt; HALF, n &amp; MASK
+    for i in reversed(range(rounds)):
+        left, right = right ^ round_value(left, i), left
+    return (left &lt;&lt; HALF) | right
+
+def base62(n: int, width: int = 7) -&gt; str:
+    out = ""
+    while n:
+        n, digit = divmod(n, 62)
+        out = ALPHABET[digit] + out
+    return out.rjust(width, "0")
+
+# counters 1, 2, 3 become 11WKO3s, iObR4gP, fqBNSHc, and unscramble() gives 1, 2, 3 back</code></pre>
+      <p>Each round mixes one half of the number into the other with a keyed hash. Because each round can be undone, the whole thing is a one-to-one shuffle: no two counters ever get the same code.</p>
+    </details></div>
+
+    <h3 id="deeper-collisions">14.2 The collision maths, properly</h3>
+    <p>With random codes, the chance that <em>one new insert</em> hits an existing code is simply <em>codes already used ÷ codes possible</em>. With 7 base62 characters there are 62⁷ ≈ 3.5 trillion possible codes.</p>
+    <table>
+      <thead><tr><th>Links stored</th><th>Chance one insert must retry</th><th>Retries per million inserts</th></tr></thead>
+      <tbody>
+        <tr><td>1 billion</td><td>0.03%</td><td>~280</td></tr>
+        <tr><td>6 billion (our 5 years)</td><td>0.17%</td><td>~1,700</td></tr>
+        <tr><td>60 billion (10× growth)</td><td>1.7%</td><td>~17,000</td></tr>
+        <tr><td>1 trillion</td><td>28%</td><td>~280,000</td></tr>
+      </tbody>
+    </table>
+    <p>The <em>birthday problem</em> is a different question: when does the <em>first</em> collision happen anywhere? About √(π × N ÷ 2) picks, which for 3.5 trillion codes is only ~2.4 million links. So collisions start almost at once, but each one costs a single retry, which is why random codes are fine until the table is very full. The real risk is elsewhere: in an eventually consistent multi-region store (for example one that resolves conflicts by “last writer wins”), two regions can hand out the same random code at the same moment and one link silently overwrites the other. Fix it with conditional writes in one home region, or with a per-region prefix.</p>
+
+    <h3 id="deeper-serving">14.3 Serving redirects at scale: more than “add Redis”</h3>
+    <ul>
+      <li><strong>Each cache layer takes most of what's left.</strong> Browser → CDN edge → in-process memory → Redis → database. Clicks follow a Zipf distribution (a few links get most clicks), so every layer catches most of what reaches it. If the edge answers 80%, in-process memory half of the rest, and Redis 90% of what remains, the database sees 20% × 50% × 10% = 1% of traffic: 120 requests a second at the 12,000 peak.</li>
+      <li><strong>301 versus 302 is really a <code>Cache-Control</code> decision.</strong> When we checked (13 December 2026), Twitter/X's <code>t.co</code> answered <code>301</code> with <code>Cache-Control: private, max-age=300</code>: the browser may reuse it for 5 minutes, and shared caches must not keep it. TinyURL answered <code>302</code> with <code>no-store</code>. A 301 without any <code>Cache-Control</code> may be cached by browsers indefinitely (RFC 9111 calls it “heuristically cacheable”), which is the real danger. <code>307</code> and <code>308</code> are the versions that keep the request method; they only matter for non-GET requests.</li>
+      <li><strong>Cache stampede.</strong> When a hot entry expires, or a cold link suddenly goes viral, thousands of misses reach the database at once. The fixes: <em>request collapsing</em> (one fetch per key while the others wait; CDNs offer it, Go has <code>singleflight</code>, Instagram caches a <em>promise</em> of the value), <em>probabilistic early refresh</em> (refresh shortly before expiry, with a random head start; Vattani et al., VLDB 2015), and <em>leases</em> (Facebook's memcache, NSDI 2013).</li>
+      <li><strong>Negative caching.</strong> Cache “this code doesn't exist” for a short time too. Otherwise scanners trying random codes go straight through to the database. A Bloom filter of all existing codes in front of the database rejects most unknown codes without a lookup.</li>
+      <li><strong>Hot keys.</strong> One viral code lives on one Redis shard. In-process caching, or copying the hottest keys to every shard, stops that shard melting while the others sit idle.</li>
+    </ul>
+
+    <h3 id="deeper-counting">14.4 Counting clicks: exact, approximate, and honest</h3>
+    <ul>
+      <li><strong>Pre-aggregate before sending.</strong> Instead of one Kafka message per click, each redirect server counts locally for a second and sends “x7Kp2Q: 340 clicks”. A viral link then can't overload one Kafka partition.</li>
+      <li><strong>Delivery guarantees.</strong> With <em>at-least-once</em> delivery a retried message is counted twice. Either deduplicate by event ID, use a stream processor with exactly-once checkpoints (Flink, Kafka Streams), or accept a small, documented error.</li>
+      <li><strong>Unique visitors.</strong> A HyperLogLog per link per day: in Redis each one takes at most 12 KB and has a standard error of 0.81%, and days can be merged into weeks.</li>
+      <li><strong>Top countries and referrers.</strong> A Count-Min Sketch plus a small heap gives the top K without storing every value (Design D20).</li>
+      <li><strong>Bots aren't people.</strong> Chat apps fetch links to draw previews, and email security scanners open every link in a message. Without filtering by user agent and known scanner addresses, click counts are inflated, and owners notice.</li>
+      <li><strong>Correcting the stream.</strong> Keep the raw click events so counts can be recomputed after a bug. Running a batch recompute beside the stream is the <em>lambda</em> architecture; replaying the log through the same stream job is the <em>kappa</em> architecture.</li>
+    </ul>
+
+    <h3 id="deeper-abuse">14.5 Abuse, trust and safety</h3>
+    <ul>
+      <li><strong>Check at creation and again later.</strong> Look new URLs up in a threat list such as Google Safe Browsing (its Update API keeps a local hashed copy, so checks don't leave your network). Re-check old links on a schedule, because a page can turn malicious after the link was made. Follow redirect chains: a short link can point to another short link.</li>
+      <li><strong>Warn before you block.</strong> For suspicious but unproven links, show a warning page the user can click through. Some shorteners also offer a preview page that shows the destination before going there.</li>
+      <li><strong>Limit by reputation.</strong> New accounts, IP addresses and networks get low creation limits that rise with good history (Design D02).</li>
+      <li><strong>Wrap every link.</strong> X wraps every link posted on the platform in its own <code>t.co</code> shortener. That lets it block a link after it has already been posted, and count clicks, which is the same control our 302 choice gives us.</li>
+    </ul>
+
+    <h3 id="deeper-ops">14.6 Running it for years: operations, cost, privacy</h3>
+    <ul>
+      <li><strong>The domain is part of the system.</strong> In 2010 Libya's <code>.ly</code> registry took down the shortener <code>vb.ly</code> over its content. Choose a top-level domain whose rules you can live with, and use auto-renew, a registry lock and DNSSEC. Monitor certificate expiry too.</li>
+      <li><strong>Links outlive companies.</strong> Google stopped creating <code>goo.gl</code> links in 2019 and later announced that old links would stop redirecting (it then kept the ones still in use). For customers, a shortener is a dependency that lasts years; for the builder, it's a promise.</li>
+      <li><strong>Where the money goes.</strong> The links table (3 TB) is cheap. Redirect traffic is small: 350 million a day × ~0.5 KB ≈ 175 GB a day. The cost is usually the raw click events: 350 million a day × ~200 bytes ≈ 70 GB a day, about 25 TB a year. Decide how long to keep them before deciding where to keep them.</li>
+      <li><strong>Click events are personal data.</strong> IP addresses and user agents count as personal data under laws like the GDPR. Work out the country when the event arrives, then drop or truncate the IP. Keep raw events for a set time (say 30–90 days) and aggregates longer, and handle deletion requests.</li>
+      <li><strong>Turn targets into budgets.</strong> 99.99% availability over a 30-day month allows 43,200 minutes × 0.01% ≈ <strong>4.3 minutes</strong> of failed redirects. That error budget decides how fast you can ship risky changes.</li>
+      <li><strong>Recovery targets.</strong> Losing a link breaks a poster for ever, so the links table needs an RPO (how much data you can lose) near zero and a tested restore with a known RTO (how long recovery takes). Click events can tolerate more loss.</li>
+    </ul>
+
+    <h3 id="deeper-words">14.7 Words to know at this level</h3>
+    <table>
+      <thead><tr><th>Term</th><th>What it means</th><th>Where it matters here</th></tr></thead>
+      <tbody>
+        <tr><td>Zipf distribution</td><td>A few items get most of the traffic; the 2nd most popular gets about half as much as the 1st, the 3rd a third, and so on.</td><td>Why a small cache answers most redirects</td></tr>
+        <tr><td>Cache hit ratio</td><td>The share of requests a cache answers by itself.</td><td>Sizing each cache layer (14.3)</td></tr>
+        <tr><td>Request collapsing</td><td>Many misses for the same key become one backend fetch.</td><td>Viral links and expiring hot keys</td></tr>
+        <tr><td>Negative caching</td><td>Caching “not found” answers for a short time.</td><td>Scanners guessing codes</td></tr>
+        <tr><td>Format-preserving encryption</td><td>Encryption whose output has the same shape as its input (a 40-bit number in, a 40-bit number out).</td><td>Scrambled counters (14.1)</td></tr>
+        <tr><td>Birthday bound</td><td>Random picks from N values start repeating after about √N picks.</td><td>Random codes (14.2)</td></tr>
+        <tr><td>At-least-once delivery</td><td>Every message arrives, but some may arrive twice.</td><td>Click counting (14.4)</td></tr>
+        <tr><td>Last-writer-wins</td><td>When two regions write the same key at once, the later write silently replaces the earlier one.</td><td>Multi-region code generation (14.2)</td></tr>
+        <tr><td>RPO / RTO</td><td>How much data you may lose / how long recovery may take.</td><td>Backups of the links table (14.6)</td></tr>
+        <tr><td>Error budget</td><td>The failures an availability target still allows.</td><td>How fast to ship changes (14.6)</td></tr>
+        <tr><td>Registry lock</td><td>A setting at the domain registry that stops a domain being changed or transferred without manual checks.</td><td>Protecting the short domain (14.6)</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">14.8 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://code.flickr.net/2010/02/08/ticket-servers-distributed-unique-primary-keys-on-the-cheap/" target="_blank" rel="noopener">Ticket servers: distributed unique primary keys on the cheap</a> (Flickr, 2010)</td><td>The odd/even ticket-server trick, in the authors' own words.</td></tr>
+        <tr><td><a href="https://github.com/twitter-archive/snowflake" target="_blank" rel="noopener">Snowflake</a> (Twitter, archived repository)</td><td>The original time + machine + sequence ID service.</td></tr>
+        <tr><td><a href="https://instagram-engineering.com/1cf5a71e5a5c" target="_blank" rel="noopener">Sharding &amp; IDs at Instagram</a> (Instagram Engineering)</td><td>Snowflake-style IDs generated inside PostgreSQL, with shard bits.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9562" target="_blank" rel="noopener">RFC 9562: UUIDs</a> (IETF, 2024)</td><td>UUIDv7 and why time-ordered IDs index better.</td></tr>
+        <tr><td><a href="https://csrc.nist.gov/pubs/sp/800/38/g/final" target="_blank" rel="noopener">SP 800-38G: format-preserving encryption</a> (NIST)</td><td>FF1 and FF3-1, the standard versions of “scramble a number into a number”.</td></tr>
+        <tr><td><a href="https://sqids.org/" target="_blank" rel="noopener">Sqids</a></td><td>Short IDs from numbers, and an honest statement of what they don't protect.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9110" target="_blank" rel="noopener">RFC 9110: HTTP semantics</a> and <a href="https://www.rfc-editor.org/rfc/rfc9111" target="_blank" rel="noopener">RFC 9111: HTTP caching</a> (IETF)</td><td>The exact meaning of 301, 302, 307, 308 and of <code>Cache-Control</code>.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/nsdi13/technical-sessions/presentation/nishtala" target="_blank" rel="noopener">Scaling Memcache at Facebook</a> (NSDI 2013)</td><td>Leases against stampedes and stale sets, at very large scale.</td></tr>
+        <tr><td><a href="https://www.vldb.org/pvldb/vol8/p886-vattani.pdf" target="_blank" rel="noopener">Optimal probabilistic cache stampede prevention</a> (VLDB 2015)</td><td>The maths behind refreshing early at random.</td></tr>
+        <tr><td><a href="https://instagram-engineering.com/thundering-herds-promises-82191c8af57d" target="_blank" rel="noopener">Thundering herds &amp; promises</a> (Instagram Engineering)</td><td>Request collapsing by caching promises.</td></tr>
+        <tr><td><a href="https://dmtcs.episciences.org/3545" target="_blank" rel="noopener">HyperLogLog</a> (Flajolet et al., 2007) and <a href="https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/" target="_blank" rel="noopener">Redis HyperLogLog</a></td><td>Counting unique visitors in kilobytes.</td></tr>
+        <tr><td><a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf" target="_blank" rel="noopener">Dynamo</a> (Amazon, SOSP 2007)</td><td>Consistent hashing, replication and conflict handling in a key-value store like the one behind 9.6.</td></tr>
+        <tr><td><a href="https://developers.google.com/safe-browsing" target="_blank" rel="noopener">Google Safe Browsing</a></td><td>Checking URLs against threat lists without sending them away.</td></tr>
       </tbody>
     </table>
     <nav class="pager">
