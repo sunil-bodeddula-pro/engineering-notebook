@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .bx .row { display: grid; grid-template-columns: minmax(170px, 230px) 1fr 80px; gap: 10px; align-items: center; margin: 6px 0; font-size: .88rem; }
   .bx .row input { width: 100%; }
   .bx .row output { font: .86rem var(--mono); text-align: right; }
@@ -3538,13 +3539,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3600,6 +3603,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The personalised “For you” section on a marketplace's home page. Three hard parts: no model can score 200 million listings for every visit in 150 ms, so the design is a funnel; models learn overnight but a shopper who just searched for hiking boots expects boots on the next page; and the system learns from what it showed, so without care new items never get a chance and the feed narrows.</div>
     <p><em>"Design the personalised recommendations on a marketplace's home page."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3610,16 +3614,18 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: which part of the site, what we optimise, how big, how fresh, and which business rules apply. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Which surface?</summary><p class="ans">The home page "For you" feed: about 50 items, refreshed each visit. "Similar items" on product pages is a follow-up.</p><p class="why">Each surface has a different goal and latency budget; pick one and design it well.</p></details>
-      <details><summary>What are we optimising?</summary><p class="ans">Purchases per visit, with guardrails: returns, complaints and seller fairness must not get worse.</p><p class="why">Clicks alone reward clickbait; the target decides the training labels (9.5).</p></details>
+      <details><summary>What are we optimising?</summary><p class="ans">Purchases per visit, with guardrails: returns, complaints and seller fairness must not get worse.</p><p class="why">Clicks alone reward clickbait; the target decides the training labels (10.5).</p></details>
       <details><summary>How big?</summary><p class="ans">200 M active listings, 2 M new ones a day; 100 M monthly shoppers, 30 M a day, ~5 home visits each.</p><p class="why">2 M new items a day means cold start is constant, not an edge case.</p></details>
-      <details><summary>How fresh?</summary><p class="ans">Within the same visit: what someone looked at a minute ago should count.</p><p class="why">Needs a near-line path alongside the nightly batch (9.3).</p></details>
+      <details><summary>How fresh?</summary><p class="ans">Within the same visit: what someone looked at a minute ago should count.</p><p class="why">Needs a near-line path alongside the nightly batch (10.3).</p></details>
       <details><summary>Constraints?</summary><p class="ans">Never show sold-out or banned items, nothing the person already bought (for one-off goods), at most a few items per seller in one feed.</p><p class="why">Business rules live in a re-ranking step, not in the model.</p></details>
     </div>
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Four jobs: return a ranked, varied list of about 50 items quickly; react within the visit to what the shopper views, searches and adds to the basket; keep learning from what was shown and what happened next; and handle new shoppers and new listings. Search ranking, emails and sponsored items are separate.</div>
     <ol>
       <li><strong>Return a ranked, varied list</strong> of about 50 items for a shopper, quickly.</li>
       <li><strong>React within the session</strong> to what they view, search and add to their basket.</li>
@@ -3630,6 +3636,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Served in under 150 ms; what the shopper did in the last 30 seconds counts; always some answer, even if parts fail; every new listing shown to some shoppers within a day; and no personal data revealed by a recommendation. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3643,20 +3650,47 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that scoring every item would take over an hour of CPU per page, so a cheap first stage finds about 1,000 candidates and only those are scored carefully. They also show 7.5 billion “shown” events a day for training, and 2 million new listings a day with no history.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Feed requests</td><td>30 M × 5 = 150 M a day ≈ 1,700 a second, ~6,000 at peak</td><td><strong>→ so serving is a modest fleet; the cost is per-request model work</strong></td></tr>
-        <tr><td>Scoring everything</td><td>200 M items × 20 µs per score = 4,000 s of CPU per request</td><td><strong>→ so retrieve ~1,000 candidates cheaply, then rank only those (1,000 × 20 µs = 20 ms)</strong></td></tr>
-        <tr><td>Item embeddings</td><td>200 M × 128 numbers × 4 bytes ≈ 100 GB; compressed to 32 bytes each ≈ 6.4 GB</td><td><strong>→ so an approximate nearest-neighbour index fits in memory, sharded or compressed</strong></td></tr>
-        <tr><td>Impression logs</td><td>150 M feeds × 50 items ≈ 7.5 B impressions a day</td><td><strong>→ so a stream into the warehouse, sampled negatives for training</strong></td></tr>
-        <tr><td>New listings</td><td>2 M a day, with no clicks yet</td><td><strong>→ so content-based embeddings and an exploration budget (9.4)</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many feed requests?</strong></td><td data-l="Working"><ol>
+          <li>30 million shoppers a day × 5 home visits = 150 million a day.</li>
+          <li>150,000,000 ÷ 86,400 seconds ≈ <strong>1,700 a second</strong>, ~6,000 at peak.</li></ol></td>
+          <td data-l="So we"><strong>→ so serving is a modest fleet</strong>; the cost is the model work per request.</td></tr>
+        <tr><td data-l="Question"><strong>Can we score every item?</strong></td><td data-l="Working"><ol>
+          <li>200 million items × 20 µs per score = 4,000,000,000 µs = <strong>4,000 seconds</strong> of CPU per request.</li></ol></td>
+          <td data-l="So we"><strong>→ so retrieve ~1,000 candidates cheaply</strong>, then rank only those: 1,000 × 20 µs = 20 ms.</td></tr>
+        <tr><td data-l="Question"><strong>How big are the item embeddings?</strong></td><td data-l="Working"><ol>
+          <li>200 million × 128 numbers × 4 bytes = <strong>~100 GB</strong>.</li>
+          <li>Compressed to 32 bytes each: 200 million × 32 = <strong>6.4 GB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so an approximate nearest-neighbour index fits in memory</strong>, compressed or sharded.</td></tr>
+        <tr><td data-l="Question"><strong>How many “shown” events?</strong></td><td data-l="Working"><ol>
+          <li>150 million feeds × 50 items = <strong>7.5 billion impressions a day</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so stream them into the warehouse</strong>, and sample the unclicked ones for training.</td></tr>
+        <tr><td data-l="Question"><strong>How many new items?</strong></td><td data-l="Working"><ol>
+          <li><strong>2 million new listings a day</strong>, none with clicks yet.</li></ol></td>
+          <td data-l="So we"><strong>→ so embeddings from content</strong>, plus a budget for exploration.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers.</p>
+    <p><strong>What we skip, and why:</strong> training compute. It's a nightly batch on its own cluster and doesn't affect serving. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: <em>shoppers</em> and <em>items</em>, each with an <em>embedding</em> (a list of numbers where similar tastes and similar items sit close together); <em>events</em> (shown, clicked, added to basket, bought, returned); <em>candidates</em> from each finder; <em>features</em> (numbers the ranker uses); and a <em>model version</em>.</div>
     <ul>
       <li><strong>Shopper</strong> and <strong>item</strong> (a listing), each with an <strong>embedding</strong>: a vector where similar tastes and similar items sit close together.</li>
       <li><strong>Event</strong>: an impression (shown at position 7), click, add to basket, purchase, return.</li>
@@ -3664,40 +3698,77 @@ html.iks-open { overflow: hidden; }
       <li><strong>Feature</strong>: a number the ranker uses, like "this shopper's purchases in this category, last 30 days".</li>
       <li><strong>Model version</strong>: trained weights plus the exact feature definitions they expect.</li>
     </ul>
-    <pre class="schema">events           (shopper_id, ts) → item_id, kind, position, surface, request_id      (stream → warehouse)
-item_features    item_id → price, category, seller, stock, 7-day sales, embedding_v12     (online store)
-shopper_features shopper_id → category affinities, price band, embedding_v12, last_50_views (online store)
-co_bought        item_id → [(item_id, score)] top 200                                     (nightly)
-ann_index        embedding_v12 → item_id                                                  (memory, sharded)
-feed_log         request_id → model version, candidates, scores, final order              (for training and debugging)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The app asks for a feed and gets items plus a request id; it reports what was shown and clicked, with that request id and the position. The request id links every later click and purchase to exactly what was shown and which model chose it; without it, training data can't be trusted.</div>
     <pre><code>GET  /v1/feed?surface=home&amp;limit=50&amp;cursor=…   → [{item_id, reason?}], request_id, next cursor
 POST /v1/events   [{request_id, item_id, kind: impression|click|basket|purchase, position, ts}]   (batched by the app)
 Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, same data centre)</code></pre>
     <p>The shopper comes from the auth token. The <code>request_id</code> ties every later click and purchase back to exactly what was shown and by which model version: without it, training data can't be trusted.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Events stream into a warehouse for training. Features live in a <em>feature store</em>: an online part (latest values, read in milliseconds) and an offline part (history, for training). Item embeddings sit in an in-memory nearest-neighbour index, and every feed served is logged.</div>
+    <p><strong>Which stores?</strong> Kafka for events, landing in a warehouse or lakehouse (D30). A feature store: offline tables in the lake, an online key-value store (Redis-, DynamoDB- or Cassandra-style) for the latest values. An in-memory ANN index (FAISS, ScaNN or HNSW) of item embeddings, rebuilt nightly. A model registry. The feed log goes back to the lake.</p>
+    <pre><code>-- events (stream → lake), partitioned by day
+events  request_id, shopper_id, item_id, kind (impression | click | basket | purchase | return),
+        position, surface, model_version, ts
+
+-- online feature store (key-value)
+shopper:{id}  → {category_affinity: {…}, price_band, embedding_v12[128],
+                 session_embedding[128], last_50_views: [item_id…], updated_at}
+item:{id}     → {price, category, seller_id, in_stock, sales_7d, ctr_7d,
+                 embedding_v12[128], created_at}
+co_bought:{item_id} → [(item_id, score) × 200]          -- nightly
+
+-- offline feature store (lake): every feature with its timestamp
+feature_history  entity_id, feature_name, value, valid_from
+
+-- ANN index (memory, rebuilt nightly, new items added near-line)
+embedding_v12 → item_id
+
+-- feed log (stream → lake)
+feed_log  request_id, shopper_id, model_version, retrievers_used,
+          candidates[{item, retriever, score}], final_order, ts</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /v1/feed</code></td><td data-l="What">Read <code>shopper:{id}</code>; in parallel: <code>co_bought</code> for recent views, ANN search with <code>session_embedding</code>, trending, exploration; ~1,000 candidates → batch-read <code>item:*</code> → ranker → re-rank (stock, bans, already bought, max per seller) → 50; log</td><td data-l="Uses">Online store + ANN; all in memory</td></tr>
+        <tr><td><code>POST /v1/events</code></td><td data-l="What">Append to Kafka; a stream job updates <code>last_50_views</code> and <code>session_embedding</code> within seconds</td><td data-l="Uses">Near-line path</td></tr>
+        <tr><td>New listing</td><td data-l="What">Content model embeds title and photos; write <code>item:{id}</code>; add to the ANN index</td><td data-l="Uses">Near-line index insert</td></tr>
+        <tr><td>Nightly training</td><td data-l="What">Join <code>events</code> with <code>feature_history</code> <em>as of</em> each event's time; train; register a model version with its feature list</td><td data-l="Uses">Point-in-time join in the lake</td></tr>
+        <tr><td>Any part fails</td><td data-l="What">Serve the cached popular-in-category list for the shopper's region</td><td data-l="Uses">Fallback cache</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> online features for 100 million shoppers at ~2 KB and 200 million items at ~1 KB ≈ 400 GB in the online store; impressions at 7.5 billion a day × ~100 bytes ≈ 750 GB a day in the lake.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Start simple but correct: a nightly job builds “bought together” lists and popular items per category, and the feed mixes a shopper's recent views with those lists. Then replace the mix with find → rank → re-rank, keeping the simple version as the fallback. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Start simple and still correct: a nightly job computes "bought together" lists and popular items per category; the feed service merges a shopper's recent views with those lists, filters, and returns. Then replace the merge with a <strong>retrieve → rank → re-rank</strong> pipeline, keeping the simple version as the fallback.</p>
 
-    <h3 id="v1-serve">8.1 Serving one feed</h3>
+    <h3 id="v1-serve">9.1 Serving one feed</h3>
     <div id="fig-serve"></div>
 
-    <h3 id="v1-learn">8.2 The learning loop</h3>
+    <h3 id="v1-learn">9.2 The learning loop</h3>
     <div id="sc-learn"></div>
 
-    <div class="callout warn"><strong>Parked for later</strong>why two stages (9.1) · features that match between training and serving (9.2) · freshness within a session (9.3) · new items and feedback loops (9.4) · knowing it works (9.5).</div>
+    <div class="callout warn"><strong>Parked for later</strong>why two stages (10.1) · features that match between training and serving (10.2) · freshness within a session (10.3) · new items and feedback loops (10.4) · knowing it works (10.5).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-funnel">9.1 Retrieve cheaply, rank carefully <span class="tgt">speed</span></h3>
+    <h3 id="dd-funnel">10.1 Retrieve cheaply, rank carefully <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Several cheap <em>retrievers</em> run in parallel, each finding a few hundred candidates: “bought together” with what you viewed, items near your taste in embedding space, trending items, and some new ones. They can be wrong cheaply, because a careful <em>ranker</em> then scores about 1,000, and a <em>re-ranker</em> applies business rules and variety.</div>
     <div id="fig-funnel"></div>
-    <p>Each retriever is good at one kind of candidate, so several run in parallel, each returning a couple of hundred: <strong>item-to-item</strong> ("bought together" with what you viewed), <strong>embedding search</strong> (items near your taste vector, from a two-tower model), <strong>trending</strong> in your region and categories, and <strong>fresh</strong> items for exploration (9.4). Retrievers can be wrong cheaply, because the ranker sees everything they propose. Measure each one by how often it supplies what people end up buying.</p>
+    <p>Each retriever is good at one kind of candidate, so several run in parallel, each returning a couple of hundred: <strong>item-to-item</strong> ("bought together" with what you viewed), <strong>embedding search</strong> (items near your taste vector, from a two-tower model), <strong>trending</strong> in your region and categories, and <strong>fresh</strong> items for exploration (10.4). Retrievers can be wrong cheaply, because the ranker sees everything they propose. Measure each one by how often it supplies what people end up buying.</p>
 
-    <h3 id="dd-features">9.2 Features that mean the same thing in training and serving <span class="tgt">correctness</span></h3>
+    <h3 id="dd-features">10.2 Features that mean the same thing in training and serving <span class="tgt">correctness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If training and serving compute “purchases in the last 30 days” differently, the model quietly gets worse in production (<em>training-serving skew</em>). A feature store defines each feature once and fills both an online and an offline store. Training uses each feature's value as it was at the time of the event, never later.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3707,7 +3778,8 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
       </tbody>
     </table>
 
-    <h3 id="dd-fresh">9.3 Reacting within the session <span class="tgt">freshness</span></h3>
+    <h3 id="dd-fresh">10.3 Reacting within the session <span class="tgt">freshness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Three speeds: nightly, retrain models and rebuild indexes; within seconds, a stream job updates the shopper's recent views and a “session taste” vector; per request, the retrievers use that fresh vector. So boots viewed a minute ago change the next page without retraining anything.</div>
     <p>Three speeds, each cheap at its own job:</p>
     <ul>
       <li><strong>Batch, nightly:</strong> train models, rebuild embeddings, co-bought lists and the ANN index.</li>
@@ -3716,7 +3788,8 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
     </ul>
     <p>So the boots viewed a minute ago change which candidates come back and how they're scored, without retraining anything.</p>
 
-    <h3 id="dd-new">9.4 New items, new shoppers and feedback loops <span class="tgt">fairness</span></h3>
+    <h3 id="dd-new">10.4 New items, new shoppers and feedback loops <span class="tgt">fairness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> New listings get an embedding from their title, photos and category, so they appear near similar items from day one. A few slots per feed are kept for exploring uncertain items. Every item's position is logged so training doesn't confuse “clicked because it was on top” with “clicked because it's good”. The re-ranker limits items per category and seller.</div>
     <table>
       <thead><tr><th>Problem</th><th>What we do</th></tr></thead>
       <tbody>
@@ -3728,7 +3801,8 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
       </tbody>
     </table>
 
-    <h3 id="dd-eval">9.5 Knowing it works <span class="tgt">quality</span></h3>
+    <h3 id="dd-eval">10.5 Knowing it works <span class="tgt">quality</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> First test offline on last week's visits (were the bought items in the top 50, and how high?). That only filters ideas; the real test is an A/B experiment on 1–5% of shoppers for two weeks, checking purchases and guardrails. Models are rolled out and rolled back like code, and drift is watched daily.</div>
     <ul>
       <li><strong>Offline first:</strong> replay last week's sessions and check whether bought items were in the top 50 (recall) and how high (ranking metrics such as NDCG). Cheap, fast, and only a filter: a better offline score often doesn't win online.</li>
       <li><strong>Then an A/B test:</strong> 1–5% of shoppers get the new model; compare purchases per visit and the guardrails (returns, complaints, seller spread, latency) for two weeks, to cover weekly patterns.</li>
@@ -3736,11 +3810,13 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
       <li><strong>Watch for drift:</strong> feature distributions and click rates by model version, daily.</li>
     </ul>
 
-    <h3 id="dd-final">9.6 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.6 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One home-page visit through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>The ranker is down.</summary><p class="ans">Serve the candidates in a simple order (retriever score, popularity), filtered by the re-ranker. Worse than personalised, much better than empty. If retrieval is down too, serve a cached popular list per region, refreshed every few minutes.</p></details>
       <details><summary>Black Friday: 10× traffic.</summary><p class="ans">Pre-scale the ranker fleet (the schedule is known), shrink candidates per retriever from 200 to 100, and cache feeds for a few minutes for logged-out visitors. Shed the exploration slots last, not first, or new sellers lose their biggest day.</p></details>
@@ -3751,7 +3827,8 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what shoppers see, how it's detected, and what limits the damage. The simple popular-items list is always there as a fallback, so the home page is never empty.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3764,7 +3841,8 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>A funnel (several cheap retrievers, one careful ranker, a rules-based re-ranker), accepting more moving parts for latency.</li>
@@ -3782,16 +3860,16 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
           <tr><td>5–12</td><td>Must do, how well, the "score everything" number</td></tr>
           <tr><td>12–18</td><td>Nouns, events with request IDs</td></tr>
           <tr><td>18–30</td><td>First version, then retrieve → rank → re-rank</td></tr>
-          <tr><td>30–52</td><td>Deep dives: funnel (9.1), features (9.2), new items (9.4)</td></tr>
+          <tr><td>30–52</td><td>Deep dives: funnel (10.1), features (10.2), new items (10.4)</td></tr>
           <tr><td>52–60</td><td>Evaluation, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including guardrails and privacy</td></tr>
           <tr><td>8–16</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>16–24</td><td>Nouns and contract</td></tr>
+          <tr><td>16–24</td><td>Nouns, API, schema</td></tr>
           <tr><td>24–38</td><td>First version and the learning loop</td></tr>
-          <tr><td>38–78</td><td>Deep dives 9.1–9.5 and the final picture</td></tr>
+          <tr><td>38–78</td><td>Deep dives 10.1–10.5 and the final picture</td></tr>
           <tr><td>78–86</td><td>Follow-ups: outages, peak day, fraud</td></tr>
           <tr><td>86–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3814,7 +3892,8 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, turn exploration on and off and watch whether new items ever get shown and whether the feed narrows. Then test yourself with the quiz.</div>
     <p><strong>The exploration lab.</strong> Five established items have years of clicks. A new item arrives with none. The feed shows the item with the best estimated click rate, except for a share of impressions spent exploring at random. Choose how good the new item really is and how much to explore; each setting is simulated 20 times over 20,000 impressions.</p>
     <div class="card widget bx" id="bx">
       <div class="row"><span>New item's true click rate</span><input type="range" id="bx-n" min="0" max="4" step="1" value="3" aria-label="New item's true click rate"><output id="bx-no"></output></div>
@@ -3854,6 +3933,75 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
         <tr><td><a href="https://docs.feast.dev/" target="_blank" rel="noopener">Feast documentation</a></td><td>An open-source feature store: offline and online stores, point-in-time joins.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-models">15.1 Recommendation models: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Model</th><th>Idea</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Item-to-item collaborative filtering</strong> (Amazon, 2003)</td><td data-l="Idea">“People who bought X also bought Y”, precomputed per item.</td><td data-l="Strengths">Scales, explainable, still widely used.</td><td data-l="Weaknesses">Nothing for new items.</td></tr>
+        <tr><td><strong>Matrix factorisation</strong> (Netflix Prize era)</td><td data-l="Idea">Learn user and item vectors whose dot product predicts ratings.</td><td data-l="Strengths">Compact, accurate.</td><td data-l="Weaknesses">Retraining; cold start.</td></tr>
+        <tr><td><strong>Two-tower retrieval</strong> (YouTube, 2019)</td><td data-l="Idea">Separate networks embed users and items; ANN search.</td><td data-l="Strengths">Fast retrieval from huge catalogues; uses features.</td><td data-l="Weaknesses">Sampling bias needs correcting.</td></tr>
+        <tr><td><strong>Deep rankers</strong> (Wide &amp; Deep, DLRM, DIN)</td><td data-l="Idea">Many features, embeddings, attention over history.</td><td data-l="Strengths">Best accuracy on candidates.</td><td data-l="Weaknesses">Costly; only for the short list.</td></tr>
+        <tr><td><strong>Graph models</strong> (PinSage)</td><td data-l="Idea">Learn embeddings from the item graph.</td><td data-l="Strengths">Pinterest trained on a graph of 3 billion nodes and 18 billion edges.</td><td data-l="Weaknesses">Complex training pipelines.</td></tr>
+        <tr><td><strong>Contextual bandits</strong> (LinUCB, 2010)</td><td data-l="Idea">Balance showing what works with trying what might.</td><td data-l="Strengths">Handles new items and feedback loops.</td><td data-l="Weaknesses">Needs careful logging and evaluation.</td></tr>
+        <tr><td><strong>Sequence models</strong></td><td data-l="Idea">Predict the next item from the session's sequence.</td><td data-l="Strengths">Strong in-session relevance.</td><td data-l="Weaknesses">Short memory unless combined.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-companies">15.2 How companies built it</h3>
+    <ul>
+      <li><strong>Amazon</strong> published item-to-item collaborative filtering in 2003, and “Two decades of recommender systems at Amazon.com” in 2017.</li>
+      <li><strong>YouTube</strong>'s 2016 paper set the two-stage pattern (candidate generation, then ranking); its 2019 paper corrected sampling bias in two-tower retrieval.</li>
+      <li><strong>Netflix</strong>: the Netflix Prize (2006–2009) popularised matrix factorisation (Koren, Bell and Volinsky, 2009); Netflix later wrote that it didn't deploy the final winning blend, because the extra accuracy didn't justify the engineering effort.</li>
+      <li><strong>Pinterest</strong>'s PinSage brought graph neural networks to web-scale recommendation.</li>
+    </ul>
+
+    <h3 id="deeper-bias">15.3 Bias, loops and evaluation</h3>
+    <ul>
+      <li><strong>Position bias</strong>: items higher up get more clicks; model it during training and fix it at serving.</li>
+      <li><strong>Exposure bias</strong>: you only learn about what you showed; exploration and inverse propensity scoring help.</li>
+      <li><strong>Offline vs online</strong>: offline metrics (recall@k, NDCG) filter ideas; A/B tests decide. Interleaving detects ranking differences with less traffic.</li>
+      <li><strong>Off-policy evaluation</strong> estimates a new policy's results from logs of an old one, if the logs record the probabilities of what was shown.</li>
+    </ul>
+
+    <h3 id="deeper-platform">15.4 The ML platform underneath</h3>
+    <ul>
+      <li><strong>Feature stores</strong> (Feast, Tecton, built-in platform stores) provide one definition per feature, online and offline, and point-in-time joins.</li>
+      <li><strong>ANN libraries</strong>: FAISS (Meta), ScaNN (Google), HNSW implementations; trade recall for speed and memory with quantisation.</li>
+      <li><strong>Model registries</strong> version weights with their feature lists, so rollbacks restore both.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Candidate generation / retrieval</td><td data-l="Means">Cheaply finding hundreds of plausible items.</td></tr>
+        <tr><td>Ranking / re-ranking</td><td data-l="Means">Scoring candidates carefully / applying rules and variety.</td></tr>
+        <tr><td>Embedding</td><td data-l="Means">A vector where similar things are close.</td></tr>
+        <tr><td>Two-tower model</td><td data-l="Means">Separate user and item networks producing comparable vectors.</td></tr>
+        <tr><td>Training-serving skew</td><td data-l="Means">A feature computed differently in training and production.</td></tr>
+        <tr><td>Point-in-time join</td><td data-l="Means">Using features as they were when the event happened.</td></tr>
+        <tr><td>Exploration / exploitation</td><td data-l="Means">Trying uncertain items vs showing known good ones.</td></tr>
+        <tr><td>NDCG / recall@k</td><td data-l="Means">Ranking quality / share of relevant items in the top k.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.cs.umd.edu/~samir/498/Amazon-Recommendations.pdf" target="_blank" rel="noopener">Amazon.com recommendations: item-to-item collaborative filtering</a> (2003) and <a href="https://www.amazon.science/publications/two-decades-of-recommender-systems-at-amazon-com" target="_blank" rel="noopener">Two decades of recommender systems at Amazon.com</a></td><td>The classic, and what changed.</td></tr>
+        <tr><td><a href="https://research.google/pubs/deep-neural-networks-for-youtube-recommendations/" target="_blank" rel="noopener">Deep neural networks for YouTube recommendations</a> and <a href="https://research.google/pubs/sampling-bias-corrected-neural-modeling-for-large-corpus-item-recommendations/" target="_blank" rel="noopener">sampling-bias-corrected two-tower retrieval</a></td><td>Two stages, then better retrieval.</td></tr>
+        <tr><td><a href="https://datajobs.com/data-science-repo/Recommender-Systems-%5BNetflix%5D.pdf" target="_blank" rel="noopener">Matrix factorization techniques for recommender systems</a> (Koren, Bell, Volinsky)</td><td>The Netflix Prize approach.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1806.01973" target="_blank" rel="noopener">PinSage</a> and <a href="https://arxiv.org/abs/1003.0146" target="_blank" rel="noopener">a contextual-bandit approach to news recommendation</a> (LinUCB)</td><td>Graphs and exploration.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1606.07792" target="_blank" rel="noopener">Wide &amp; Deep</a> and <a href="https://arxiv.org/abs/1906.00091" target="_blank" rel="noopener">DLRM</a></td><td>Ranking models.</td></tr>
+        <tr><td><a href="https://eugeneyan.com/writing/system-design-for-discovery/" target="_blank" rel="noopener">System design for discovery</a> and <a href="https://eugeneyan.com/writing/real-time-recommendations/" target="_blank" rel="noopener">real-time recommendations</a> (Eugene Yan)</td><td>How companies wire it together.</td></tr>
+        <tr><td><a href="https://docs.feast.dev/" target="_blank" rel="noopener">Feast</a>, <a href="https://github.com/facebookresearch/faiss" target="_blank" rel="noopener">FAISS</a> and <a href="https://github.com/google-research/google-research/tree/master/scann" target="_blank" rel="noopener">ScaNN</a></td><td>Feature store and ANN libraries.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="43-calendar.html"><small>Previous design</small>← D43 · Calendar</a>
       <a class="next" href="45-likes-counter.html"><small>Next design</small>D45 · Likes counter →</a>
@@ -3872,7 +4020,7 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.figure("#fig-serve", {
-    title: "8.1 · Mia opens the app", sub: "Point at a step to light its arrows. Budget: 150 ms end to end.",
+    title: "9.1 · Mia opens the app", sub: "Point at a step to light its arrows. Budget: 150 ms end to end.",
     nodes: [{ id: "app", x: 80, y: 170, w: 110, label: "Mia's app", sub: "home page", kind: "client" }, { id: "fs", x: 280, y: 170, w: 140, label: "Feed service", sub: "orchestrates", kind: "service" },
       { id: "ret", x: 500, y: 60, w: 160, label: "Retrievers", sub: "4 in parallel", kind: "service" }, { id: "ft", x: 500, y: 170, w: 160, label: "Feature store", sub: "online, latest values", kind: "db" },
       { id: "rk", x: 500, y: 280, w: 160, label: "Ranker", sub: "model v12", kind: "service" }, { id: "lg", x: 280, y: 330, w: 140, label: "Event stream", sub: "feed log", kind: "queue" }],
@@ -3889,7 +4037,7 @@ Internal: POST /rank {shopper_id, candidates[], context} → scores      (gRPC, 
   });
 
   Viz.scene("#sc-learn", {
-    title: "8.2 · From yesterday's clicks to tomorrow's model", sub: "The loop that makes the feed better, and that must not train on its own blind spots.",
+    title: "9.2 · From yesterday's clicks to tomorrow's model", sub: "The loop that makes the feed better, and that must not train on its own blind spots.",
     nodes: [{ id: "app", x: 80, y: 130, w: 110, label: "Apps", sub: "events", kind: "client" }, { id: "st", x: 260, y: 130, w: 130, label: "Event stream", sub: "Kafka", kind: "queue" },
       { id: "wh", x: 440, y: 130, w: 140, label: "Warehouse", sub: "impressions + outcomes", kind: "store" }, { id: "tr", x: 620, y: 130, w: 130, label: "Training", sub: "nightly", kind: "service" },
       { id: "nl", x: 260, y: 270, w: 130, label: "Stream job", sub: "session features", kind: "service" }, { id: "fs", x: 440, y: 270, w: 140, label: "Feature store", sub: "online + offline", kind: "db" },

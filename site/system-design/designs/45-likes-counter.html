@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .hc .row { display: grid; grid-template-columns: minmax(170px, 230px) 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; font-size: .88rem; }
   .hc .row input { width: 100%; }
   .hc .row output { font: .86rem var(--mono); text-align: right; }
@@ -3538,13 +3539,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3600,6 +3603,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The heart button and the number under each photo, for hundreds of millions of users. It sounds tiny, but three things make it hard: it's a toggle, so double taps and retries must not add extra likes; one celebrity photo can get 50,000 likes a second, all aimed at one number; and counts are read far more often than they change, because every photo in every feed shows one.</div>
     <p><em>"Design the like button and like counts for a photo-sharing app with hundreds of millions of users."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3610,6 +3614,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how exact the count must be, whether people can see who liked, how much traffic, whether counts can go down, and abuse. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Exactly how exact must the count be?</summary><p class="ans">The person who tapped must see their own like immediately. Everyone else can see a count that's a few seconds old, and big counts are shown rounded ("1.2M").</p><p class="why">That freedom is what makes batching and caching allowed.</p></details>
       <details><summary>Can people see who liked?</summary><p class="ans">Yes, the list of likers, newest first, and "liked by Sam and 3,400 others".</p><p class="why">So we keep one row per (user, photo), not just a number.</p></details>
@@ -3620,6 +3625,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: like and unlike, where repeated taps and retries change nothing extra; show the count and “did I like it?” for every photo on screen; and list who liked a photo, newest first. Other reactions, notifications and feed ranking are separate.</div>
     <ol>
       <li><strong>Like and unlike</strong> a photo; repeated taps and retries change nothing extra.</li>
       <li><strong>Show counts</strong> for every photo on screen, and whether <em>you</em> liked each one.</li>
@@ -3629,6 +3635,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Your own like shows at once and survives a refresh; others see the count within 5 seconds; counts for 30 photos in 20 ms; counts stay within 0.1% of the true number and are repaired within a day; and one viral photo slows nothing else. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3642,57 +3649,135 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show 60,000 likes a second but 600,000 count reads a second, so counts come from a cache. They also show that one database row can take only a few thousand locked updates a second, far below a viral photo's 50,000, so a count is never updated once per like.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Like writes</td><td>5 B a day ≈ 60,000/s, ~240,000/s at peak</td><td><strong>→ so the likes table is sharded; no global lock anywhere</strong></td></tr>
-        <tr><td>Count reads</td><td>500 M × 100 photos = 50 B a day ≈ 600,000/s, peaks over 2 M/s</td><td><strong>→ so counts come from a cache, fetched 30 at a time</strong></td></tr>
-        <tr><td>One hot photo</td><td>50,000 likes/s on one row; a single database row takes a few hundred to a few thousand locked updates a second</td><td><strong>→ so never update a count row per like: batch, and split hot counters (9.3)</strong></td></tr>
-        <tr><td>Stored likes</td><td>5 B a day × ~30 bytes, kept forever ≈ 55 TB a year</td><td><strong>→ so a wide-column or sharded store keyed by photo, with a second copy keyed by user</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many likes a second?</strong></td><td data-l="Working"><ol>
+          <li>5 billion likes and unlikes a day ÷ 86,400 seconds ≈ <strong>60,000 a second</strong>.</li>
+          <li>Peaks at 4×: ≈ <strong>240,000 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so the likes table is sharded</strong>; no global lock anywhere.</td></tr>
+        <tr><td data-l="Question"><strong>How many count reads?</strong></td><td data-l="Working"><ol>
+          <li>500 million users × 100 photos a day = 50 billion counts a day.</li>
+          <li>50,000,000,000 ÷ 86,400 ≈ <strong>600,000 a second</strong>, peaks over 2 million.</li></ol></td>
+          <td data-l="So we"><strong>→ so counts come from a cache</strong>, fetched 30 at a time.</td></tr>
+        <tr><td data-l="Question"><strong>Can one row keep up with a viral photo?</strong></td><td data-l="Working"><ol>
+          <li>The photo gets <strong>50,000 likes a second</strong>.</li>
+          <li>One database row takes a few hundred to a few thousand locked updates a second.</li>
+          <li>So it falls behind by over 10×.</li></ol></td>
+          <td data-l="So we"><strong>→ so never update the count per like</strong>: batch, and split hot counters.</td></tr>
+        <tr><td data-l="Question"><strong>How much like data?</strong></td><td data-l="Working"><ol>
+          <li>5 billion a day × ~30 bytes = 150 GB a day.</li>
+          <li>× 365 ≈ <strong>55 TB a year</strong>, kept forever.</li></ol></td>
+          <td data-l="So we"><strong>→ so a wide-column or sharded store</strong> keyed by photo, plus a copy keyed by user.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers.</p>
+    <p><strong>What we skip, and why:</strong> the likers list's read traffic. It's opened rarely compared with counts, and is a simple range read by photo. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>like</em> (one row per person per photo; this is the truth); the <em>count</em> (derived, cached, always recomputable); and a <em>like event</em>, sent only when a like row actually changed.</div>
     <ul>
       <li><strong>Like</strong>: one row per (photo, user) that currently likes it. This is the truth.</li>
       <li><strong>Count</strong>: the number of like rows for a photo. Derived, cached, and always recomputable.</li>
       <li><strong>Like event</strong>: "user U liked (or unliked) photo P at time T", produced only when the like row actually changed.</li>
     </ul>
-    <pre class="schema">likes_by_photo  (photo_id, user_id) → liked_at                 (partition by photo; list likers newest first)
-likes_by_user   (user_id, photo_id) → liked_at                 (partition by user; "did I like these 30?")
-photo_counts    (photo_id, shard 0..N) → count                 (N = 1 for most photos; more when hot)
-count_cache     photo_id → count, as_of                        (Redis)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Liking is a <code>PUT</code> and unliking a <code>DELETE</code>: they describe the state the user wants, not a change. So a retry after a timeout can't add a second like. One call returns counts and “liked by me” for up to 50 photos, and another pages through the people who liked.</div>
     <pre><code>PUT    /v1/photos/{id}/like      → 200 {liked: true}    (idempotent: liking twice is still one like)
 DELETE /v1/photos/{id}/like      → 200 {liked: false}
 GET    /v1/photos/likes?ids=…    → [{photo_id, count, liked_by_me}]   (up to 50 per call)
 GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
     <p>PUT and DELETE describe the state the user wants, not a change, so a retry after a timeout can't double-count; that is better than an idempotency key here. The user comes from the token.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Like rows are stored twice: by photo (for “who liked this”) and by user (for “did I like these 30?”). Counts live in their own table, split into several rows for hot photos, with a cache in front. The count is never the truth; the like rows are.</div>
+    <p><strong>Which stores?</strong> A wide-column store (Cassandra-, ScyllaDB- or DynamoDB-style) or sharded MySQL/PostgreSQL for like rows, written twice: once by photo, once by user. Kafka for like events. A count table, and Redis in front of it for reads.</p>
+    <pre><code>-- like rows: the truth
+CREATE TABLE likes_by_photo (
+  photo_id  BIGINT     NOT NULL,
+  liked_at  TIMESTAMPTZ NOT NULL,
+  user_id   BIGINT     NOT NULL,
+  PRIMARY KEY (photo_id, liked_at, user_id)      -- newest first per photo
+);
+
+CREATE TABLE likes_by_user (
+  user_id   BIGINT     NOT NULL,
+  photo_id  BIGINT     NOT NULL,
+  liked_at  TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (user_id, photo_id)                -- "did I like these 30?"
+);
+
+-- counts: derived, recomputable
+CREATE TABLE photo_counts (
+  photo_id  BIGINT   NOT NULL,
+  shard     SMALLINT NOT NULL,                   -- 0 for most photos; 0..N-1 when hot
+  count     BIGINT   NOT NULL,
+  PRIMARY KEY (photo_id, shard)
+);
+
+CREATE TABLE counter_offsets (                   -- exactly-once batch apply
+  partition_id  INTEGER NOT NULL PRIMARY KEY,
+  last_offset   BIGINT  NOT NULL
+);</code></pre>
+    <pre><code>-- cache (Redis)
+count:{photo_id} → {count, as_of}        TTL a few seconds, single-flight refresh
+hot:{photo_id}   → shard count N         set when the like rate crosses a threshold</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>PUT …/like</code></td><td data-l="What">Insert into <code>likes_by_user</code> if not exists; if it was new, insert into <code>likes_by_photo</code> and emit +1; else return 200 with nothing emitted</td><td data-l="Uses">Conditional insert</td></tr>
+        <tr><td><code>DELETE …/like</code></td><td data-l="What">Delete from <code>likes_by_user</code>; if a row was removed, delete from <code>likes_by_photo</code> and emit −1</td><td data-l="Uses">Primary key</td></tr>
+        <tr><td>Counter batch</td><td data-l="What">Sum events per photo for ~1 s; in one transaction <code>UPDATE photo_counts SET count = count + :d WHERE photo_id = ? AND shard = :random</code> for each photo and update <code>counter_offsets</code></td><td data-l="Uses">One write per photo per second</td></tr>
+        <tr><td><code>GET /v1/photos/likes?ids=…</code></td><td data-l="What"><code>MGET count:*</code> for 30 ids; misses → <code>SELECT photo_id, SUM(count) FROM photo_counts WHERE photo_id = ANY(?) GROUP BY photo_id</code>; plus <code>SELECT photo_id FROM likes_by_user WHERE user_id = ? AND photo_id = ANY(?)</code></td><td data-l="Uses">Cache, then primary keys</td></tr>
+        <tr><td><code>GET …/likers</code></td><td data-l="What"><code>SELECT user_id FROM likes_by_photo WHERE photo_id = ? AND liked_at &lt; :cursor ORDER BY liked_at DESC LIMIT 50</code></td><td data-l="Uses">Primary key range</td></tr>
+        <tr><td>Reconcile</td><td data-l="What">Count <code>likes_by_photo</code> for photos changed yesterday; emit the difference as a correction event</td><td data-l="Uses">Partition scan</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> like rows are written twice, so ~110 TB a year; counts are tiny (one ~20-byte row per photo, a few more for hot photos).</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: write the like row and, only if it changed, send a +1 or −1 event. A counter adds events up in batches, and feeds read counts from a cache. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A <strong>likes service</strong> writes the like row and, only if it changed, emits a like event. A <strong>counter</strong> consumes events and updates counts in batches. Feeds read counts from a <strong>cache</strong> in front of the count table.</p>
 
-    <h3 id="v1-like">8.1 Tapping the heart</h3>
+    <h3 id="v1-like">9.1 Tapping the heart</h3>
     <div id="fig-like"></div>
 
-    <h3 id="v1-read">8.2 Showing 30 counts on a feed page</h3>
+    <h3 id="v1-read">9.2 Showing 30 counts on a feed page</h3>
     <div id="sc-read"></div>
 
-    <div class="callout warn"><strong>Parked for later</strong>double taps and retries (9.1) · counting without locks (9.2) · the viral photo (9.3) · counts that drift (9.4) · bought likes (9.5).</div>
+    <div class="callout warn"><strong>Parked for later</strong>double taps and retries (10.1) · counting without locks (10.2) · the viral photo (10.3) · counts that drift (10.4) · bought likes (10.5).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-toggle">9.1 Double taps, retries and the toggle <span class="tgt">data safety</span></h3>
+    <h3 id="dd-toggle">10.1 Double taps, retries and the toggle <span class="tgt">data safety</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The count changes only when a like row is actually created or deleted. The database tells you which happened (“inserted” or “already there”), and that answer, not the request, decides +1, −1 or nothing. Double taps and retries then can't inflate the count.</div>
     <div id="fig-toggle"></div>
     <p>The rule that fixes it: <strong>the count changes only when the like row changes, and by exactly that change.</strong> <code>INSERT … ON CONFLICT DO NOTHING</code> (or a conditional put in a key-value store) tells you whether a row was created; <code>DELETE</code> tells you whether one was removed. Emit +1 or −1 from that answer, never from the request.</p>
 
-    <h3 id="dd-count">9.2 Counting without locking <span class="tgt">speed</span></h3>
+    <h3 id="dd-count">10.2 Counting without locking <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Counting rows on every view is far too slow, and updating a count row inside every like makes a viral photo queue on one lock. Instead, write the like at once and send +1/−1 events; a counter adds them up for a second and writes one update per photo. The person who tapped sees their own like straight away from their like row.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3703,25 +3788,30 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
     </table>
     <p>The counter must not double-apply a batch after a crash: it stores the stream offset in the same transaction as the counts (or keeps per-photo "last applied offset"), so a replay skips what was already counted (Module 18).</p>
 
-    <h3 id="dd-hot">9.3 The viral photo <span class="tgt">load shape</span></h3>
+    <h3 id="dd-hot">10.3 The viral photo <span class="tgt">load shape</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> For a photo getting thousands of likes a second, the count is split into several rows (a <em>sharded counter</em>), each updated separately and summed when read. This switches on only for hot photos. The cache serves one value per photo, refreshed every second or two, so millions of readers cause one database read.</div>
     <div id="fig-hot"></div>
-    <p>Most photos never need this, so split counters are turned on per photo when its like rate crosses a threshold, and the count cache absorbs the reads: one cached value per photo, refreshed every second or two, with requests for the same key collapsed into one fetch (Module 09). The lab in section 13 shows how batching and splitting interact.</p>
+    <p>Most photos never need this, so split counters are turned on per photo when its like rate crosses a threshold, and the count cache absorbs the reads: one cached value per photo, refreshed every second or two, with requests for the same key collapsed into one fetch (Module 09). The lab in section 14 shows how batching and splitting interact.</p>
 
-    <h3 id="dd-drift">9.4 Counts that drift, and how to repair them <span class="tgt">data safety</span></h3>
+    <h3 id="dd-drift">10.4 Counts that drift, and how to repair them <span class="tgt">data safety</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Counts drift anyway: lost events, old app bugs, deleted spam likes. Because every like is a row, the count can be recounted. A daily job recounts photos that changed and sends corrections as ordinary events; a monthly sweep checks a sample of the rest.</div>
     <p>However careful the pipeline, counts drift: a lost event, a bug in an old app version, likes removed by the spam team, an account deletion. Because every like is a row, the count can always be recomputed. A <strong>reconciler</strong> recounts photos that changed in the last day (cheap: only active photos) and writes corrections as ordinary events; a monthly sweep checks a sample of everything else. Alert when corrections exceed 0.1%: that means a bug, not noise.</p>
 
-    <h3 id="dd-abuse">9.5 Bought likes <span class="tgt">security</span></h3>
+    <h3 id="dd-abuse">10.5 Bought likes <span class="tgt">security</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Bought likes: limit how fast an account or device can like, score suspicious accounts, and remove a bot network's likes in bulk. Removals flow through the same events, so counts fall back on their own.</div>
     <ul>
       <li><strong>Rate limits</strong> per account and per device (Design <a href="02-rate-limiter.html">D02</a>): a human can't like 300 photos a minute.</li>
       <li><strong>Scoring</strong> new and suspicious accounts; their likes count for the owner's eyes but may be held back from ranking until trusted.</li>
       <li><strong>Removal in bulk</strong>: when a bot network is found, its like rows are deleted and the deletions flow through the same event path, so counts fall back automatically.</li>
     </ul>
 
-    <h3 id="dd-final">9.6 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.6 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A like and a feed page through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Show "liked by Sam and 3,400 others", where Sam is someone you follow.</summary><p class="ans">For each photo on screen, intersect a small set: the people you follow (cached) with the photo's recent likers. For huge photos, check only your top ~50 closest accounts against <code>likes_by_photo</code> with point lookups. Cache the answer per (viewer, photo) for minutes.</p></details>
       <details><summary>Add reactions (heart, laugh, wow).</summary><p class="ans">The like row gains a reaction type; changing reaction is −1 on the old, +1 on the new, computed from the row's previous value. Counts become per (photo, reaction).</p></details>
@@ -3731,7 +3821,8 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what people see, how it's detected, and what limits the damage. The like rows are the truth, so a broken counter or cache only delays numbers; nothing is lost.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3744,7 +3835,8 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Like rows as the truth, counts derived: more storage, but every count can be repaired.</li>
@@ -3760,15 +3852,15 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
           <tr><td>0–5</td><td>Frame: exactness, toggles, likers list</td></tr>
           <tr><td>5–10</td><td>Numbers: reads vs writes, the hot photo</td></tr>
           <tr><td>10–20</td><td>Like rows, events, cached counts</td></tr>
-          <tr><td>20–38</td><td>Deep dives: toggle (9.1), batching (9.2), hot photo (9.3)</td></tr>
+          <tr><td>20–38</td><td>Deep dives: toggle (10.1), batching (10.2), hot photo (10.3)</td></tr>
           <tr><td>38–45</td><td>Drift, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–6</td><td>Frame and numbers</td></tr>
-          <tr><td>6–14</td><td>Nouns, contract (state, not deltas)</td></tr>
+          <tr><td>6–14</td><td>Nouns, API, schema (state, not deltas)</td></tr>
           <tr><td>14–24</td><td>First working version</td></tr>
-          <tr><td>24–50</td><td>Deep dives 9.1–9.5</td></tr>
+          <tr><td>24–50</td><td>Deep dives 10.1–10.5</td></tr>
           <tr><td>50–60</td><td>Follow-ups, trade-offs, 10×</td></tr>
         </tbody></table></div>
     </div>
@@ -3789,7 +3881,8 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, change the batching window and the number of counter shards for a viral photo and watch database writes and count freshness. Then test yourself with the quiz.</div>
     <p><strong>The hot-counter lab.</strong> One photo is getting likes fast. Choose how many counter rows it's split across and how long the counter batches before writing. A single row is comfortable up to about 500 locked updates a second here.</p>
     <div class="card widget hc" id="hc">
       <div class="row"><span>Likes per second on this photo</span><input type="range" id="hc-r" min="0" max="5" step="1" value="4" aria-label="Likes per second"><output id="hc-ro"></output></div>
@@ -3824,6 +3917,65 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
         <tr><td><a href="https://redis.io/docs/latest/commands/incrby/" target="_blank" rel="noopener">Redis INCRBY</a></td><td>The display-cache side of counting.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-counters">15.1 Counting at scale: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technique</th><th>How</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>COUNT(*) on read</strong></td><td data-l="How">Count rows every time.</td><td data-l="Strengths">Always exact.</td><td data-l="Weaknesses">Cost grows with likes.</td></tr>
+        <tr><td><strong>Transactional counter row</strong></td><td data-l="How">Update the count with each like.</td><td data-l="Strengths">Exact, simple.</td><td data-l="Weaknesses">One lock per photo.</td></tr>
+        <tr><td><strong>Sharded counter</strong></td><td data-l="How">N rows, random one per write, summed on read.</td><td data-l="Strengths">Spreads hot writes.</td><td data-l="Weaknesses">Reads touch N rows.</td></tr>
+        <tr><td><strong>Batched stream counter</strong> (this design)</td><td data-l="How">Aggregate events per second, then write.</td><td data-l="Strengths">One write per photo per second.</td><td data-l="Weaknesses">Seconds behind; needs exactly-once apply.</td></tr>
+        <tr><td><strong>Database counter types</strong></td><td data-l="How">Cassandra counters, DynamoDB <code>ADD</code>, Redis <code>INCRBY</code>.</td><td data-l="Strengths">Built in.</td><td data-l="Weaknesses">Cassandra counters aren't idempotent on retry.</td></tr>
+        <tr><td><strong>CRDT counters</strong> (G-Counter, PN-Counter)</td><td data-l="How">Each replica counts its own; merge by sum.</td><td data-l="Strengths">Writes in any region, no coordination.</td><td data-l="Weaknesses">State per replica; still not idempotent per user.</td></tr>
+        <tr><td><strong>Approximate counting</strong> (HyperLogLog)</td><td data-l="How">Estimate distinct users in kilobytes.</td><td data-l="Strengths">Tiny memory for view counts.</td><td data-l="Weaknesses">About 1% error; no unlikes.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-companies">15.2 How companies do it</h3>
+    <ul>
+      <li><strong>Facebook's TAO</strong> stores likes as edges (associations) in a graph and keeps an association count per object; the 2013 paper describes a billion reads and millions of writes a second.</li>
+      <li><strong>Firestore</strong>'s documentation describes distributed counters for a document that gets more writes than one document can take; its sample treats each shard as taking about one increment a second.</li>
+      <li>View counters on video sites are often approximate and delayed while the platform filters spam views, the same “truth later, number now” split as here.</li>
+    </ul>
+
+    <h3 id="deeper-exactly-once">15.3 Exactly-once, in practice</h3>
+    <ul>
+      <li><strong>Idempotent writes</strong>: describe the end state (<code>PUT</code>) instead of a change.</li>
+      <li><strong>Transactional offsets</strong>: store the stream position with the result, so a replay skips applied batches; Kafka's transactions offer the same for Kafka-to-Kafka jobs.</li>
+      <li><strong>Reconciliation</strong>: the last line of defence: recount from the truth and correct.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.4 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Hot key</td><td data-l="Means">One key getting far more traffic than the rest.</td></tr>
+        <tr><td>Sharded counter</td><td data-l="Means">A count split over several rows to spread writes.</td></tr>
+        <tr><td>Write coalescing</td><td data-l="Means">Merging many changes into one write.</td></tr>
+        <tr><td>Idempotent</td><td data-l="Means">Repeating it has no extra effect.</td></tr>
+        <tr><td>Read-your-writes</td><td data-l="Means">You always see your own change, even if others don't yet.</td></tr>
+        <tr><td>Single-flight</td><td data-l="Means">Many requests for one missing key share one fetch.</td></tr>
+        <tr><td>CRDT</td><td data-l="Means">A data type whose copies merge without conflicts.</td></tr>
+        <tr><td>Reconciliation</td><td data-l="Means">Recomputing a derived value from the truth and fixing it.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.5 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson" target="_blank" rel="noopener">TAO: Facebook's distributed data store for the social graph</a> (USENIX ATC 2013) and <a href="https://engineering.fb.com/2013/06/25/core-infra/tao-the-power-of-the-graph/" target="_blank" rel="noopener">the blog post</a></td><td>Likes as edges with counts.</td></tr>
+        <tr><td><a href="https://cloud.google.com/firestore/docs/solutions/counters" target="_blank" rel="noopener">Firestore distributed counters</a> and <a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-sharding.html" target="_blank" rel="noopener">DynamoDB write sharding</a></td><td>Split counters in managed databases.</td></tr>
+        <tr><td><a href="https://hal.inria.fr/inria-00555588/document" target="_blank" rel="noopener">A comprehensive study of convergent and commutative replicated data types</a> and <a href="https://arxiv.org/abs/1805.06358" target="_blank" rel="noopener">CRDTs overview</a></td><td>Counters that merge across regions.</td></tr>
+        <tr><td><a href="https://redis.io/docs/latest/develop/data-types/probabilistic/hyperloglogs/" target="_blank" rel="noopener">Redis HyperLogLog</a> and <a href="https://redis.io/docs/latest/commands/incrby/" target="_blank" rel="noopener">INCRBY</a></td><td>Approximate and simple counting.</td></tr>
+        <tr><td><a href="https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT" target="_blank" rel="noopener">PostgreSQL INSERT … ON CONFLICT</a></td><td>The conditional write behind the toggle.</td></tr>
+        <tr><td><a href="https://kafka.apache.org/documentation/#semantics" target="_blank" rel="noopener">Kafka delivery semantics</a></td><td>At-least-once, exactly-once and offsets.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="44-recommendations.html"><small>Previous design</small>← D44 · Recommendation system</a>
       <a class="next" href="46-id-generator.html"><small>Next design</small>D46 · ID generator →</a>
@@ -3842,7 +3994,7 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.figure("#fig-like", {
-    title: "8.1 · Ravi double-taps a photo", sub: "Point at a step to light its arrows.",
+    title: "9.1 · Ravi double-taps a photo", sub: "Point at a step to light its arrows.",
     nodes: [{ id: "app", x: 80, y: 150, w: 110, label: "Ravi's app", sub: "heart turns red", kind: "client" }, { id: "ls", x: 290, y: 150, w: 140, label: "Likes service", sub: "", kind: "service" },
       { id: "db", x: 520, y: 60, w: 170, label: "likes_by_photo", sub: "+ likes_by_user", kind: "db" }, { id: "st", x: 520, y: 240, w: 170, label: "Like events", sub: "partitioned by photo", kind: "queue" },
       { id: "ct", x: 760, y: 240, w: 150, label: "Counter", sub: "1-second batches", kind: "service" }],
@@ -3851,12 +4003,12 @@ GET    /v1/photos/{id}/likers?cursor=…  → users, next cursor</code></pre>
     steps: [{ text: "The app turns the heart red at once (it knows Ravi's own state) and sends <code>PUT /photos/88/like</code>.", hl: { app: "found" } },
       "The service inserts (photo 88, Ravi) if it doesn't exist. Ravi's second tap sends the same PUT, which finds the row and changes nothing.",
       "Only the first request created a row, so only it emits a +1 event. The partition is chosen by photo ID, so all events for one photo arrive in order at one consumer.",
-      "The counter adds up this second's events for photo 88 and writes one update to its count (9.2)."],
+      "The counter adds up this second's events for photo 88 and writes one update to its count (10.2)."],
     after: "<b>The truth is written before the reply;</b> the count follows a second later. Nobody else can tell.",
   });
 
   Viz.scene("#sc-read", {
-    title: "8.2 · A feed page asks for 30 counts", sub: "One batched call: counts from the cache, \"liked by me\" from the user's own rows.",
+    title: "9.2 · A feed page asks for 30 counts", sub: "One batched call: counts from the cache, \"liked by me\" from the user's own rows.",
     nodes: [{ id: "f", x: 80, y: 130, w: 120, label: "Feed service", sub: "30 photos", kind: "service" }, { id: "ls", x: 280, y: 130, w: 140, label: "Likes service", sub: "batch read", kind: "service" },
       { id: "cc", x: 500, y: 60, w: 160, label: "Count cache", sub: "Redis, 2 s refresh", kind: "cache" }, { id: "ub", x: 500, y: 210, w: 160, label: "likes_by_user", sub: "Ravi's partition", kind: "db" }],
     edges: [["f", "ls"], ["ls", "cc"], ["ls", "ub"]],

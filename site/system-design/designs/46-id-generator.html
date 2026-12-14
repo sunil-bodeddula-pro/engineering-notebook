@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .ib .row { display: grid; grid-template-columns: minmax(170px, 230px) 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; font-size: .88rem; }
   .ib .row input { width: 100%; }
   .ib .row output { font: .86rem var(--mono); text-align: right; }
@@ -3541,13 +3542,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3603,6 +3606,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Every order, post and message needs a unique number (an ID) to use as its database key. In a big system with thousands of servers in several regions, three things make it hard: one central counter would make every insert wait for one machine; IDs built from the time are sortable for free, but clocks drift and can jump backwards; and 64 bits must hold the time, the machine and a counter, so each choice limits how long the scheme lasts or how big it can grow.</div>
     <p><em>"Design a system that generates unique IDs for a large distributed application."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3613,16 +3617,18 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: whether IDs must sort by time, how big an ID can be, how many and where, whether they'll be public, and how long the scheme must last. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Must IDs be sortable by time?</summary><p class="ans">Roughly: sorting by ID should give creation order to within a second or so. Exact global order isn't needed.</p><p class="why">"Roughly" allows each machine to use its own clock; exact order would need coordination (Module 20).</p></details>
       <details><summary>How big can an ID be?</summary><p class="ans">64 bits: it's the primary key of most tables and appears in every index and URL.</p><p class="why">Rules out UUIDs (128 bits) as the main key; they stay an option elsewhere.</p></details>
       <details><summary>How many, where?</summary><p class="ans">Peak 1 million IDs a second across 3 regions and about 2,000 application servers.</p><p class="why">Decides how many machine numbers and how many IDs per millisecond each needs.</p></details>
-      <details><summary>Will IDs be public?</summary><p class="ans">Yes, in URLs (<code>/orders/7203…</code>).</p><p class="why">Time-based IDs reveal creation time and volume; decide whether that matters (9.5).</p></details>
+      <details><summary>Will IDs be public?</summary><p class="ans">Yes, in URLs (<code>/orders/7203…</code>).</p><p class="why">Time-based IDs reveal creation time and volume; decide whether that matters (10.5).</p></details>
       <details><summary>How long must the scheme last?</summary><p class="ans">At least 50 years.</p><p class="why">Decides how many bits time gets, and the custom start date (epoch).</p></details>
     </div>
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: hand out IDs that are unique on every machine and region, forever; keep them roughly in time order, so new rows land at the end of indexes; and keep working when a region is cut off or the coordination service is down. Short human-friendly codes and gap-free invoice numbers are separate problems.</div>
     <ol>
       <li><strong>Hand out IDs</strong> that are unique across every machine and region, forever.</li>
       <li><strong>Keep them roughly time-ordered</strong>, so new rows land at the end of indexes.</li>
@@ -3632,6 +3638,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Zero duplicates, ever; under a microsecond per ID with no network call; available whenever the app is; sortable to within about a second across machines; and lasting 50+ years. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3645,58 +3652,128 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums decide the bit layout: 41 bits of milliseconds last about 70 years; 1,024 machine numbers are too few for 2,000 servers unless IDs come from fewer generators; and each machine needs far fewer than 1,024 IDs per millisecond. A central counter across regions would add 70–150 ms to every insert.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Time</td><td>2<sup>41</sup> ms ≈ 69.7 years</td><td><strong>→ so 41 bits of milliseconds from a custom epoch (e.g. 1 Jan 2026) last until 2095</strong></td></tr>
-        <tr><td>Machines</td><td>2,000 servers today, maybe 10,000 later; 2<sup>10</sup> = 1,024 is too few</td><td><strong>→ so either 13 machine bits, or IDs come from a few hundred generator processes, not every app server</strong></td></tr>
-        <tr><td>Per machine per ms</td><td>1 M/s ÷ 2,000 = 500/s = 0.5 per ms on average; bursts of 100× on one machine</td><td><strong>→ so 10–12 sequence bits (1,024–4,096 per ms) is plenty</strong></td></tr>
-        <tr><td>Central counter</td><td>1 M/s through one database sequence, cross-region round trips of 70–150 ms</td><td><strong>→ so no per-ID coordination; at most per-block (9.3)</strong></td></tr>
+        <tr><td data-l="Question"><strong>How long do 41 bits of time last?</strong></td><td data-l="Working"><ol>
+          <li>2<sup>41</sup> = 2,199,023,255,552 milliseconds.</li>
+          <li>÷ 1,000 ÷ 86,400 ÷ 365.25 ≈ <strong>69.7 years</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so 41 bits of milliseconds from our own start date</strong> (e.g. 1 Jan 2026) last until 2095.</td></tr>
+        <tr><td data-l="Question"><strong>Are 10 machine bits enough?</strong></td><td data-l="Working"><ol>
+          <li>2<sup>10</sup> = 1,024 numbers.</li>
+          <li>2,000 servers today, maybe 10,000 later: <strong>too few</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so 12–13 machine bits</strong>, or IDs come from a few hundred generator processes, not every server.</td></tr>
+        <tr><td data-l="Question"><strong>How many IDs per machine per millisecond?</strong></td><td data-l="Working"><ol>
+          <li>1,000,000 a second ÷ 2,000 machines = 500 a second each.</li>
+          <li>= <strong>0.5 per millisecond</strong> on average; bursts of 100× = 50 per millisecond.</li></ol></td>
+          <td data-l="So we"><strong>→ so 10–12 counter bits</strong> (1,024–4,096 per millisecond) is plenty.</td></tr>
+        <tr><td data-l="Question"><strong>What would one central counter cost?</strong></td><td data-l="Working"><ol>
+          <li>1 million IDs a second through one database sequence.</li>
+          <li>Each from another region waits a round trip of <strong>70–150 ms</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so no coordination per ID</strong>; at most once per block.</td></tr>
       </tbody>
     </table>
-    <p class="idx">The lab in section 13 lets you move the bits around and see the trade-offs.</p>
+    <p><strong>Check the total:</strong> 1 + 41 + 12 + 10 = 64 bits. The lab in section 14 lets you move the bits around and see the trade-offs. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: the <em>ID</em> (64 bits: a zero bit, 41 bits of time, 12 bits of generator number, 10 bits of counter); a <em>generator</em> (a process allowed to make IDs, with a unique number); and a <em>lease</em> (its right to that number, renewed every few seconds).</div>
     <ul>
       <li><strong>ID</strong>: 1 sign bit (always 0) · 41 bits of milliseconds since our epoch · 12 bits of generator number · 10 bits of sequence.</li>
       <li><strong>Generator</strong>: a process allowed to mint IDs, holding a unique generator number under a lease.</li>
       <li><strong>Lease</strong>: the right to use a generator number, renewed every few seconds in a coordination service (etcd, ZooKeeper).</li>
     </ul>
-    <pre class="schema">id (64 bits)     0 | ms since 2026-01-01 (41) | generator (12) | sequence (10)
-generator_lease  /idgen/generators/{0..4095} → holder (host:pid), expires_at, last_ms_used   (etcd)
-per process      last_ms, sequence                                                          (memory)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Mostly no API at all: a library call inside the application, <code>idgen.next()</code>, taking about 100 nanoseconds with no network. A small service exists for clients that can't hold a lease, and a decode call shows when and where an ID was made, for support tools.</div>
     <pre><code>Library (preferred):   id = idgen.next()          // in-process, no network, ~100 ns
 Service (alternative): POST /v1/ids?count=100     → [ids]    (for clients that can't embed the library)
 Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, sequence}</code></pre>
     <p>The library form keeps ID generation off the network entirely; the service form exists for languages or devices that can't hold a lease.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Almost no storage: each process keeps its last millisecond and counter in memory. The only shared state is the list of generator numbers and who holds each, in a coordination service such as etcd. The tables that matter are the ones using the IDs as keys.</div>
+    <p><strong>Which stores?</strong> No database of IDs. Generator leases live in a coordination service (etcd or ZooKeeper, one per region, each owning a range of generator numbers). Everything else is memory inside each process. The ID itself is the key of the tables that use it, as <code>BIGINT</code>.</p>
+    <pre><code>-- the ID (64 bits)
+ 0 | ms since 2026-01-01 (41) | generator (12) | sequence (10)
+
+-- etcd, per region (region 1 owns 0–1365, region 2 1366–2731, region 3 2732–4095)
+/idgen/generators/{n} → {holder: "host:pid", lease_id, last_ms_used}
+                         lease TTL ~10 s, renewed every ~3 s
+
+-- in memory, per process
+generator_number, last_ms, sequence
+
+-- block mode (no clocks), if chosen
+CREATE TABLE id_blocks (
+  name      VARCHAR(64) NOT NULL PRIMARY KEY,   -- 'orders'
+  next_from BIGINT      NOT NULL
+);
+
+-- how the IDs are used
+CREATE TABLE orders (
+  order_id  BIGINT NOT NULL PRIMARY KEY,         -- new rows land at the end of the index
+  …
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Process starts</td><td data-l="What">Pick a free key under <code>/idgen/generators/</code> in this region's range; create it with a lease in an etcd transaction (only if absent); read <code>last_ms_used</code> and wait until the clock passes it</td><td data-l="Uses">etcd transaction + lease</td></tr>
+        <tr><td><code>idgen.next()</code></td><td data-l="What">Read clock; if same ms, sequence + 1 (wait for next ms at 1,024); if earlier than <code>last_ms</code>, wait or stop; build the 64 bits</td><td data-l="Uses">Memory only</td></tr>
+        <tr><td>Lease renewal</td><td data-l="What">Keep-alive every ~3 s; write <code>last_ms_used</code> now and then; if the lease is lost, stop minting at once</td><td data-l="Uses">etcd lease</td></tr>
+        <tr><td><code>POST /v1/ids?count=100</code></td><td data-l="What">The ID service calls <code>next()</code> 100 times and returns them</td><td data-l="Uses">Memory only</td></tr>
+        <tr><td>Block mode</td><td data-l="What"><code>UPDATE id_blocks SET next_from = next_from + 10000 WHERE name = ? RETURNING next_from - 10000</code></td><td data-l="Uses">One row lock per 10,000 IDs</td></tr>
+        <tr><td><code>GET /v1/ids/{id}</code></td><td data-l="What">Shift and mask: time, generator, sequence</td><td data-l="Uses">No storage</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 4,096 lease keys of ~100 bytes ≈ 400 KB in etcd; per process, three numbers in memory.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: each application process includes the library; at start-up it claims a free generator number with a lease, and then builds every ID from the clock, its number and a counter, all in memory. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Each application process embeds the generator library. At start-up it claims a free generator number with a lease; after that, every ID is built from the clock, its number and a counter, entirely in memory.</p>
 
-    <h3 id="v1-start">8.1 A process starts and claims a number</h3>
+    <h3 id="v1-start">9.1 A process starts and claims a number</h3>
     <div id="fig-claim"></div>
 
-    <h3 id="v1-mint">8.2 Minting IDs in one millisecond</h3>
+    <h3 id="v1-mint">9.2 Minting IDs in one millisecond</h3>
     <div id="sc-mint"></div>
 
-    <div class="callout warn"><strong>Parked for later</strong>the clock goes backwards (9.1) · running out of sequence (9.2) · IDs without clocks (9.3) · regions (9.4) · public IDs (9.5).</div>
+    <div class="callout warn"><strong>Parked for later</strong>the clock goes backwards (10.1) · running out of sequence (10.2) · IDs without clocks (10.3) · regions (10.4) · public IDs (10.5).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-clock">9.1 When the clock goes backwards <span class="tgt">data safety</span></h3>
+    <h3 id="dd-clock">10.1 When the clock goes backwards <span class="tgt">data safety</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If the clock jumps backwards, the same millisecond could be used twice and produce duplicates. The generator remembers the last millisecond it used and never goes below it: for a small jump it waits, for a big one it stops and alerts. Time sync that slows the clock gradually instead of jumping makes this rare.</div>
     <div id="fig-clock"></div>
     <p>Run time sync that <em>slews</em> (speeds up or slows down the clock gradually) rather than stepping it, which makes backward jumps rare (Module 20). And never trust wall-clock time for correctness anyway: the "last millisecond used" check is what guarantees uniqueness.</p>
 
-    <h3 id="dd-seq">9.2 Running out of sequence <span class="tgt">speed</span></h3>
+    <h3 id="dd-seq">10.2 Running out of sequence <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> With 10 counter bits, a generator can make 1,024 IDs in one millisecond; the next one waits for the next millisecond, a pause of under a millisecond. That's about a million IDs a second per generator. If that's too few, give busy services more generator numbers or move bits from generator to counter.</div>
     <p>With 10 sequence bits a generator can mint 1,024 IDs in one millisecond. The 1,025th waits until the next millisecond: at worst a sub-millisecond pause, about a million IDs a second per generator. If that's a real limit, give the busiest services more generator numbers, or more sequence bits and fewer generator bits. Never "borrow" from the next millisecond's numbers early without recording it, or a restart can reuse them.</p>
 
-    <h3 id="dd-block">9.3 IDs without clocks: handing out blocks <span class="tgt">surviving failures</span></h3>
+    <h3 id="dd-block">10.3 IDs without clocks: handing out blocks <span class="tgt">surviving failures</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Without clocks: each process reserves a block of, say, 10,000 numbers from a database counter and hands them out from memory. No clock problems and dense 64-bit numbers, but IDs from different processes aren't in time order. Random 128-bit UUIDs need no coordination but scatter new rows across indexes.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3706,21 +3783,25 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
       </tbody>
     </table>
 
-    <h3 id="dd-region">9.4 Three regions <span class="tgt">surviving failures</span></h3>
+    <h3 id="dd-region">10.4 Three regions <span class="tgt">surviving failures</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Split the generator numbers between regions, so each region hands out only its own range. A region cut off from the others keeps making IDs with no risk of collision. IDs from different regions are ordered by their clocks, which agree to within milliseconds.</div>
     <p>Split the generator numbers by region (0–1,365 for region 1, and so on), so each region's coordination service hands out only its own range. A region cut off from the others keeps minting with no risk of collision, because no other region can hold its numbers. IDs from different regions are ordered by their clocks, which are within milliseconds of each other: "roughly sorted", as agreed.</p>
 
-    <h3 id="dd-public">9.5 IDs in public <span class="tgt">security</span></h3>
+    <h3 id="dd-public">10.5 IDs in public <span class="tgt">security</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Time-based IDs in URLs reveal when something was created and roughly how busy the system is. They're also guessable, so an ID must never act as permission: always check the caller may see it, and use a random token for shared links.</div>
     <ul>
       <li><strong>They reveal time.</strong> Anyone can decode when an order was placed. Usually fine; avoid for things like account creation if that's sensitive.</li>
       <li><strong>They reveal volume.</strong> Two orders a day apart show how many generators and sequence numbers were used in between, roughly. Strictly sequential IDs (1, 2, 3…) reveal it exactly.</li>
       <li><strong>They're guessable.</strong> Never let an ID act as permission: check that the caller may see order 7203… (Module 26). Where guessing itself is a problem (shared links), use a random token alongside the ID.</li>
     </ul>
 
-    <h3 id="dd-final">9.6 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.6 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A process starting and making IDs through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Why not just use UUIDv7?</summary><p class="ans">UUIDv7 (RFC 9562) is time-ordered and needs no coordination at all, because 74 random bits make collisions vanishingly unlikely. If 128-bit keys are acceptable, it's the simplest answer. We chose 64 bits for smaller indexes and keys; that budget is what forces generator numbers and leases.</p></details>
       <details><summary>Moving an existing system from auto-increment IDs.</summary><p class="ans">Start the new scheme above the current maximum (the time component makes new IDs far larger than old ones), switch writers one service at a time, and keep both formats valid in parsers. Foreign keys don't change, since both are 64-bit integers.</p></details>
@@ -3730,7 +3811,8 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Most failures stop new processes from claiming numbers, while running ones keep making IDs from memory.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3743,7 +3825,8 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>64-bit time-based IDs: small and roughly ordered, at the cost of generator numbers and leases.</li>
@@ -3759,7 +3842,7 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
           <tr><td>0–5</td><td>Frame: size, order, volume, lifespan</td></tr>
           <tr><td>5–12</td><td>Options: sequence, UUID, blocks, time-based</td></tr>
           <tr><td>12–22</td><td>The bit layout, with the numbers</td></tr>
-          <tr><td>22–38</td><td>Deep dives: generator numbers, clock going back (9.1), regions (9.4)</td></tr>
+          <tr><td>22–38</td><td>Deep dives: generator numbers, clock going back (10.1), regions (10.4)</td></tr>
           <tr><td>38–45</td><td>Public IDs, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
@@ -3767,7 +3850,7 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
           <tr><td>0–6</td><td>Frame and numbers</td></tr>
           <tr><td>6–14</td><td>Options and the choice</td></tr>
           <tr><td>14–24</td><td>First version: claim a number, mint</td></tr>
-          <tr><td>24–50</td><td>Deep dives 9.1–9.5</td></tr>
+          <tr><td>24–50</td><td>Deep dives 10.1–10.5</td></tr>
           <tr><td>50–60</td><td>Follow-ups, trade-offs, 10×</td></tr>
         </tbody></table></div>
     </div>
@@ -3788,7 +3871,8 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, move bits between time, generator and counter and see how many years the scheme lasts, how many machines it supports and how many IDs each can make. Then test yourself with the quiz.</div>
     <p><strong>The bit-budget lab.</strong> 63 bits to share between time, generator number and sequence. Move the sliders and see how long the scheme lasts, how many generators it allows and how fast each can mint.</p>
     <div class="card widget ib" id="ib">
       <div class="row"><span>Time bits</span><input type="range" id="ib-t" min="35" max="45" step="1" value="41" aria-label="Time bits"><output id="ib-to"></output></div>
@@ -3825,6 +3909,64 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
         <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9562" target="_blank" rel="noopener">RFC 9562: UUIDs, including version 7</a></td><td>The 128-bit time-ordered alternative.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-schemes">15.1 ID schemes: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Scheme</th><th>Layout</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Database sequence</strong></td><td data-l="Layout">1, 2, 3…</td><td data-l="Strengths">Dense, ordered, simple.</td><td data-l="Weaknesses">One writer; reveals volume.</td></tr>
+        <tr><td><strong>Ticket servers / blocks</strong> (Flickr, Meituan Leaf segment mode)</td><td data-l="Layout">Ranges from a counter.</td><td data-l="Strengths">No clocks; 64-bit.</td><td data-l="Weaknesses">Not time-ordered across processes.</td></tr>
+        <tr><td><strong>Snowflake</strong> (Twitter, 2010)</td><td data-l="Layout">41 time + 10 machine + 12 sequence.</td><td data-l="Strengths">64-bit, sortable, no network.</td><td data-l="Weaknesses">Clock and machine-number management.</td></tr>
+        <tr><td><strong>Instagram's IDs</strong></td><td data-l="Layout">41 time + 13 logical shard + 10 sequence, made in PostgreSQL.</td><td data-l="Strengths">Shard is in the ID.</td><td data-l="Weaknesses">Tied to the sharding scheme.</td></tr>
+        <tr><td><strong>Sonyflake</strong></td><td data-l="Layout">39 bits of 10 ms + 8 sequence + 16 machine.</td><td data-l="Strengths">Lasts longer, more machines.</td><td data-l="Weaknesses">Fewer IDs per machine per second.</td></tr>
+        <tr><td><strong>UUIDv4</strong></td><td data-l="Layout">122 random bits.</td><td data-l="Strengths">No coordination.</td><td data-l="Weaknesses">128 bits; scattered inserts.</td></tr>
+        <tr><td><strong>UUIDv7 / ULID</strong></td><td data-l="Layout">48-bit millisecond time + random.</td><td data-l="Strengths">Sortable, no coordination.</td><td data-l="Weaknesses">128 bits.</td></tr>
+        <tr><td><strong>MongoDB ObjectId</strong></td><td data-l="Layout">4-byte seconds + 5-byte random per process + 3-byte counter.</td><td data-l="Strengths">96 bits, roughly sortable.</td><td data-l="Weaknesses">Second precision only.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-companies">15.2 How companies use them</h3>
+    <ul>
+      <li><strong>Twitter</strong> open-sourced Snowflake in 2010; Discord's IDs are a variant with a 2015 epoch.</li>
+      <li><strong>Flickr</strong> used two MySQL ticket servers, one handing out odd numbers and one even, for availability.</li>
+      <li><strong>Baidu UidGenerator</strong> and <strong>Meituan Leaf</strong> are open-source generators with both block and Snowflake modes.</li>
+      <li><strong>Google Spanner</strong>'s schema guide warns against monotonically increasing keys, because they send all inserts to one split; it suggests UUIDs or bit-reversed sequences. Ordered IDs help some databases and hurt others.</li>
+    </ul>
+
+    <h3 id="deeper-collisions">15.3 How unlikely is a random collision?</h3>
+    <p>By the birthday bound, with <em>n</em> random IDs of <em>b</em> bits, the chance of any collision is about n² ÷ 2<sup>b+1</sup>. For UUIDv4's 122 random bits, a billion IDs a second for 85 years gives roughly a 50% chance of one duplicate. For 64-bit random IDs, the same 50% chance comes after only about 5 billion IDs, which is why random 64-bit keys need a uniqueness check.</p>
+
+    <h3 id="deeper-words">15.4 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Epoch</td><td data-l="Means">The start date time is counted from.</td></tr>
+        <tr><td>k-sortable</td><td data-l="Means">Roughly sorted: items are at most k places out of order.</td></tr>
+        <tr><td>Clock skew / drift</td><td data-l="Means">Clocks disagreeing / slowly running fast or slow.</td></tr>
+        <tr><td>Slewing</td><td data-l="Means">Correcting a clock gradually instead of jumping.</td></tr>
+        <tr><td>Lease</td><td data-l="Means">A time-limited right that must be renewed.</td></tr>
+        <tr><td>Hotspot</td><td data-l="Means">All inserts landing on one part of the storage.</td></tr>
+        <tr><td>Birthday bound</td><td data-l="Means">How many random values before a repeat is likely.</td></tr>
+        <tr><td>Enumeration</td><td data-l="Means">Guessing valid IDs by counting.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.5 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://github.com/twitter-archive/snowflake/tree/snowflake-2010" target="_blank" rel="noopener">Twitter Snowflake</a> and <a href="https://discord.com/developers/docs/reference" target="_blank" rel="noopener">Discord Snowflakes</a></td><td>The original and a live variant.</td></tr>
+        <tr><td><a href="https://code.flickr.net/2010/02/08/ticket-servers-distributed-unique-primary-keys-on-the-cheap/" target="_blank" rel="noopener">Flickr ticket servers</a></td><td>IDs from counters.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9562" target="_blank" rel="noopener">RFC 9562: UUIDs</a> and <a href="https://github.com/ulid/spec" target="_blank" rel="noopener">the ULID spec</a></td><td>128-bit time-ordered IDs.</td></tr>
+        <tr><td><a href="https://github.com/sony/sonyflake" target="_blank" rel="noopener">Sonyflake</a>, <a href="https://github.com/baidu/uid-generator" target="_blank" rel="noopener">Baidu UidGenerator</a> and <a href="https://github.com/Meituan-Dianping/Leaf" target="_blank" rel="noopener">Meituan Leaf</a></td><td>Other bit layouts and block modes.</td></tr>
+        <tr><td><a href="https://www.mongodb.com/docs/manual/reference/method/ObjectId/" target="_blank" rel="noopener">MongoDB ObjectId</a></td><td>A 96-bit design.</td></tr>
+        <tr><td><a href="https://cloud.google.com/spanner/docs/schema-design" target="_blank" rel="noopener">Spanner schema design</a></td><td>When ordered keys hurt.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Birthday_problem" target="_blank" rel="noopener">The birthday problem</a></td><td>Collision odds for random IDs.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="45-likes-counter.html"><small>Previous design</small>← D45 · Likes counter</a>
       <a class="next" href="../index.html#designs"><small>Back to</small>All worked designs →</a>
@@ -3843,7 +3985,7 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.figure("#fig-claim", {
-    title: "8.1 · orders-api process 31 starts on host 7", sub: "Point at a step to light its arrows.",
+    title: "9.1 · orders-api process 31 starts on host 7", sub: "Point at a step to light its arrows.",
     nodes: [{ id: "p", x: 110, y: 165, w: 160, label: "orders-api, pid 31", sub: "embeds the library", kind: "service" }, { id: "e", x: 450, y: 70, w: 170, label: "etcd (region 1)", sub: "numbers 0–1,365", kind: "db" },
       { id: "db", x: 450, y: 265, w: 170, label: "Orders database", sub: "", kind: "db" }],
     edges: [["p", "e", "claim", { n: 1, bend: -25 }], ["e", "p", "0417, 10 s lease", { n: 2, bend: -25 }], ["p", "db", "inserts", { n: 4 }]],
@@ -3856,7 +3998,7 @@ Decode (support tools): GET /v1/ids/{id}          → {created_at, generator, se
   });
 
   Viz.scene("#sc-mint", {
-    title: "8.2 · Three IDs in the same millisecond", sub: "Generator 417; the clock reads 31,622,400,123 ms since 1 Jan 2026.",
+    title: "9.2 · Three IDs in the same millisecond", sub: "Generator 417; the clock reads 31,622,400,123 ms since 1 Jan 2026.",
     nodes: [{ id: "c", x: 90, y: 130, w: 130, label: "Clock", sub: "ms since epoch", kind: "ext" }, { id: "g", x: 320, y: 130, w: 160, label: "Generator 417", sub: "last_ms, seq", kind: "service" },
       { id: "o", x: 560, y: 130, w: 160, label: "New orders", sub: "", kind: "db" }],
     edges: [["c", "g"], ["g", "o"]],
