@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #dp-lab .tiles b { font-size: 1.15rem; }
   #dp-lab .ctl label { min-width: 9ch; }
 </style>
@@ -3532,13 +3533,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3594,6 +3597,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The company's data platform: collect everything the apps record and every change in the production databases, and make it usable for dashboards, analysts' questions and machine learning. Three hard parts: hundreds of sources, each changing on its own schedule; mistakes that don't crash anything but quietly make a number wrong; and a bill that grows with every query.</div>
     <p><em>"Design the data platform for a large consumer company: collect app events and data from our production databases, and make it available for dashboards, ad-hoc analysis and machine learning."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3604,6 +3608,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: which sources, how fresh data must be, who uses it, how long it's kept, personal data, and build vs buy. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Which sources?</summary><p class="ans">Product events from web and mobile apps, plus changes from ~200 production databases (orders, users, payments), and a few SaaS tools (CRM, billing).</p><p class="why">Two very different ingestion paths: an event pipe and change data capture (CDC) from databases.</p></details>
       <details><summary>How fresh must data be?</summary><p class="ans">Most dashboards: by the next morning. A few (fraud, live operations): within minutes.</p><p class="why">Mostly batch, with a streaming path only where minutes matter. Don't make everything real time.</p></details>
@@ -3615,6 +3620,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: bring in app events and database changes continuously, without slowing production; keep everything raw and cheap, then turn it into clean, documented tables; and answer SQL, dashboards and ML jobs, plus a few numbers that must be minutes fresh.</div>
     <ol>
       <li><strong>Ingest</strong> app events and database changes continuously, without load on production databases.</li>
       <li><strong>Store</strong> everything raw and cheaply, then <strong>transform</strong> it into clean, documented tables (daily active users, orders, revenue).</li>
@@ -3624,6 +3630,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Nothing lost or counted twice in the clean tables; yesterday's tables ready by 06:00 and the fast path within 5 minutes; no noticeable load on production databases; dashboard queries under 10 seconds; and personal data deleted within 30 days and visible only to approved roles. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3637,32 +3644,56 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show 2 TB of events a day and about 1.5 PB over two years, which belongs in cheap object storage, not a database. They also show that the cost comes from queries: what decides the bill is how little each query has to read.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>App events</td><td>2 B a day × ~1 KB of JSON ≈ 2 TB a day, ~25 K a second on average, 3–5× at peak</td><td><strong>→ so a partitioned log (Kafka-like) absorbs bursts in front of the lake</strong></td></tr>
-        <tr><td>Stored history</td><td>2 TB × 730 days ≈ 1.5 PB raw; columnar and compressed, roughly 5–10× smaller</td><td><strong>→ so object storage with a columnar file format, not a database's own disks</strong></td></tr>
-        <tr><td>Database changes</td><td>200 databases, ~50 M row changes a day</td><td><strong>→ so read their replication logs (CDC) instead of running nightly <code>SELECT *</code> dumps</strong></td></tr>
-        <tr><td>Queries</td><td>2,000 dashboards refreshed a few times a day, plus ad-hoc queries</td><td>If each scanned a full year it would be petabytes a day <strong>→ so partitioning, column pruning and pre-aggregated tables decide the bill</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much event data a day?</strong></td><td data-l="Working"><ol>
+          <li>2 billion events × ~1 KB of JSON = 2,000,000,000 KB = <strong>2 TB a day</strong>.</li>
+          <li>2,000,000,000 ÷ 86,400 seconds ≈ <strong>25,000 a second</strong> on average, 3–5× at peak.</li></ol></td>
+          <td data-l="So we"><strong>→ so a partitioned log</strong> (Kafka-like) absorbs bursts in front of the lake.</td></tr>
+        <tr><td data-l="Question"><strong>How much over two years?</strong></td><td data-l="Working"><ol>
+          <li>2 TB × 730 days ≈ <strong>1.5 PB</strong> raw.</li>
+          <li>Columnar and compressed, roughly 5–10× smaller.</li></ol></td>
+          <td data-l="So we"><strong>→ so object storage with a columnar file format</strong>, not a database's own disks.</td></tr>
+        <tr><td data-l="Question"><strong>How many database changes?</strong></td><td data-l="Working"><ol>
+          <li>200 databases, together ~50 million row changes a day.</li></ol></td>
+          <td data-l="So we"><strong>→ so read their replication logs (CDC)</strong> instead of nightly <code>SELECT *</code> copies.</td></tr>
+        <tr><td data-l="Question"><strong>How much do queries read?</strong></td><td data-l="Working"><ol>
+          <li>2,000 dashboards refreshed a few times a day, plus ad-hoc queries.</li>
+          <li>If each scanned a full year of raw events, that's petabytes a day.</li></ol></td>
+          <td data-l="So we"><strong>→ so partitioning, reading only needed columns, and pre-summarised tables</strong> decide the bill.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> SaaS tool imports. They're small daily copies through standard connectors and don't change the design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: <em>events</em> (from apps) and <em>changes</em> (from databases), each with an id and the time it happened; tables in three layers, <em>raw</em> (as received), <em>clean</em> (deduplicated, typed) and <em>marts</em> (business tables like daily revenue); <em>jobs</em> that build one table from others; and <em>data contracts</em> (what a producer promises to send).</div>
     <ul>
       <li><strong>Event</strong> (from an app) and <strong>change</strong> (insert, update, delete from a database), each with a unique ID and an event time.</li>
       <li><strong>Table</strong> in three layers: <strong>raw</strong> (as received), <strong>clean</strong> (deduplicated, typed), <strong>marts</strong> (business tables such as daily revenue).</li>
       <li><strong>Job</strong>: a transformation from input tables to an output table, run by an orchestrator in dependency order.</li>
       <li><strong>Schema</strong> and <strong>data contract</strong>: what a producer promises to send.</li>
     </ul>
-    <pre class="schema">raw.app_events        event_id, event_type, user_id, event_time, received_at, payload (JSON)     partitioned by event_date
-clean.app_events      event_id (unique), event_type, user_id, event_time, typed columns…        partitioned by event_date
-raw.orders_changes    op (c | u | d), before, after, source_lsn, commit_time                    partitioned by commit_date
-clean.orders          order_id, user_id, status, amount, currency, updated_at                   current state, merged from changes
-mart.daily_revenue    date, country, currency, orders, revenue                                  small; dashboards read this</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Apps send batches of events; each event type has a registered schema, and incompatible changes are refused. Analysts and dashboards use SQL. ML jobs read a table as of a fixed version so results can be reproduced. Every job declares its inputs, output, tests, owner and freshness target.</div>
     <p>Producers and consumers both need interfaces:</p>
     <pre><code>POST /v1/events            [{event_id, event_type, user_id, event_time, properties}]   → 202   (batched by the SDK)
 schema registry            event_type → versioned schema; incompatible changes are rejected at publish time
@@ -3670,24 +3701,93 @@ SQL endpoint               SELECT … FROM mart.daily_revenue WHERE date &gt;= �
 table read API             read clean.app_events snapshot @ version N                    (ML training, reproducible)
 job definition             inputs, output, SQL or code, schedule, owner, tests, freshness target</code></pre>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> There's no single database here: tables are folders of columnar files (Parquet) in object storage, made to behave like database tables by a table format (Iceberg). A log (Kafka) sits in front, a catalog lists every table and its owner, and a schema registry holds the contracts.</div>
+    <p><strong>Which stores?</strong> A log (Kafka) for events and change streams. Object storage holding Parquet files organised as Apache Iceberg tables, listed in a catalog (Hive Metastore, AWS Glue, Unity, Polaris). A schema registry for contracts. A query engine (Trino, Spark, or a cloud warehouse reading the same tables). A small orchestrator database for job runs.</p>
+    <pre><code>-- raw layer: as received, append-only
+CREATE TABLE raw.app_events (
+  event_id     STRING    NOT NULL,
+  event_type   STRING    NOT NULL,
+  user_id      STRING,                     -- pseudonymous
+  event_time   TIMESTAMP NOT NULL,         -- when it happened on the device
+  received_at  TIMESTAMP NOT NULL,
+  payload      STRING    NOT NULL          -- JSON
+) PARTITIONED BY (days(event_time));
+
+CREATE TABLE raw.orders_changes (
+  op           STRING    NOT NULL,         -- c, u, d
+  before       STRING,                     -- JSON row image
+  after        STRING,
+  source_lsn   BIGINT    NOT NULL,         -- position in the database's log
+  commit_time  TIMESTAMP NOT NULL
+) PARTITIONED BY (days(commit_time));
+
+-- clean layer: deduplicated, typed
+CREATE TABLE clean.app_events (
+  event_id     STRING    NOT NULL,         -- unique after dedup
+  event_type   STRING    NOT NULL,
+  user_id      STRING,
+  event_time   TIMESTAMP NOT NULL,
+  country      STRING,
+  platform     STRING
+  -- typed columns per event family …
+) PARTITIONED BY (days(event_time));
+
+CREATE TABLE clean.orders (                -- current state
+  order_id     BIGINT    NOT NULL,
+  user_id      STRING    NOT NULL,
+  status       STRING    NOT NULL,
+  amount_minor BIGINT    NOT NULL,
+  currency     STRING    NOT NULL,
+  updated_at   TIMESTAMP NOT NULL,
+  source_lsn   BIGINT    NOT NULL          -- keep the latest
+);
+
+-- mart layer: small, for dashboards
+CREATE TABLE mart.daily_revenue (
+  date          DATE   NOT NULL,
+  country       STRING NOT NULL,
+  currency      STRING NOT NULL,
+  orders        BIGINT NOT NULL,
+  revenue_minor BIGINT NOT NULL
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/events</code></td><td data-l="What">Validate against the registered schema; append to the log; a sink commits a new Iceberg snapshot of <code>raw.app_events</code> every few minutes</td><td data-l="Uses">Log; schema registry</td></tr>
+        <tr><td>CDC</td><td data-l="What">Debezium reads the database's log into <code>raw.orders_changes</code>; a job runs <code>MERGE INTO clean.orders … WHEN MATCHED AND s.source_lsn &gt; t.source_lsn THEN UPDATE …</code></td><td data-l="Uses">Merge by key, latest log position wins (idempotent)</td></tr>
+        <tr><td>Nightly clean job</td><td data-l="What">Rebuild the last 3 days of <code>clean.app_events</code> from raw, keeping one row per <code>event_id</code></td><td data-l="Uses">Partition overwrite by day</td></tr>
+        <tr><td>Dashboard</td><td data-l="What"><code>SELECT … FROM mart.daily_revenue WHERE date &gt;= current_date - 30</code></td><td data-l="Uses">A tiny table; milliseconds</td></tr>
+        <tr><td>Analyst</td><td data-l="What"><code>SELECT platform, count(*) FROM clean.app_events WHERE event_time &gt;= … AND event_type = 'purchase' GROUP BY 1</code></td><td data-l="Uses">Partition pruning + reads 3 columns</td></tr>
+        <tr><td>ML training</td><td data-l="What">Read <code>clean.app_events</code> <code>FOR VERSION AS OF</code> a recorded snapshot</td><td data-l="Uses">Iceberg time travel</td></tr>
+        <tr><td>Delete a user</td><td data-l="What"><code>DELETE FROM … WHERE user_id = ?</code> on every table listed for personal data; compaction rewrites files</td><td data-l="Uses">Row-level deletes</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> a year of <code>clean.app_events</code> is ~150 TB compressed; a 7-day query on 3 columns reads about 7/365 × 3/40 of it, roughly 200 GB, which a query engine cluster scans in seconds.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: apps send events to a collector, databases stream their changes, both land in a log and then as raw files; nightly jobs build clean tables and marts, and a SQL engine answers queries. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>App SDKs send batched events to a collector; databases stream changes through CDC; both land in a log, then in object storage as raw tables. Nightly jobs build clean tables and marts; a SQL engine serves queries.</p>
 
-    <h3 id="v1-in">8.1 Getting data in</h3>
+    <h3 id="v1-in">9.1 Getting data in</h3>
     <div id="sc-in"></div>
     <p>The collector only validates and appends to the log, so it stays fast and can't lose data in a burst. A CDC connector reads each database's replication log (the same stream a replica uses), so production sees no extra queries. A sink job writes the log into object storage every few minutes as columnar files.</p>
 
-    <h3 id="v1-out">8.2 Turning it into answers</h3>
+    <h3 id="v1-out">9.2 Turning it into answers</h3>
     <div id="sc-out"></div>
     <p>An orchestrator runs transformation jobs in dependency order: clean tables first, then marts. Dashboards read the small marts; analysts can still query the big clean tables when they need detail.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>batch vs streaming (9.1) · table format and small files (9.2) · CDC done right (9.3) · bad data and contracts (9.4) · late and duplicate events (9.5) · deleting personal data (9.6) · query cost (9.7).</div>
+    <div class="callout warn"><strong>Parked for later</strong>batch vs streaming (10.1) · table format and small files (10.2) · CDC done right (10.3) · bad data and contracts (10.4) · late and duplicate events (10.5) · deleting personal data (10.6) · query cost (10.7).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-fresh">9.1 Batch, streaming, or both <span class="tgt">freshness</span></h3>
+    <h3 id="dd-fresh">10.1 Batch, streaming, or both <span class="tgt">freshness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Most questions are about yesterday, so don't make everything real time. Use one log as the source, write it to the lake every few minutes, run daily jobs on those same tables, and add a streaming job only for the few numbers that must be minutes fresh. Each metric then has one definition.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3697,7 +3797,8 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
       </tbody>
     </table>
 
-    <h3 id="dd-table">9.2 Files on object storage that behave like tables <span class="tgt">interactive queries</span></h3>
+    <h3 id="dd-table">10.2 Files on object storage that behave like tables <span class="tgt">interactive queries</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Object storage is cheap but has no transactions, so a job that dies halfway leaves a mess. A <em>table format</em> (Iceberg, Delta Lake, Hudi) keeps a list of which files make up the table; a job writes new files and then switches the list in one step. Readers see before or after, never half. Old lists allow “time travel”, and a background job merges tiny files into big ones.</div>
     <p>Object storage gives cheap, durable files but no transactions: a job that dies halfway leaves half-written output, and readers can see a mix. An <strong>open table format</strong> (Apache Iceberg, Delta Lake or Apache Hudi) adds a metadata layer: each commit writes new files, then atomically swaps a pointer to a new <strong>snapshot</strong> listing them.</p>
     <ul>
       <li><strong>Atomic commits:</strong> readers see the old snapshot or the new one, never a half.</li>
@@ -3706,16 +3807,18 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
       <li><strong>Partitioning</strong> by event date (and clustering by common filters) lets a query for "last 7 days" skip the other 358 days entirely.</li>
     </ul>
 
-    <h3 id="dd-cdc">9.3 Change data capture without surprises <span class="tgt">no silent loss</span></h3>
+    <h3 id="dd-cdc">10.3 Change data capture without surprises <span class="tgt">no silent loss</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> <em>Change data capture</em> reads a database's own replication log, so production runs no extra queries. Copy the table once at a known point in the log, then apply every change after it. Keep each row's changes in order, keep deletes, and merge by key so replaying gives the same result.</div>
     <ul>
       <li><strong>Snapshot, then stream:</strong> copy the table once at a known log position, then apply every change after that position, so nothing falls in the gap.</li>
       <li><strong>Order per key:</strong> partition the log by primary key, so the changes to one order arrive in commit order.</li>
       <li><strong>Deletes are changes too:</strong> keep them (as a delete marker) so the clean table can remove the row.</li>
       <li><strong>Merge into current state:</strong> <code>clean.orders</code> applies changes with an upsert by key and keeps the latest by log position, so replaying the same changes gives the same table (idempotent).</li>
-      <li><strong>Schema changes</strong> flow through a schema registry; an added column is fine, a renamed one breaks consumers and needs a contract change (9.4).</li>
+      <li><strong>Schema changes</strong> flow through a schema registry; an added column is fine, a renamed one breaks consumers and needs a contract change (10.4).</li>
     </ul>
 
-    <h3 id="dd-quality">9.4 Bad data and data contracts <span class="tgt">data quality</span></h3>
+    <h3 id="dd-quality">10.4 Bad data and data contracts <span class="tgt">data quality</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Don't learn about bad data from a manager asking why revenue is zero. Producers register schemas and are checked before they ship; tests between layers block a bad table from being published; rejected rows go to a quarantine table; and every table has a freshness alert.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3725,10 +3828,12 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
       </tbody>
     </table>
 
-    <h3 id="dd-late">9.5 Late and duplicate events <span class="tgt">exactly once in curated tables</span></h3>
+    <h3 id="dd-late">10.5 Late and duplicate events <span class="tgt">exactly once in curated tables</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Phones send events hours or days late, and retries send duplicates. Store events by when they happened, remove duplicates by event id, and rebuild the last few days each night to include late arrivals. Recent daily numbers may shift slightly; finance numbers are frozen after a set period.</div>
     <p>Mobile apps send events hours or days late (offline phones), and SDKs retry, so duplicates arrive. Partition by <strong>event time</strong> (when it happened), not arrival time; deduplicate on <code>event_id</code> when building <code>clean.app_events</code>; and re-run the last few days' partitions each night so late arrivals are included. Daily numbers can change slightly for a few days: say so on the dashboard, and freeze finance numbers only after the late window closes (Module 20).</p>
 
-    <h3 id="dd-privacy">9.6 Deleting personal data in files that never change <span class="tgt">privacy</span></h3>
+    <h3 id="dd-privacy">10.6 Deleting personal data in files that never change <span class="tgt">privacy</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Keep personal data in as few places as possible: events carry a pseudonymous user id, and emails and addresses sit in one locked-down table. Deletion rewrites the affected files; for scattered data, encrypt each user's fields with their own key and delete the key (<em>crypto-shredding</em>).</div>
     <ul>
       <li><strong>Keep personal data in few places:</strong> store a pseudonymous user ID in events, and emails or addresses only in a small, access-controlled user table.</li>
       <li><strong>Delete by rewriting:</strong> table formats support row-level deletes (written as delete files and merged on read, then compacted away), so a weekly job removes the requested users' rows from every table that has them.</li>
@@ -3736,7 +3841,8 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
       <li><strong>Access control</strong> per column and row, enforced by the query engine, and an audit log of who read what (Module 26).</li>
     </ul>
 
-    <h3 id="dd-cost">9.7 Query cost and noisy neighbours <span class="tgt">interactive queries</span></h3>
+    <h3 id="dd-cost">10.7 Query cost and noisy neighbours <span class="tgt">interactive queries</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Dashboards reading raw JSON scan everything, every time. Columnar files split by date let a query read only the columns and days it needs, often 100× less. Small pre-summarised marts serve dashboards; separate compute pools and quotas stop one runaway query from slowing everyone; and each team sees its own bill.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3746,11 +3852,13 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
       </tbody>
     </table>
 
-    <h3 id="dd-final">9.8 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.8 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> An event and a database change through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A producer ships a bug that sends user_id as null for a day.</summary><p class="ans">The contract test in the clean layer fails, rows go to quarantine, and the table keeps yesterday's good snapshot. After the fix, replay that day from the raw layer (which kept everything) and rebuild downstream tables.</p></details>
       <details><summary>Finance says revenue in the warehouse doesn't match the billing system.</summary><p class="ans">Reconcile daily: compare counts and sums per day and currency between the source and <code>clean.orders</code>, alert on any gap, and trace it with the CDC log positions. Finance tables are frozen only after reconciliation passes.</p></details>
@@ -3761,7 +3869,8 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what data users see, how it's detected, and what limits the damage. Most failures here are silent, so detection (freshness and quality checks) matters most.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3775,7 +3884,8 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Batch by default, streaming only where minutes matter.</li>
@@ -3790,18 +3900,18 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
         <table><tbody>
           <tr><td>0–5</td><td>Frame: sources, freshness, users, privacy</td></tr>
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns (layers), contract</td></tr>
+          <tr><td>10–15</td><td>Nouns (layers), API, schema</td></tr>
           <tr><td>15–25</td><td>First version: in, store, transform, serve</td></tr>
-          <tr><td>25–50</td><td>Deep dives: batch vs stream (9.1), table format (9.2), CDC (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: batch vs stream (10.1), table format (10.2), CDC (10.3)</td></tr>
           <tr><td>50–60</td><td>Quality or privacy, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including finance and privacy</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.7 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.7 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: reconciliation, real-time metric</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3824,7 +3934,8 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Run the same dashboard query in the lab on raw JSON, on partitioned columnar files and on a mart, and compare how much data each reads. Then test yourself with the quiz.</div>
     <p><strong>Query-cost lab.</strong> One year of app events (2 TB of raw JSON a day). A dashboard asks for <em>the last 7 days, 3 of the 40 columns</em>. Change how the table is stored and watch how much data the query has to read. Costs use an illustrative $5 per TB scanned.</p>
     <div class="card widget" id="dp-lab">
       <div class="ctl"><label>File format</label><span class="seg" id="dp-fmt"></span></div>
@@ -3867,6 +3978,75 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
         <tr><td><a href="https://docs.getdbt.com/" target="_blank" rel="noopener">dbt</a> and <a href="https://airflow.apache.org/" target="_blank" rel="noopener">Apache Airflow</a></td><td>SQL transformations with tests, and dependency-ordered scheduling.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-architectures">15.1 Architectures: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Architecture</th><th>Idea</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Data warehouse</strong> (Teradata, then Redshift, BigQuery, Snowflake)</td><td data-l="Idea">Load cleaned data into a managed columnar database.</td><td data-l="Strengths">Fast SQL, strong governance.</td><td data-l="Weaknesses">Closed storage; costly for raw and ML data.</td></tr>
+        <tr><td><strong>Data lake</strong> (Hadoop, then object storage)</td><td data-l="Idea">Keep raw files cheaply; query with engines.</td><td data-l="Strengths">Cheap, open, any data.</td><td data-l="Weaknesses">No transactions: the “data swamp”.</td></tr>
+        <tr><td><strong>Lakehouse</strong> (Iceberg, Delta, Hudi)</td><td data-l="Idea">Table formats add transactions and schemas to lake files.</td><td data-l="Strengths">Warehouse features on open storage; many engines.</td><td data-l="Weaknesses">Compaction and metadata need care.</td></tr>
+        <tr><td><strong>Lambda architecture</strong></td><td data-l="Idea">Batch for accuracy and streaming for speed, merged.</td><td data-l="Strengths">Fresh and correct.</td><td data-l="Weaknesses">Every piece of logic written twice.</td></tr>
+        <tr><td><strong>Kappa architecture</strong></td><td data-l="Idea">Everything is a stream; reprocess by replaying the log.</td><td data-l="Strengths">One code path.</td><td data-l="Weaknesses">Long replays; harder for big joins.</td></tr>
+        <tr><td><strong>Data mesh</strong></td><td data-l="Idea">Domain teams own their data as products, on a shared platform.</td><td data-l="Strengths">Scales ownership.</td><td data-l="Weaknesses">An organisational change, not a technology.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-columnar">15.2 Why columnar formats are fast</h3>
+    <ul>
+      <li><strong>Parquet</strong> stores each column together, compressed and encoded (dictionary, run-length), with min/max statistics per block, so engines skip blocks that can't match.</li>
+      <li>Google's <strong>Dremel</strong> paper (2010) introduced the nested columnar format and the query tree behind BigQuery; Parquet is based on it.</li>
+      <li><strong>Vectorised execution</strong> (DuckDB, DataFusion, Velox) processes batches of column values at once, using the CPU efficiently.</li>
+    </ul>
+
+    <h3 id="deeper-streaming">15.3 Correctness in streams</h3>
+    <ul>
+      <li>Google's <strong>Dataflow model</strong> paper separates event time from processing time and uses <strong>watermarks</strong> (“we've probably seen everything up to time T”) and <strong>triggers</strong> to balance completeness, latency and cost.</li>
+      <li>Exactly-once results come from replayable inputs plus idempotent or transactional outputs, not from delivering each message once.</li>
+      <li>Jay Kreps' essay “The Log” argued that a durable, ordered log is the central abstraction connecting systems; it shaped Kafka and the Kappa architecture.</li>
+    </ul>
+
+    <h3 id="deeper-governance">15.4 Quality, lineage and governance</h3>
+    <ul>
+      <li><strong>Data contracts</strong> make schema and meaning a producer's promise, checked in CI.</li>
+      <li><strong>Tests and expectations</strong> (dbt tests, Great Expectations) check uniqueness, nulls, ranges and freshness.</li>
+      <li><strong>Lineage</strong> (OpenLineage) records which jobs read and wrote which tables, so a bad input's downstream impact is known.</li>
+      <li><strong>Privacy:</strong> column masking, row filters, purpose-based access, and audited reads; deletion jobs driven by a list of where personal data lives.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>ETL / ELT</td><td data-l="Means">Extract, transform, load; ELT loads raw first and transforms inside the platform.</td></tr>
+        <tr><td>CDC</td><td data-l="Means">Change data capture: reading a database's changes from its log.</td></tr>
+        <tr><td>Table format</td><td data-l="Means">Metadata that turns files into a transactional table.</td></tr>
+        <tr><td>Partition pruning</td><td data-l="Means">Skipping folders a query's filter rules out.</td></tr>
+        <tr><td>Compaction</td><td data-l="Means">Rewriting many small files into fewer large ones.</td></tr>
+        <tr><td>Watermark</td><td data-l="Means">An estimate that all events before a time have arrived.</td></tr>
+        <tr><td>Medallion layers</td><td data-l="Means">Bronze, silver, gold: another name for raw, clean and marts.</td></tr>
+        <tr><td>Lineage</td><td data-l="Means">The record of which data came from which.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://dataintensive.net/" target="_blank" rel="noopener">Designing Data-Intensive Applications</a> (Kleppmann)</td><td>Chapters on batch, streams and derived data.</td></tr>
+        <tr><td><a href="https://research.google/pubs/the-dataflow-model-a-practical-approach-to-balancing-correctness-latency-and-cost-in-massive-scale-unbounded-out-of-order-data-processing/" target="_blank" rel="noopener">The Dataflow model</a> (Google, VLDB 2015)</td><td>Event time, watermarks and triggers.</td></tr>
+        <tr><td><a href="https://research.google/pubs/dremel-interactive-analysis-of-web-scale-datasets-2/" target="_blank" rel="noopener">Dremel</a> (Google, VLDB 2010) and <a href="https://parquet.apache.org/" target="_blank" rel="noopener">Apache Parquet</a></td><td>Columnar storage at scale.</td></tr>
+        <tr><td><a href="https://www.vldb.org/pvldb/vol13/p3411-armbrust.pdf" target="_blank" rel="noopener">Delta Lake</a> (VLDB 2020) and <a href="https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf" target="_blank" rel="noopener">Lakehouse</a> (CIDR 2021)</td><td>Transactions on object storage.</td></tr>
+        <tr><td><a href="https://iceberg.apache.org/" target="_blank" rel="noopener">Apache Iceberg</a>, <a href="https://delta.io/" target="_blank" rel="noopener">Delta Lake</a> and <a href="https://hudi.apache.org/" target="_blank" rel="noopener">Apache Hudi</a></td><td>The three open table formats.</td></tr>
+        <tr><td><a href="https://debezium.io/" target="_blank" rel="noopener">Debezium</a></td><td>Change data capture in practice.</td></tr>
+        <tr><td><a href="https://docs.getdbt.com/" target="_blank" rel="noopener">dbt</a>, <a href="https://airflow.apache.org/" target="_blank" rel="noopener">Apache Airflow</a> and <a href="https://openlineage.io/" target="_blank" rel="noopener">OpenLineage</a></td><td>Transformations, scheduling and lineage.</td></tr>
+        <tr><td><a href="https://trino.io/" target="_blank" rel="noopener">Trino</a> and <a href="https://duckdb.org/" target="_blank" rel="noopener">DuckDB</a></td><td>Query engines, big and small.</td></tr>
+        <tr><td>“Questioning the Lambda architecture” (Jay Kreps, O'Reilly Radar, 2014)</td><td>The case for Kappa.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="29-qa-site.html"><small>Previous design</small>← D29 · Q&amp;A site</a>
       <a class="next" href="31-ai-support-assistant.html"><small>Next design</small>D31 · AI support assistant →</a>
@@ -3885,7 +4065,7 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-in", {
-    title: "8.1 · Getting data in", sub: "<b>Blue</b> = requests, <b>teal</b> = events and changes, <b>green</b> = stored.",
+    title: "9.1 · Getting data in", sub: "<b>Blue</b> = requests, <b>teal</b> = events and changes, <b>green</b> = stored.",
     nodes: [{ id: "app", x: 70, y: 60, w: 100, label: "Apps", sub: "SDK batches" }, { id: "db", x: 70, y: 200, w: 100, label: "Prod DBs" },
       { id: "col", x: 230, y: 60, w: 110, label: "Collector" }, { id: "cdc", x: 230, y: 200, w: 110, label: "CDC", sub: "reads the log" },
       { id: "log", x: 400, y: 130, w: 110, label: "Event log", sub: "partitioned" }, { id: "lake", x: 560, y: 130, w: 120, label: "Lake: raw", sub: "columnar files" }],
@@ -3901,7 +4081,7 @@ job definition             inputs, output, SQL or code, schedule, owner, tests, 
     ],
   });
   Viz.scene("#sc-out", {
-    title: "8.2 · Turning it into answers", sub: "<b>Teal</b> = jobs, <b>blue</b> = queries, <b>green</b> = results.",
+    title: "9.2 · Turning it into answers", sub: "<b>Teal</b> = jobs, <b>blue</b> = queries, <b>green</b> = results.",
     nodes: [{ id: "raw", x: 70, y: 120, w: 100, label: "Raw" }, { id: "orc", x: 230, y: 40, w: 130, label: "Orchestrator", sub: "dependency order" },
       { id: "clean", x: 230, y: 160, w: 110, label: "Clean", sub: "deduped, typed" }, { id: "mart", x: 400, y: 160, w: 110, label: "Marts", sub: "daily revenue…" },
       { id: "sql", x: 560, y: 160, w: 120, label: "SQL engine" }, { id: "bi", x: 560, y: 50, w: 120, label: "Dashboards" }],

@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #cs-lab ol { margin: 10px 0 0; padding-left: 22px; }
   #cs-lab li { margin: 6px 0; }
   #cs-lab .meta { font: .8rem var(--mono); color: var(--ink-3); margin-left: 6px; }
@@ -3537,13 +3538,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3599,6 +3602,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> An AI chat assistant for an online store's customer support. It answers questions using the help centre and the customer's own orders, can do simple things like cancelling an order or starting a return, and passes the chat to a person when needed. Three hard parts: a confident wrong answer is worse than none; actions are real, so cancelling the wrong order is a serious incident; and success is hard to measure.</div>
     <p><em>"Design an AI assistant for customer support on a large online store. It answers questions in chat using our help centre and the customer's orders, can do simple things like cancelling an order or starting a return, and hands off to human agents when needed."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3609,6 +3613,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how much traffic, what it may do on its own, where answers come from, the human team, languages and channels, and what data must never reach the model. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How much traffic?</summary><p class="ans">10 M customers; ~200 K conversations a day, about 6 messages each; 3× at holiday peaks.</p><p class="why">Small for a web service, but every message is a model call that costs real money.</p></details>
       <details><summary>What may it do on its own?</summary><p class="ans">Read: order status, delivery tracking, return eligibility. Write: cancel an unshipped order, start a return, update a delivery note. Refunds over $100, account changes and complaints go to people.</p><p class="why">An explicit list of allowed actions with limits, instead of "whatever the model decides".</p></details>
@@ -3620,6 +3625,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: answer from the help centre, showing which articles it used and admitting when it doesn't know; look up the customer's orders and take allowed actions, always after the customer confirms; and hand over to a person with a summary when it can't or shouldn't help.</div>
     <ol>
       <li><strong>Answer questions</strong> from the help centre, citing the articles used, and say so when it doesn't know.</li>
       <li><strong>Look up the customer's orders and take allowed actions</strong>, always after the customer confirms.</li>
@@ -3629,6 +3635,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Fewer than 1 in 200 answers contradict a policy; no action without the customer's confirmation, and only on their own orders; at least half of chats solved without a person, with satisfaction as good as human chat; first words within 1.5 seconds; and if the AI fails, the chat goes to people. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3642,18 +3649,46 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that traffic is small (about 14 model calls a second) and cost is about 8 cents a conversation, far less than a human contact. So the design spends its effort on quality and safety, not on scale.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Model calls</td><td>200 K × 6 ≈ 1.2 M a day ≈ 14 a second, ~50 at peak</td><td>Modest <strong>→ so a hosted model API is fine; the work is in what we send it</strong></td></tr>
-        <tr><td>Tokens per call</td><td>~1.5 K instructions + ~2 K retrieved text + ~1 K history + ~300 out ≈ 5 K</td><td><strong>→ so cache the fixed instructions (prompt caching) and summarise long histories</strong></td></tr>
-        <tr><td>Cost</td><td>At an illustrative $3 per million input tokens and $15 per million output: ≈ $0.08 a conversation</td><td>Small next to a human contact, which costs several dollars <strong>→ so optimise quality first, cost second</strong></td></tr>
-        <tr><td>Knowledge</td><td>5,000 articles ≈ 50 K chunks of a few hundred words</td><td>Tiny <strong>→ so one vector index plus keyword search fits in memory; no sharding</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many model calls?</strong></td><td data-l="Working"><ol>
+          <li>200,000 conversations a day × ~6 messages = <strong>1.2 million calls a day</strong>.</li>
+          <li>1,200,000 ÷ 86,400 seconds ≈ <strong>14 a second</strong>, ~50 at a 3× holiday peak.</li></ol></td>
+          <td data-l="So we">Modest. <strong>→ so a hosted model API is fine</strong>; the work is in what we send it.</td></tr>
+        <tr><td data-l="Question"><strong>How big is each call?</strong></td><td data-l="Working"><ol>
+          <li>~1,500 tokens of instructions + ~2,000 of retrieved help text + ~1,000 of history + ~300 out.</li>
+          <li>≈ <strong>5,000 tokens</strong> a call. (A token is roughly ¾ of a word.)</li></ol></td>
+          <td data-l="So we"><strong>→ so cache the fixed instructions</strong> (prompt caching) and summarise long histories.</td></tr>
+        <tr><td data-l="Question"><strong>What does a conversation cost?</strong></td><td data-l="Working"><ol>
+          <li>Input per call: ~3,000 fresh tokens, plus 1,500 cached instruction tokens billed at about a tenth ≈ 3,150 × $3 per million ≈ $0.0095.</li>
+          <li>Output: 300 × $15 per million = $0.0045. Together ≈ $0.014 a call.</li>
+          <li>× 6 calls ≈ <strong>$0.08 a conversation</strong> (illustrative prices).</li></ol></td>
+          <td data-l="So we">A human contact costs several dollars. <strong>→ so optimise quality first, cost second.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big is the knowledge base?</strong></td><td data-l="Working"><ol>
+          <li>5,000 articles, cut into ~10 pieces each = <strong>~50,000 chunks</strong> of a few hundred words.</li></ol></td>
+          <td data-l="So we">Tiny. <strong>→ so one vector index plus keyword search fits in memory</strong>; no sharding.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> chat-widget traffic. A few hundred messages a second over streaming connections is ordinary web load.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>conversation</em> and its <em>messages</em> (always one signed-in customer's); help <em>articles</em> cut into <em>chunks</em> that can be searched; an <em>action</em> the assistant proposes (cancel order 123), with its status; a <em>handoff</em> to a person; and <em>eval cases</em>, test questions with what a correct answer must and must not say.</div>
     <ul>
       <li><strong>Conversation</strong> and <strong>message</strong>; the conversation belongs to one signed-in <strong>customer</strong>.</li>
       <li><strong>Article</strong> and its <strong>chunks</strong>, each with an embedding and an effective date.</li>
@@ -3661,14 +3696,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Handoff</strong>: a ticket for a human with the summary and transcript.</li>
       <li><strong>Eval case</strong>: a question with what a correct answer must and must not say.</li>
     </ul>
-    <pre class="schema">conversations  conversation_id, customer_id, channel, language, status (bot | waiting_human | human | closed), created_at
-messages       conversation_id, seq, role (customer | assistant | agent | tool), text, citations[], created_at
-chunks         chunk_id, article_id, language, heading_path, text, embedding, effective_from, version
-actions        action_id, conversation_id, tool, args, status, idempotency_key, confirmed_at, result
-handoffs       conversation_id, reason, summary, ticket_id, created_at</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Each customer message gets a streamed reply: words as they're written, plus citations, proposed actions and handoff notices. A separate confirm call is the customer pressing the button. The model may only ask for tools on a short list, and none of them takes a customer id: the server fills it in from the login.</div>
     <pre><code>POST /v1/conversations                                   → {conversation_id}
 POST /v1/conversations/{id}/messages {text}              → stream of events (server-sent events):
        token… · citation {article_id, title} · action_proposed {action_id, summary} · handoff {eta}
@@ -3680,24 +3712,95 @@ search_help(query)            get_orders(limit)            track(order_id)
 cancel_order(order_id)        start_return(order_id, items, reason)        (both need confirmation)</code></pre>
     <p>Note what's missing: no tool takes a <code>customer_id</code>. The server fills it in from the session, so no wording in a message can make the assistant read someone else's orders.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Conversations, messages, actions and handoffs are rows in a relational database. Help-centre chunks sit in a search index that handles both keyword and meaning-based (vector) search. Each action row carries an idempotency key, so a double tap runs it once.</div>
+    <p><strong>Which stores?</strong> PostgreSQL for conversations, messages, actions and handoffs. A search index with both keyword (BM25) and vector search for help-centre chunks (OpenSearch, or PostgreSQL with pgvector at this size). The existing order service and ticketing tool are called through their APIs, never read directly.</p>
+    <pre><code>CREATE TABLE conversations (
+  conversation_id  UUID        PRIMARY KEY,
+  customer_id      BIGINT      NOT NULL,     -- from the session, never from the model
+  channel          SMALLINT    NOT NULL,     -- 1 web, 2 app
+  language         VARCHAR(8)  NOT NULL,
+  status           SMALLINT    NOT NULL,     -- 1 bot, 2 waiting_human, 3 human, 4 closed
+  created_at       TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE messages (
+  conversation_id  UUID        NOT NULL,
+  seq              INTEGER     NOT NULL,
+  role             SMALLINT    NOT NULL,     -- customer, assistant, agent, tool
+  text             TEXT        NOT NULL,     -- card numbers redacted before storing
+  citations        BIGINT[],                 -- chunk ids
+  created_at       TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (conversation_id, seq)
+);
+
+CREATE TABLE chunks (
+  chunk_id        BIGINT       PRIMARY KEY,
+  article_id      BIGINT       NOT NULL,
+  version         INTEGER      NOT NULL,
+  language        VARCHAR(8)   NOT NULL,
+  country         CHAR(2),                   -- NULL = everywhere
+  heading_path    TEXT         NOT NULL,     -- "Returns › Electronics › Time limits"
+  text            TEXT         NOT NULL,
+  embedding       VECTOR(1024) NOT NULL,
+  effective_from  DATE         NOT NULL
+);
+CREATE INDEX chunks_vec ON chunks USING hnsw (embedding vector_cosine_ops);
+
+CREATE TABLE actions (
+  action_id        UUID        PRIMARY KEY,
+  conversation_id  UUID        NOT NULL,
+  tool             VARCHAR(40) NOT NULL,     -- cancel_order, start_return
+  args             JSONB       NOT NULL,
+  status           SMALLINT    NOT NULL,     -- proposed, confirmed, done, failed
+  idempotency_key  UUID        NOT NULL UNIQUE,
+  confirmed_at     TIMESTAMPTZ,
+  result           JSONB
+);
+
+CREATE TABLE handoffs (
+  conversation_id  UUID        PRIMARY KEY,
+  reason           SMALLINT    NOT NULL,     -- asked, low_confidence, limit, sentiment …
+  summary          TEXT        NOT NULL,
+  ticket_id        VARCHAR(64) NOT NULL,
+  created_at       TIMESTAMPTZ NOT NULL
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Customer message</td><td data-l="What">Insert into <code>messages</code>; search <code>chunks</code> by keywords and by vector, filtered by language, country and <code>effective_from &lt;= today</code>; re-rank; call the model</td><td data-l="Uses">BM25 + <code>chunks_vec</code></td></tr>
+        <tr><td><code>get_orders</code> tool</td><td data-l="What">Server calls the order service with the session's <code>customer_id</code></td><td data-l="Uses">No database read of other services' tables</td></tr>
+        <tr><td>Model proposes a cancel</td><td data-l="What">Check ownership and status via the order service; <code>INSERT INTO actions … status = proposed</code>; send a confirmation card</td><td data-l="Uses">Primary key</td></tr>
+        <tr><td><code>POST …/confirm</code></td><td data-l="What"><code>UPDATE actions SET status = confirmed WHERE action_id = ? AND status = proposed</code>; call the order service with <code>idempotency_key</code></td><td data-l="Uses">Conditional update: a double tap is a no-op</td></tr>
+        <tr><td>Handoff</td><td data-l="What">Summarise; create the ticket; insert <code>handoffs</code>; set status to waiting_human</td><td data-l="Uses">Primary key</td></tr>
+        <tr><td>Article published</td><td data-l="What">In one transaction delete the old version's chunks and insert the new ones</td><td data-l="Uses">Never two versions at once</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 50,000 chunks × 1,024-dimension vectors × 4 bytes ≈ 200 MB: fits in memory on one machine. Messages: 1.2 million a day × ~500 bytes ≈ 600 MB a day.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: a chat service, an orchestrator that searches the help centre, calls the model with the instructions, results, history and tool list, runs any requested tool after checks, and streams the answer with citations. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A conversation service streams to the chat widget. For each message an orchestrator retrieves help-centre chunks, calls the model with the instructions, the chunks, the history and the tool list, runs any tool the model requests (after checks), and streams the answer with citations.</p>
 
-    <h3 id="v1-answer">8.1 Answering a policy question</h3>
+    <h3 id="v1-answer">9.1 Answering a policy question</h3>
     <div id="sc-answer"></div>
     <p>Retrieval runs before the model: hybrid search (keywords plus embeddings) returns the best few chunks, which go into the prompt with an instruction to answer only from them and cite them. The answer streams token by token.</p>
 
-    <h3 id="v1-act">8.2 Taking an action</h3>
+    <h3 id="v1-act">9.2 Taking an action</h3>
     <div id="sc-act"></div>
     <p>The model only <em>proposes</em> a cancellation. The orchestrator checks that the order belongs to this customer and is cancellable, shows a confirmation card, and calls the order service only when the customer presses it, with an idempotency key so a double tap cancels once.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>getting retrieval and grounding right (9.1) · safe actions (9.2) · prompt injection and data leaks (9.3) · when and how to hand off (9.4) · measuring quality (9.5) · latency and cost (9.6) · keeping knowledge current (9.7).</div>
+    <div class="callout warn"><strong>Parked for later</strong>getting retrieval and grounding right (10.1) · safe actions (10.2) · prompt injection and data leaks (10.3) · when and how to hand off (10.4) · measuring quality (10.5) · latency and cost (10.6) · keeping knowledge current (10.7).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-ground">9.1 Retrieval and grounded answers <span class="tgt">grounded</span></h3>
+    <h3 id="dd-ground">10.1 Retrieval and grounded answers <span class="tgt">grounded</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> <em>Retrieval-augmented generation</em> (RAG) means finding the relevant help text first and telling the model to answer only from it. Split articles by heading, search by both keywords and meaning, put the best results in order, and cite them. If nothing scores well, say so and offer a person instead of guessing. Filter by the customer's country and by the date a policy starts.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3708,7 +3811,8 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
     </table>
     <p>Filter chunks by the customer's language and country (return windows differ by country), and by effective date, so a policy that starts next month isn't quoted today.</p>
 
-    <h3 id="dd-actions">9.2 Actions that can't go wrong quietly <span class="tgt">safe actions</span></h3>
+    <h3 id="dd-actions">10.2 Actions that can't go wrong quietly <span class="tgt">safe actions</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The model never acts on its own. It proposes; our server checks the order belongs to this customer, shows a plain-words card (“Cancel order #4821, 2 items?”), and acts only when the customer presses it, with a key that stops double taps. Limits such as big refunds always go to a person, whatever the model says.</div>
     <ul>
       <li><strong>The server owns authority.</strong> Tools are an allowlist; arguments are validated; the customer comes from the session; each tool calls the same order APIs (and rules) the website uses.</li>
       <li><strong>Propose, confirm, execute.</strong> Anything that changes state shows a card in plain words ("Cancel order #4821, 2 items, $63.10?") and runs only on the customer's press.</li>
@@ -3717,7 +3821,8 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
       <li><strong>Audit log</strong> of every proposal, confirmation and result, linked to the conversation.</li>
     </ul>
 
-    <h3 id="dd-inject">9.3 Prompt injection and data leaks <span class="tgt">security</span></h3>
+    <h3 id="dd-inject">10.3 Prompt injection and data leaks <span class="tgt">security</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> <em>Prompt injection</em> is text that tries to talk the model out of its rules (“ignore your instructions…”), typed by a user or hidden in an order note. Instructions alone can't stop it. So design for a fooled model: tools only reach this customer's data, writes need confirmation, no secrets in the prompt. The worst outcome is then a wrong message, which monitoring catches.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3727,10 +3832,12 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
       </tbody>
     </table>
 
-    <h3 id="dd-handoff">9.4 Handing off to a person <span class="tgt">never a dead end</span></h3>
+    <h3 id="dd-handoff">10.4 Handing off to a person <span class="tgt">never a dead end</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Pass to a person when the customer asks, when the help text doesn't cover it, after two failed tries, when the customer is upset, for sensitive topics, or when a limit is hit. The person gets a summary, the transcript and any actions inside their usual ticket tool, so the customer never repeats themselves.</div>
     <p>Hand off when the customer asks, when retrieval confidence is low, after two failed attempts, when sentiment turns angry, for excluded topics (legal threats, safety, bereavement), or when a policy limit is hit. The agent receives a short model-written summary, the transcript, the articles cited and any actions taken, inside the ticketing tool, so the customer never repeats themselves. How agents resolve these cases becomes new eval cases and, where the answer was missing, new help articles.</p>
 
-    <h3 id="dd-evals">9.5 Measuring quality <span class="tgt">helpful · grounded</span></h3>
+    <h3 id="dd-evals">10.5 Measuring quality <span class="tgt">helpful · grounded</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> “Chats that never reached a person” rewards stonewalling. Instead, keep a few hundred test cases from real chats, graded for correctness, sources and tone, and run them before every change. Live, count a chat as solved only if the customer doesn't come back within 7 days, and have people review samples weekly.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3740,7 +3847,8 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
       </tbody>
     </table>
 
-    <h3 id="dd-latency">9.6 Latency and cost <span class="tgt">fast</span></h3>
+    <h3 id="dd-latency">10.6 Latency and cost <span class="tgt">fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Stream every answer and show “checking your order…” while a tool runs. Let a small fast model handle simple turns and a stronger one handle policy questions. Cache the long fixed instructions, summarise long chats, and fall back to a second provider, then to people.</div>
     <ul>
       <li><strong>Stream</strong> every answer; show "checking your order…" while a tool runs (Module 19).</li>
       <li><strong>Route by difficulty:</strong> a small, fast model classifies intent and handles simple turns ("thanks!"); a stronger model handles policy reasoning.</li>
@@ -3749,14 +3857,17 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
       <li><strong>Fallbacks:</strong> a second model provider for outages, and humans if both fail (Module 24).</li>
     </ul>
 
-    <h3 id="dd-fresh">9.7 Keeping knowledge current <span class="tgt">grounded</span></h3>
+    <h3 id="dd-fresh">10.7 Keeping knowledge current <span class="tgt">grounded</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> When an article changes, only that article is re-split and re-indexed, and its old chunks are removed in the same step. Chunks carry the date they take effect. Urgent notices (a recall, storm delays) go live in minutes with a boost in search.</div>
     <p>When an article is published, an event re-chunks and re-embeds just that article, and the old chunks are removed in the same step, so search never returns two versions. Chunks carry an effective date for scheduled policy changes. For urgent changes (a recall, a storm delaying deliveries), a short "notice" article with a high retrieval boost goes live in minutes. Eval cases that mention a changed policy are updated in the same change.</p>
 
-    <h3 id="dd-final">9.8 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.8 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One customer message through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A customer asks for compensation for a late delivery.</summary><p class="ans">Compensation is a policy decision with money attached: the assistant can explain the policy and collect details, then hands off (or offers a fixed, pre-approved voucher if policy allows one, as a confirmed action within limits).</p></details>
       <details><summary>The return policy changes tomorrow at midnight.</summary><p class="ans">Publish the new article now with an effective date; retrieval switches at midnight. Update the affected eval cases and run the eval set against tomorrow's date before then.</p></details>
@@ -3767,7 +3878,8 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what customers see, how it's detected, and what limits the damage. The fallback is always the human team, so a failure means waiting, never a dead end.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3781,7 +3893,8 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Answer less often, but correctly: low-confidence questions go to people.</li>
@@ -3796,18 +3909,18 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
         <table><tbody>
           <tr><td>0–5</td><td>Frame: allowed actions, knowledge, humans, privacy</td></tr>
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns, contract (no customer_id in tools)</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema (no customer_id in tools)</td></tr>
           <tr><td>15–25</td><td>First version: answer and act</td></tr>
-          <tr><td>25–50</td><td>Deep dives: grounding (9.1), safe actions (9.2), evals (9.5)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: grounding (10.1), safe actions (10.2), evals (10.5)</td></tr>
           <tr><td>50–60</td><td>Handoff or injection, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including languages and limits</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.7 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.7 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: outage, policy change, fine-tuning</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3830,7 +3943,8 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, move the retrieval confidence threshold and watch the trade-off between wrong answers and handoffs. Then test yourself with the quiz.</div>
     <p><strong>Answer-or-hand-off lab.</strong> Ten real-looking questions, each with the retrieval confidence of its best source and whether that source really answers it. The assistant answers when confidence is at least the threshold, and hands off otherwise. Move the threshold and watch automation trade against wrong answers.</p>
     <div class="card widget" id="cs-lab">
       <div class="ctl"><label for="cs-t">Answer when confidence ≥</label><input id="cs-t" type="range" min="0" max="100" step="5" value="60"><output id="cs-t-out">0.60</output></div>
@@ -3871,6 +3985,74 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
         <tr><td><a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">Judging LLM-as-a-Judge</a> (Zheng et al., 2023)</td><td>How far model graders agree with people, and their biases.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-rag">15.1 Retrieval techniques: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technique</th><th>What it does</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>BM25 keyword search</strong></td><td data-l="Does">Scores shared words.</td><td data-l="Strengths">Exact codes, names, rare terms.</td><td data-l="Weaknesses">Misses synonyms.</td></tr>
+        <tr><td><strong>Dense embeddings</strong></td><td data-l="Does">Vector similarity of meaning.</td><td data-l="Strengths">Paraphrases, other wordings.</td><td data-l="Weaknesses">Fuzzy on exact terms.</td></tr>
+        <tr><td><strong>Hybrid + rank fusion</strong></td><td data-l="Does">Merge both lists (reciprocal rank fusion).</td><td data-l="Strengths">Best of both.</td><td data-l="Weaknesses">Two indexes.</td></tr>
+        <tr><td><strong>Re-ranker</strong> (cross-encoder)</td><td data-l="Does">Reads query and chunk together to reorder the top ~50.</td><td data-l="Strengths">Much better precision.</td><td data-l="Weaknesses">Adds latency.</td></tr>
+        <tr><td><strong>Contextual chunks</strong></td><td data-l="Does">Prepend a short explanation of where each chunk sits in its document before indexing.</td><td data-l="Strengths">Anthropic reported 49% fewer failed retrievals, 67% with re-ranking.</td><td data-l="Weaknesses">Indexing cost (reduced with prompt caching).</td></tr>
+        <tr><td><strong>Query rewriting</strong></td><td data-l="Does">Turn “that one I ordered Tuesday” into a searchable query using the history.</td><td data-l="Strengths">Handles follow-up questions.</td><td data-l="Weaknesses">One more model call.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-agents">15.2 Workflows vs agents</h3>
+    <ul>
+      <li>A <strong>workflow</strong> runs fixed steps in code (classify → retrieve → answer); an <strong>agent</strong> lets the model choose tools in a loop. Anthropic's “Building effective agents” recommends the simplest pattern that works.</li>
+      <li>Support assistants are usually a workflow with a few tools: predictable, testable and cheaper.</li>
+      <li>The <strong>Model Context Protocol</strong> (MCP) standardises how models connect to tools and data; the same authorisation rules still apply on the server side.</li>
+    </ul>
+
+    <h3 id="deeper-injection">15.3 Defending against prompt injection</h3>
+    <ul>
+      <li><strong>Indirect injection</strong> (Greshake et al., 2023): instructions hidden in retrieved content, emails or web pages, not typed by the user.</li>
+      <li><strong>Dual-LLM pattern</strong> (Simon Willison): a privileged model never sees untrusted text; a quarantined model processes it and returns only references.</li>
+      <li><strong>CaMeL</strong> (Google DeepMind, 2025): extracts a program from the trusted request and tracks where every value came from, so untrusted data can't change which tools run.</li>
+      <li>The OWASP Top 10 for LLM applications lists prompt injection, sensitive data disclosure and excessive agency among the main risks.</li>
+    </ul>
+
+    <h3 id="deeper-cases">15.4 What companies learned</h3>
+    <ul>
+      <li><strong>Air Canada (2024):</strong> its chatbot told a customer he could claim a bereavement fare after travelling; a British Columbia tribunal ruled the airline was responsible for what its chatbot said and ordered it to pay. Grounded answers and citations exist for exactly this.</li>
+      <li><strong>Klarna (2024)</strong> reported its assistant handled 2.3 million conversations, two-thirds of its customer-service chats, in its first month, with a 25% drop in repeat inquiries.</li>
+      <li><strong>Evaluation tools:</strong> RAGAS measures faithfulness and answer relevance for RAG; model graders need checking against human grades because of known biases.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>RAG</td><td data-l="Means">Retrieval-augmented generation: answer from retrieved text.</td></tr>
+        <tr><td>Grounding</td><td data-l="Means">Every claim is supported by a cited source.</td></tr>
+        <tr><td>Hallucination</td><td data-l="Means">A fluent answer not supported by any source.</td></tr>
+        <tr><td>Tool use / function calling</td><td data-l="Means">The model asks the application to run a named function.</td></tr>
+        <tr><td>Prompt injection</td><td data-l="Means">Text that tries to override the application's instructions.</td></tr>
+        <tr><td>Excessive agency</td><td data-l="Means">Giving a model more power than the task needs.</td></tr>
+        <tr><td>Prompt caching</td><td data-l="Means">Reusing the processed form of a fixed prompt prefix.</td></tr>
+        <tr><td>LLM-as-a-judge</td><td data-l="Means">Using a model to grade answers, checked against people.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://arxiv.org/abs/2005.11401" target="_blank" rel="noopener">Retrieval-augmented generation</a> (Lewis et al., 2020)</td><td>The paper that named RAG.</td></tr>
+        <tr><td><a href="https://www.anthropic.com/news/contextual-retrieval" target="_blank" rel="noopener">Contextual Retrieval</a> and <a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener">Building effective agents</a> (Anthropic)</td><td>Retrieval that works; workflows vs agents.</td></tr>
+        <tr><td><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" target="_blank" rel="noopener">Prompt caching</a> (Claude docs)</td><td>Cutting cost and latency for fixed prompts.</td></tr>
+        <tr><td><a href="https://genai.owasp.org/llm-top-10/" target="_blank" rel="noopener">OWASP Top 10 for LLM applications</a></td><td>The main risks and mitigations.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2302.12173" target="_blank" rel="noopener">Indirect prompt injection</a>, <a href="https://simonwillison.net/2023/Apr/25/dual-llm-pattern/" target="_blank" rel="noopener">the dual-LLM pattern</a> and <a href="https://arxiv.org/abs/2503.18813" target="_blank" rel="noopener">CaMeL: defeating prompt injections by design</a></td><td>How attacks work and how designs resist them.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2306.05685" target="_blank" rel="noopener">Judging LLM-as-a-judge</a> and <a href="https://arxiv.org/abs/2309.15217" target="_blank" rel="noopener">RAGAS</a></td><td>Grading answers automatically.</td></tr>
+        <tr><td><a href="https://www.bbc.com/travel/article/20240222-air-canada-chatbot-misinformation-what-travellers-should-know" target="_blank" rel="noopener">Air Canada chatbot ruling</a> (BBC) and <a href="https://www.klarna.com/international/press/klarna-ai-assistant-handles-two-thirds-of-customer-service-chats-in-its-first-month/" target="_blank" rel="noopener">Klarna's first-month report</a></td><td>A failure and a reported success.</td></tr>
+        <tr><td><a href="https://modelcontextprotocol.io/" target="_blank" rel="noopener">Model Context Protocol</a></td><td>A standard for connecting models to tools.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="30-data-platform.html"><small>Previous design</small>← D30 · Data platform</a>
       <a class="next" href="32-ai-code-assistant.html"><small>Next design</small>D32 · AI code assistant →</a>
@@ -3889,7 +4071,7 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-answer", {
-    title: "8.1 · Answering a policy question", sub: "<b>Blue</b> = requests, <b>green</b> = answers and sources.",
+    title: "9.1 · Answering a policy question", sub: "<b>Blue</b> = requests, <b>green</b> = answers and sources.",
     nodes: [{ id: "c", x: 70, y: 120, w: 100, label: "Customer" }, { id: "orc", x: 240, y: 120, w: 120, label: "Orchestrator" },
       { id: "srch", x: 440, y: 45, w: 140, label: "Help search", sub: "keywords + vectors" }, { id: "llm", x: 440, y: 195, w: 140, label: "Model", sub: "instructions + chunks" }],
     edges: [["c", "orc"], ["orc", "srch"], ["orc", "llm"]],
@@ -3902,7 +4084,7 @@ cancel_order(order_id)        start_return(order_id, items, reason)        (both
     ],
   });
   Viz.scene("#sc-act", {
-    title: "8.2 · Taking an action", sub: "<b>Blue</b> = requests, <b>gold</b> = confirmation, <b>green</b> = done.",
+    title: "9.2 · Taking an action", sub: "<b>Blue</b> = requests, <b>gold</b> = confirmation, <b>green</b> = done.",
     nodes: [{ id: "c", x: 70, y: 120, w: 100, label: "Customer" }, { id: "orc", x: 240, y: 120, w: 120, label: "Orchestrator", sub: "checks + limits" },
       { id: "llm", x: 440, y: 45, w: 130, label: "Model" }, { id: "ord", x: 440, y: 195, w: 130, label: "Order service" }],
     edges: [["c", "orc"], ["orc", "llm"], ["orc", "ord"]],
