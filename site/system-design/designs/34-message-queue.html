@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .rep { display: grid; gap: 6px; }
   .rep .r { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; font: .84rem var(--mono); }
   .rep .cells { display: flex; gap: 3px; flex-wrap: wrap; }
@@ -3538,13 +3539,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3600,6 +3603,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A message queue like Apache Kafka: services publish events (“order placed”), and other services read them, reliably and in huge volumes. Three hard parts: keeping copies on other machines makes messages safe but slower; readers crash, restart and fall behind, and the system must neither lose messages nor resend them forever; and keeping everything in one global order doesn't scale.</div>
     <p><em>"Design a distributed message queue that services use to publish events and consume them, durably and at high throughput."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3610,6 +3614,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: a work queue or an event log, how much traffic, how long to keep data, ordering, whether losing a message is allowed, delivery guarantees and latency. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>A work queue or an event log?</summary><p class="ans">An event log: several independent consumer groups each read every message, and can re-read history.</p><p class="why">That rules out deleting a message when it's consumed. Messages are kept for a retention period, and each group tracks its own position.</p></details>
       <details><summary>How much traffic?</summary><p class="ans">About 1 million messages a second at peak, average 1 KB, so 1 GB/s in; consumers read it about three times over.</p><p class="why">Far beyond one machine: the log must be split into partitions spread over many brokers.</p></details>
@@ -3622,6 +3627,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: a producer publishes a message to a <em>topic</em> and learns when it's safely stored; a group of readers reads every message, in order per key, sharing the work; and messages are kept for a set time so readers can replay. Priorities and delayed delivery belong to a different kind of queue.</div>
     <ol>
       <li><strong>A producer can publish</strong> a message (key, value) to a topic and learn when it's durably stored.</li>
       <li><strong>A consumer group can read</strong> every message of a topic in order per key, sharing the work across its members.</li>
@@ -3631,6 +3637,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> 1 GB a second in and 3 GB out, doubling yearly; a confirmed message survives losing any one server; publish to read in under 50 ms; order per key, with no message skipped; and writing resumes within seconds when a server dies. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3644,19 +3651,46 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that disks and network, not CPU, decide the cluster size: 3 GB a second of writes once copied three times, and 1.8 PB for a week. They also show why producers must send messages in batches and why the number of partitions limits how many readers can share the work.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Write throughput</td><td>1 GB/s × replication factor 3 = 3 GB/s of disk writes; a broker sustains maybe 200–500 MB/s</td><td><strong>→ so we need tens of brokers and hundreds of partitions</strong>, sized by disk and network</td></tr>
-        <tr><td>Storage</td><td>1 GB/s × 86,400 s × 7 days × 3 replicas ≈ 1.8 PB</td><td>Local disks get expensive <strong>→ so old segments move to object storage (tiered storage)</strong></td></tr>
-        <tr><td>Message size</td><td>1 KB; a network round trip per message would cap a producer at a few thousand a second</td><td><strong>→ so producers batch (by size or a few ms) and compress batches</strong></td></tr>
-        <tr><td>Partitions per topic</td><td>A partition is consumed by one member of a group; a consumer does ~10–50 MB/s</td><td>A 500 MB/s topic needs ≥ 20 consumers <strong>→ so it needs ≥ 20 partitions, and more for growth</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much disk writing?</strong></td><td data-l="Working"><ol>
+          <li>1 GB a second in × 3 copies = <strong>3 GB a second</strong> of disk writes.</li>
+          <li>One broker sustains maybe 200–500 MB a second.</li>
+          <li>3,000 ÷ 300 ≈ 10, plus headroom for reads, failures and growth = <strong>tens of brokers</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so tens of brokers and hundreds of partitions</strong>, sized by disk and network.</td></tr>
+        <tr><td data-l="Question"><strong>How much storage for a week?</strong></td><td data-l="Working"><ol>
+          <li>1 GB × 86,400 seconds = 86 TB a day.</li>
+          <li>× 7 days × 3 copies ≈ <strong>1.8 PB</strong>.</li></ol></td>
+          <td data-l="So we">Local disks get expensive. <strong>→ so older files move to object storage</strong> (tiered storage).</td></tr>
+        <tr><td data-l="Question"><strong>Why batch messages?</strong></td><td data-l="Working"><ol>
+          <li>A message is 1 KB. If each needed its own network round trip (~0.5 ms), one producer could send only about 2,000 a second.</li></ol></td>
+          <td data-l="So we"><strong>→ so producers batch</strong> by size or a few milliseconds, and compress each batch.</td></tr>
+        <tr><td data-l="Question"><strong>How many partitions does a topic need?</strong></td><td data-l="Working"><ol>
+          <li>In a group, each partition is read by one member; one member handles ~10–50 MB a second.</li>
+          <li>A 500 MB/s topic ÷ 25 MB/s = <strong>at least 20 readers</strong>, so at least 20 partitions.</li></ol></td>
+          <td data-l="So we"><strong>→ so choose partitions for peak readers</strong>, plus room to grow.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers. Skipped: the number of topics (metadata only) and producer count (connections are cheap).</p>
+    <p><strong>What we skip, and why:</strong> the number of topics (only metadata) and producers (connections are cheap). All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>topic</em>, split into <em>partitions</em> (each an ordered, append-only list); a <em>message</em> with its <em>offset</em> (its position number in the partition); a <em>broker</em> (a server; one copy of each partition is the <em>leader</em>); a <em>consumer group</em> and the offset it has reached; and the <em>controller</em> that knows who leads what.</div>
     <ul>
       <li><strong>Topic</strong>, split into <strong>partitions</strong>: each an append-only, ordered log.</li>
       <li><strong>Message</strong>: key, value, headers, timestamp, and its <strong>offset</strong> (position) in the partition.</li>
@@ -3664,13 +3698,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Consumer group</strong> and its <strong>committed offset</strong> per partition.</li>
       <li><strong>Controller</strong>: the metadata authority (which broker leads which partition).</li>
     </ul>
-    <pre class="schema">partition      topic, id, leader_broker, replicas[], in_sync_replicas[], leader_epoch
-segment files  partition/00000000000004180000.log  + .index (offset → file position) + .timeindex
-message        offset, timestamp, key, value, headers             (inside compressed batches)
-offsets        (group, topic, partition) → committed_offset       (itself stored in an internal, compacted topic)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A compact binary protocol over long-lived connections. Producers send batches straight to the partition's leader and choose how many copies must exist before it confirms. Readers ask for messages from an offset and wait if there are none yet, then record how far they've got. Each producer numbers its messages, so a resent batch isn't stored twice.</div>
     <pre><code>Binary protocol over long-lived TCP (not REST: per-message HTTP is too costly)
 Produce   {topic, partition (or key), batch[{key, value, headers}], acks: 0 | 1 | all}
   ← {base_offset} | error (NOT_LEADER → refresh metadata and retry)
@@ -3682,27 +3714,67 @@ Metadata  {topics} ← partition → leader map</code></pre>
     <p>Producers send to the partition leader directly; the key's hash picks the partition. A producer id plus a sequence number per partition lets the broker drop duplicate retries (idempotent producer).</p>
     <p><strong>Data flow:</strong> producer batches by partition → leader appends to its log → followers fetch and append → leader acknowledges per <code>acks</code> → consumers fetch from their committed offset → process → commit the next offset.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> There's no database: each partition is a folder of files on disk, written only at the end, with small index files to find an offset quickly. The cluster's metadata (who leads which partition) is kept by the controllers, and each group's progress is stored in a special internal topic.</div>
+    <p><strong>Which stores?</strong> No database. Each partition replica is a directory of segment files on the broker's disk (older segments in object storage). Cluster metadata lives in the controllers' Raft log. Consumer group offsets live in an internal compacted topic.</p>
+    <pre><code>-- on a broker's disk, one directory per partition replica
+orders-7/
+  00000000000004180000.log        -- record batches, appended only
+  00000000000004180000.index      -- sparse: offset → byte position
+  00000000000004180000.timeindex  -- timestamp → offset
+  00000000000004250000.log        -- the active segment
+  leader-epoch-checkpoint         -- epoch → first offset
+
+-- one record batch (compressed as a unit)
+batch  base_offset, length, partition_leader_epoch, crc,
+       producer_id, producer_epoch, base_sequence,   -- for duplicate detection
+       records[ {offset_delta, timestamp_delta, key, value, headers} ]
+
+-- controller metadata (Raft log, in memory on every broker)
+partition  (topic, id) → leader, leader_epoch, replicas[], isr[]
+broker     id → host, rack, registration epoch
+
+-- internal topic __consumer_offsets (compacted: latest value per key)
+key   (group, topic, partition)
+value committed_offset, leader_epoch, metadata, commit_time</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>Produce</code> (acks=all)</td><td data-l="What">Leader checks <code>producer_id</code> + sequence for duplicates; appends the batch to the active <code>.log</code>; waits until every ISR follower has fetched past it; replies with <code>base_offset</code></td><td data-l="Uses">Sequential append; page cache</td></tr>
+        <tr><td><code>Fetch</code> from offset N</td><td data-l="What">Find the segment whose base offset ≤ N; look up N in its sparse <code>.index</code>; send bytes from there (zero-copy from the page cache)</td><td data-l="Uses">Binary search over segments and index</td></tr>
+        <tr><td><code>CommitOffset</code></td><td data-l="What">Append (group, topic, partition) → offset to <code>__consumer_offsets</code></td><td data-l="Uses">Compaction keeps only the latest</td></tr>
+        <tr><td>Broker dies</td><td data-l="What">Controller picks a new leader from <code>isr</code>; increments <code>leader_epoch</code>; clients refresh metadata</td><td data-l="Uses">Raft metadata log</td></tr>
+        <tr><td>Retention</td><td data-l="What">Delete or upload whole old segment files</td><td data-l="Uses">Files, never single messages</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> with 1 GB segments and 1.8 PB stored, there are ~1.8 million segment files across the cluster, which is why older segments move to object storage and brokers keep only hours or days locally.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: brokers append to partition files, a controller knows the leaders, producers send to leaders, and consumer groups pull. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Brokers that append to partition logs on disk, a controller that knows the leaders, producers that send to leaders, consumer groups that pull.</p>
 
-    <h3 id="v1-produce">8.1 Publishing</h3>
+    <h3 id="v1-produce">9.1 Publishing</h3>
     <div id="sc-prod"></div>
     <p>An append is a sequential write to the end of the current segment file: the operating system's page cache absorbs it and the disk sees large sequential writes, which is why one broker can take hundreds of MB a second.</p>
 
-    <h3 id="v1-consume">8.2 Consuming as a group</h3>
+    <h3 id="v1-consume">9.2 Consuming as a group</h3>
     <div id="sc-cons"></div>
     <p>Partitions are divided among the group's members; each partition has exactly one reader in the group, so order per partition is kept. The consumer commits the next offset after processing: if it crashes before committing, the next owner re-reads from the last commit (at least once).</p>
 
-    <h3 id="v1-retain">8.3 Keeping and deleting</h3>
+    <h3 id="v1-retain">9.3 Keeping and deleting</h3>
     <p>Retention deletes whole old segment files, never single messages: cheap and fast. Consumers can rewind to any retained offset to replay.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>a broker dies (9.1) · who decides the leader (9.2) · consumers join and leave (9.3) · a hot key (9.4) · duplicates (9.5) · a petabyte of retention (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>a broker dies (10.1) · who decides the leader (10.2) · consumers join and leave (10.3) · a hot key (10.4) · duplicates (10.5) · a petabyte of retention (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-rep">9.1 Replication and acknowledgements <span class="tgt">durability · availability</span></h3>
+    <h3 id="dd-rep">10.1 Replication and acknowledgements <span class="tgt">durability · availability</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each partition has a leader and followers that copy it. The followers that are up to date form the <em>in-sync replica set</em> (ISR). With the strict setting, the leader confirms a message only when every in-sync copy has it, and refuses writes if fewer than two copies would exist. A confirmed message then survives as long as one in-sync copy does.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3711,12 +3783,14 @@ Metadata  {topics} ← partition → leader map</code></pre>
         <tr><td class="great">✓ Great</td><td><strong>Leader-follower with an in-sync replica set (ISR)</strong>: followers pull from the leader; a follower that falls behind leaves the ISR; with <code>acks=all</code> the leader acknowledges once every ISR member has the message, and <code>min.insync.replicas=2</code> refuses writes if fewer than two copies would exist</td><td>No acknowledged message is lost while one in-sync copy survives. Only in-sync replicas can become leader. Producers that can afford loss still choose <code>acks=1</code> for speed.</td></tr>
       </tbody>
     </table>
-    <p>Try the trade-off in the lab in section 13: crash the leader after message 7 with each setting.</p>
+    <p>Try the trade-off in the lab in section 14: crash the leader after message 7 with each setting.</p>
 
-    <h3 id="dd-ctrl">9.2 Who decides who leads <span class="tgt">availability · consistency</span></h3>
+    <h3 id="dd-ctrl">10.2 Who decides who leads <span class="tgt">availability · consistency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A small group of controllers agrees (using Raft) on the cluster's facts: which brokers hold which partitions and who leads. When a broker dies, the controller picks a new leader from the up-to-date copies and bumps a counter (the <em>leader epoch</em>), so messages from the old leader are rejected.</div>
     <p>A controller holds the cluster metadata: partitions, replicas, ISR, leaders. It must itself be fault tolerant and agree on one truth: Kafka moved this from ZooKeeper to a built-in Raft quorum of controllers (KRaft). When a broker dies, the controller picks a new leader from the ISR for each of its partitions and bumps the partition's <strong>leader epoch</strong>; brokers and clients reject requests carrying an old epoch, so a returning old leader can't accept writes (fencing, Module 21). Rule to state: an out-of-sync replica must never become leader unless you explicitly accept data loss ("unclean" election).</p>
 
-    <h3 id="dd-group">9.3 Consumer groups and rebalancing <span class="tgt">no skipped messages</span></h3>
+    <h3 id="dd-group">10.3 Consumer groups and rebalancing <span class="tgt">no skipped messages</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A coordinator gives each partition to exactly one member of a group. Rather than making everyone stop and swap whenever someone joins or leaves, move only the partitions that must move, and let a restarting member reclaim its own. Deploys then cause small, local pauses.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3726,10 +3800,12 @@ Metadata  {topics} ← partition → leader map</code></pre>
       </tbody>
     </table>
 
-    <h3 id="dd-hot">9.4 A hot key <span class="tgt">throughput · latency</span></h3>
+    <h3 id="dd-hot">10.4 A hot key <span class="tgt">throughput · latency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> All messages with one key go to one partition, so one huge customer can overload it while others sit idle. Fixes: split that key across a few partitions (giving up strict order for it), give big customers their own topic, or only use keys where order truly matters.</div>
     <p>All messages with one key go to one partition, so a celebrity user or a huge customer can overload one partition while others idle. Options: spread that key over several partitions with a suffix (losing per-key order unless you re-merge), give big tenants their own topics, or rely on the producer's partitioner only for keys that truly need order and use round-robin for the rest. Watch per-partition bytes in, not just the topic total.</p>
 
-    <h3 id="dd-eos">9.5 Duplicates and exactly once <span class="tgt">consistency</span></h3>
+    <h3 id="dd-eos">10.5 Duplicates and exactly once <span class="tgt">consistency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Record your progress only after processing a message, and make processing safe to repeat: that gives <em>at least once</em> with harmless duplicates, the right default. For read-transform-write pipelines, transactions save the output and the progress together, giving <em>exactly once</em> inside the log. Emails and payments outside it still need their own duplicate protection.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3739,14 +3815,17 @@ Metadata  {topics} ← partition → leader map</code></pre>
       </tbody>
     </table>
 
-    <h3 id="dd-tier">9.6 A petabyte of retention <span class="tgt">cost</span></h3>
+    <h3 id="dd-tier">10.6 A petabyte of retention <span class="tgt">cost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Keep recent files on the brokers' disks and move older ones to cheap object storage, fetching them back if someone replays. For topics where only the latest value per key matters, <em>compaction</em> removes older values in the background.</div>
     <p>Keep recent segments on brokers' local disks for fast reads, and move older ones to object storage (D35); brokers fetch them back when a consumer replays history. Brokers become lighter, so adding or replacing one moves little data. For "latest value per key" topics (account settings, a table's changelog), use <strong>log compaction</strong>: old values for a key are removed in the background, keeping only the latest.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One message through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A consumer group is hours behind.</summary><p class="ans">Lag (log end minus committed offset) is the alert. Scale out consumers up to the partition count; beyond that, more partitions are needed, which changes key placement, so plan partition counts ahead. Check whether processing, not fetching, is the bottleneck.</p></details>
       <details><summary>We need more partitions for an existing topic.</summary><p class="ans">Adding partitions is easy but changes which partition a key hashes to, breaking per-key order across the change. Either over-provision partitions up front, or create a new topic and migrate consumers deliberately.</p></details>
@@ -3759,7 +3838,8 @@ Metadata  {topics} ← partition → leader map</code></pre>
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what producers and readers see, how it's detected, and what limits the damage. Replication and leader election turn most failures into a pause of a few seconds.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3773,7 +3853,8 @@ Metadata  {topics} ← partition → leader map</code></pre>
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>A log, not a queue: replay and many readers, at the cost of storage.</li>
@@ -3791,7 +3872,7 @@ Metadata  {topics} ← partition → leader map</code></pre>
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
           <tr><td>10–15</td><td>Nouns, protocol, data flow</td></tr>
           <tr><td>15–25</td><td>First version: produce, consume, retain</td></tr>
-          <tr><td>25–50</td><td>Deep dives: replication (9.1), leadership (9.2), groups (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: replication (10.1), leadership (10.2), groups (10.3)</td></tr>
           <tr><td>50–60</td><td>Exactly once, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
@@ -3800,7 +3881,7 @@ Metadata  {topics} ← partition → leader map</code></pre>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
           <tr><td>15–22</td><td>Nouns, protocol, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: lag, repartitioning, other regions</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3823,7 +3904,8 @@ Metadata  {topics} ← partition → leader map</code></pre>
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, crash the leader after message 7 with each acknowledgement setting and see which messages survive. Then test yourself with the quiz.</div>
     <p><strong>Acknowledgement lab.</strong> A producer sends messages 1 to 10 to a partition with one leader and two followers. Followers copy with a delay of two messages. The leader crashes right after message 7. Which acknowledged messages survive the failover?</p>
     <div class="card widget" id="ack">
       <div class="ctl"><label>Producer setting</label><span class="seg" id="ack-s"></span></div>
@@ -3863,6 +3945,74 @@ Metadata  {topics} ← partition → leader map</code></pre>
         <tr><td><a href="https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/" target="_blank" rel="noopener">Exactly-once semantics in Kafka</a> (Confluent)</td><td>Idempotent producers and transactions, explained by their designers.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-systems">15.1 Messaging systems: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>System</th><th>Model</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Apache Kafka</strong></td><td data-l="Model">Partitioned log; consumer groups track offsets.</td><td data-l="Strengths">Throughput, replay, huge ecosystem.</td><td data-l="Weaknesses">Per-message acks and priorities are not its model (KIP-932 adds queue-style “share groups”).</td></tr>
+        <tr><td><strong>Apache Pulsar</strong></td><td data-l="Model">Brokers serve; storage in BookKeeper.</td><td data-l="Strengths">Stateless brokers, multi-tenancy, both queue and stream.</td><td data-l="Weaknesses">More moving parts.</td></tr>
+        <tr><td><strong>Redpanda</strong></td><td data-l="Model">Kafka protocol in C++, Raft per partition.</td><td data-l="Strengths">Lower latency, simpler operations.</td><td data-l="Weaknesses">Commercial licence for some features.</td></tr>
+        <tr><td><strong>WarpStream-style</strong> “diskless”</td><td data-l="Model">Kafka protocol, data written straight to object storage.</td><td data-l="Strengths">No inter-zone replication cost; stateless agents.</td><td data-l="Weaknesses">Higher latency (hundreds of ms).</td></tr>
+        <tr><td><strong>RabbitMQ</strong></td><td data-l="Model">Broker with queues, exchanges and routing; quorum queues use Raft; streams add a log.</td><td data-l="Strengths">Flexible routing, per-message acks.</td><td data-l="Weaknesses">Lower throughput than logs at scale.</td></tr>
+        <tr><td><strong>Amazon SQS</strong></td><td data-l="Model">Managed queue; messages hidden while in flight, deleted on ack.</td><td data-l="Strengths">No operations, scales automatically.</td><td data-l="Weaknesses">No replay; FIFO queues have lower limits.</td></tr>
+        <tr><td><strong>NATS JetStream</strong>, <strong>Google Pub/Sub</strong></td><td data-l="Model">Lightweight streams; managed pub/sub.</td><td data-l="Strengths">Simplicity; global managed service.</td><td data-l="Weaknesses">Different ordering and retention trade-offs.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-why-fast">15.2 Why a log is fast</h3>
+    <ul>
+      <li>Sequential appends and reads let the operating system's page cache and read-ahead do the work; Kafka's design notes argue sequential disk access can rival random memory access.</li>
+      <li><strong>Zero-copy</strong> (<code>sendfile</code>) moves bytes from the page cache to the network without copying through the application.</li>
+      <li>Batching and compression amortise per-message overhead. LinkedIn's 2014 benchmark reached about 2 million writes a second on three ordinary machines.</li>
+    </ul>
+
+    <h3 id="deeper-rebalance">15.3 Rebalancing and queues inside Kafka</h3>
+    <ul>
+      <li><strong>KIP-848</strong> moves partition assignment to the broker-side group coordinator, making rebalances incremental and much less disruptive.</li>
+      <li><strong>KIP-932</strong> adds “share groups”: several consumers can read the same partition with per-message acknowledgement, bringing work-queue behaviour to Kafka.</li>
+      <li><strong>KIP-500</strong> replaced ZooKeeper with KRaft, a Raft quorum of controllers, simplifying operations and speeding up failover.</li>
+    </ul>
+
+    <h3 id="deeper-semantics">15.4 Delivery semantics, precisely</h3>
+    <ul>
+      <li><strong>At most once:</strong> commit before processing; crashes lose messages.</li>
+      <li><strong>At least once:</strong> commit after processing; crashes cause redelivery; consumers must be idempotent.</li>
+      <li><strong>Exactly once (within the log):</strong> idempotent producers (producer id + sequence) plus transactions that atomically write outputs and input offsets; readers use <code>read_committed</code>.</li>
+      <li>Side effects outside the log still need idempotency keys or the <strong>outbox pattern</strong>.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Offset</td><td data-l="Means">A message's position number in its partition.</td></tr>
+        <tr><td>ISR</td><td data-l="Means">In-sync replicas: copies that are caught up with the leader.</td></tr>
+        <tr><td>High watermark</td><td data-l="Means">The last offset copied to all in-sync replicas; readers see up to here.</td></tr>
+        <tr><td>Leader epoch</td><td data-l="Means">A counter that rises with each new leader, so stale leaders are rejected.</td></tr>
+        <tr><td>Consumer lag</td><td data-l="Means">How far a group is behind the end of the log.</td></tr>
+        <tr><td>Log compaction</td><td data-l="Means">Keeping only the latest message per key.</td></tr>
+        <tr><td>Tiered storage</td><td data-l="Means">Older segments in object storage instead of broker disks.</td></tr>
+        <tr><td>Back-pressure</td><td data-l="Means">Slowing producers when the system can't keep up.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://kafka.apache.org/documentation/#design" target="_blank" rel="noopener">Kafka documentation: design</a></td><td>Persistence, replication and semantics from the source.</td></tr>
+        <tr><td><a href="https://notes.stephenholiday.com/Kafka.pdf" target="_blank" rel="noopener">Kafka: a distributed messaging system for log processing</a> (LinkedIn, 2011)</td><td>The original paper.</td></tr>
+        <tr><td><a href="https://engineering.linkedin.com/kafka/benchmarking-apache-kafka-2-million-writes-second-three-cheap-machines" target="_blank" rel="noopener">Benchmarking Kafka: 2 million writes a second</a></td><td>Why batching and sequential I/O win.</td></tr>
+        <tr><td><a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-500%3A+Replace+ZooKeeper+with+a+Self-Managed+Metadata+Quorum" target="_blank" rel="noopener">KIP-500</a>, <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-405%3A+Kafka+Tiered+Storage" target="_blank" rel="noopener">KIP-405</a>, <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-848%3A+The+Next+Generation+of+the+Consumer+Rebalance+Protocol" target="_blank" rel="noopener">KIP-848</a> and <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-932%3A+Queues+for+Kafka" target="_blank" rel="noopener">KIP-932</a></td><td>How Kafka evolved.</td></tr>
+        <tr><td><a href="https://www.confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it/" target="_blank" rel="noopener">Exactly-once semantics in Kafka</a></td><td>Idempotence and transactions.</td></tr>
+        <tr><td><a href="https://pulsar.apache.org/docs/next/concepts-architecture-overview/" target="_blank" rel="noopener">Pulsar architecture</a> and <a href="https://www.warpstream.com/blog/kafka-is-dead-long-live-kafka" target="_blank" rel="noopener">WarpStream: Kafka is dead, long live Kafka</a></td><td>Other ways to build the same thing.</td></tr>
+        <tr><td><a href="https://www.rabbitmq.com/docs/quorum-queues" target="_blank" rel="noopener">RabbitMQ quorum queues</a> and <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html" target="_blank" rel="noopener">Amazon SQS</a></td><td>Work queues, for contrast.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="33-stock-exchange.html"><small>Previous design</small>← D33 · Stock exchange</a>
       <a class="next" href="../index.html#designs"><small>Back to</small>All worked designs →</a>
@@ -3881,7 +4031,7 @@ Metadata  {topics} ← partition → leader map</code></pre>
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-prod", {
-    title: "8.1 · Publishing a batch", sub: "<b>Blue</b> = data, <b>teal</b> = log state, <b>green</b> = acknowledged.",
+    title: "9.1 · Publishing a batch", sub: "<b>Blue</b> = data, <b>teal</b> = log state, <b>green</b> = acknowledged.",
     nodes: [{ id: "p", x: 70, y: 110, w: 110, label: "Producer", sub: "batches by partition" }, { id: "md", x: 70, y: 220, w: 110, label: "Metadata", sub: "who leads?" },
       { id: "l", x: 300, y: 110, w: 150, label: "Broker 1", sub: "leader of orders-3" }, { id: "f1", x: 530, y: 60, w: 140, label: "Broker 2", sub: "follower" },
       { id: "f2", x: 530, y: 170, w: 140, label: "Broker 4", sub: "follower" }],
@@ -3895,7 +4045,7 @@ Metadata  {topics} ← partition → leader map</code></pre>
     ],
   });
   Viz.scene("#sc-cons", {
-    title: "8.2 · A consumer group shares partitions", sub: "Topic orders has 4 partitions; group billing has 2 members.",
+    title: "9.2 · A consumer group shares partitions", sub: "Topic orders has 4 partitions; group billing has 2 members.",
     nodes: [{ id: "p0", x: 80, y: 40, w: 110, label: "orders-0" }, { id: "p1", x: 80, y: 105, w: 110, label: "orders-1" }, { id: "p2", x: 80, y: 170, w: 110, label: "orders-2" }, { id: "p3", x: 80, y: 235, w: 110, label: "orders-3" },
       { id: "c1", x: 380, y: 75, w: 150, label: "billing #1", sub: "0, 1" }, { id: "c2", x: 380, y: 200, w: 150, label: "billing #2", sub: "2, 3" },
       { id: "off", x: 600, y: 140, w: 140, label: "Committed offsets", sub: "per partition" }],

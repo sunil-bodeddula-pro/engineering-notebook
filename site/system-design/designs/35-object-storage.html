@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .ec { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin: 10px 0; }
   .ec button { height: 54px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 600 .78rem var(--sans); cursor: pointer; display: grid; place-items: center; line-height: 1.2; }
   .ec button.d { background: hsl(172 62% 32% / .18); border-color: var(--accent); }
@@ -3535,13 +3536,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3597,6 +3600,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A storage service like Amazon S3: people create <em>buckets</em> (named containers) and store <em>objects</em> (files of any size) under a name, then read, list and delete them. Three hard parts: with a million disks, several die every day and no data may be lost; there are two different problems, billions of small records about files and petabytes of file contents; and keeping three full copies of everything is simple but very expensive.</div>
     <p><em>"Design a service like Amazon S3: users create buckets and store objects of any size by key, read them back, list them and delete them."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3607,6 +3611,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how much data and how many objects, traffic, consistency, durability, large files, versions and lifecycle, and access control. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How much data, and how many objects?</summary><p class="ans">About 100 PB today, growing 50% a year, in roughly 100 billion objects, from a few bytes to terabytes each.</p><p class="why">Billions of keys means metadata needs its own sharded store; petabytes means the byte layout and redundancy scheme decide the cost.</p></details>
       <details><summary>Traffic?</summary><p class="ans">About 1 million reads and 100,000 writes a second at peak, mostly small objects.</p><p class="why">Request rate stresses metadata; bandwidth stresses storage nodes.</p></details>
@@ -3619,6 +3624,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: store an object of any size in a bucket under a key and read it back; list a bucket's objects by name prefix, page by page; and delete objects, optionally keeping old versions. Renaming folders, content search and billing are out of scope.</div>
     <ol>
       <li><strong>A user can put an object</strong> (any size) into a bucket under a key, and get it back.</li>
       <li><strong>A user can list</strong> objects in a bucket by key prefix, page by page.</li>
@@ -3628,6 +3634,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> No confirmed object lost even if a whole zone and some other disks fail; 99.99% availability; a read right after a write sees the new object, and listings include it; the first byte of a small object within about 100 ms; and raw disk space well under twice the data stored. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3641,32 +3648,56 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show 50 TB of records about files (too big for one database), that a clever redundancy scheme saves about 150 PB of disks compared with three copies, and that about 27 drives fail every day, so repair must be automatic.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Metadata</td><td>100 billion objects × ~500 bytes ≈ 50 TB</td><td>Too big for one database <strong>→ so metadata is a separate, sharded, replicated store</strong></td></tr>
-        <tr><td>Redundancy</td><td>3 copies of 100 PB = 300 PB raw; erasure coding with 6 data + 3 parity pieces = 150 PB</td><td>Erasure coding saves ~150 PB <strong>→ so we erasure-code, and keep full copies only where speed matters</strong></td></tr>
-        <tr><td>Disk failures</td><td>1 million drives × ~1% annual failure ≈ 27 a day</td><td>Failure is constant <strong>→ so repair is automatic and continuous, not an incident</strong></td></tr>
-        <tr><td>Small objects</td><td>Half the objects are under 100 KB; a file per object means billions of files</td><td>File systems choke <strong>→ so storage nodes pack many objects into large append-only volume files</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big is the metadata?</strong></td><td data-l="Working"><ol>
+          <li>100 billion objects × ~500 bytes of metadata each = <strong>50 TB</strong>.</li></ol></td>
+          <td data-l="So we">Too big for one database. <strong>→ so metadata is a separate, sharded, replicated store.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much do copies cost?</strong></td><td data-l="Working"><ol>
+          <li>Three full copies of 100 PB = <strong>300 PB</strong> of disks.</li>
+          <li>Erasure coding 6 + 3: each 6 units of data take 9 units of disk, 1.5×. 100 PB × 1.5 = <strong>150 PB</strong>.</li>
+          <li>Saving: 300 − 150 = <strong>150 PB of disks</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so erasure-code</strong>, keeping full copies only where speed matters.</td></tr>
+        <tr><td data-l="Question"><strong>How often do disks fail?</strong></td><td data-l="Working"><ol>
+          <li>1 million drives × ~1% failing a year = 10,000 a year.</li>
+          <li>10,000 ÷ 365 ≈ <strong>27 a day</strong>.</li></ol></td>
+          <td data-l="So we">Failure is constant. <strong>→ so repair is automatic and continuous</strong>, not an incident.</td></tr>
+        <tr><td data-l="Question"><strong>What about small objects?</strong></td><td data-l="Working"><ol>
+          <li>Half the objects are under 100 KB: tens of billions of tiny files if stored one per file.</li></ol></td>
+          <td data-l="So we">File systems struggle. <strong>→ so pack many objects into large append-only volume files.</strong></td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers. Skipped: bucket count (small), and per-user numbers.</p>
+    <p><strong>What we skip, and why:</strong> bucket count (small) and per-user numbers. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>bucket</em> (with owner and settings); an <em>object</em> (key, version, size, checksum and where its bytes are); a <em>chunk</em>, a piece of an object's bytes, split into <em>fragments</em> on different machines; and a <em>volume</em>, a large file on a storage machine that holds many fragments.</div>
     <ul>
       <li><strong>Bucket</strong>: a namespace with an owner, policies and settings.</li>
       <li><strong>Object</strong>: key, version, size, checksum, user metadata, and where its bytes live.</li>
       <li><strong>Chunk</strong> (or stripe): a piece of an object's bytes, erasure-coded into fragments on different storage nodes.</li>
       <li><strong>Volume</strong>: a large append-only file on a storage node that holds many fragments.</li>
     </ul>
-    <pre class="schema">bucket     name, owner, region, versioning, policy, lifecycle_rules
-object     (bucket, key, version) → size, etag/checksum, content_type, created_at, state, chunks[]
-chunk      chunk_id, placement_group, fragments[(node, volume, offset, length)], ec_scheme (6+3)
-volume     node, volume_id, size, sealed?                     (fragments appended, never edited)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Plain HTTP: PUT stores bytes under a key, GET reads them (or a byte range), DELETE removes them, and a list call returns keys in name order with a token for the next page. Big files are uploaded in parts and then completed. Every request is signed, or uses a time-limited signed link.</div>
     <pre><code>PUT    /{bucket}/{key}                      body = bytes    → 200 {etag, version}
 GET    /{bucket}/{key}?version=…            Range: bytes=…  → bytes
 DELETE /{bucket}/{key}                                       → 204
@@ -3678,27 +3709,66 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
     <p>The caller is identified by a signature on each request (or a presigned URL that grants one operation for a limited time); never by a field in the body. Listing is paged with a continuation token, ordered by key.</p>
     <p><strong>Data flow (put):</strong> front end authenticates → splits into chunks → erasure-codes each chunk → writes fragments to storage nodes in different zones → all needed fragments durable → commit metadata (the moment the object exists) → 200.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Records about objects (the <em>metadata</em>) live in a separate sharded database split by bucket and key range, so listing a prefix reads neighbouring rows. File contents live on storage machines inside large append-only volume files, with an in-memory index on each machine.</div>
+    <p><strong>Which stores?</strong> A range-partitioned, consensus-replicated key-value store for metadata (Spanner-, FoundationDB- or TiKV-style), split by (bucket, key). Storage nodes hold append-only volume files with an in-memory index. A placement service tracks which nodes and zones each placement group uses.</p>
+    <pre><code>-- metadata store, ordered by key
+buckets   bucket_name → owner_id, region, versioning, policy_json,
+                        lifecycle_rules_json, created_at
+
+objects   (bucket, key, version_desc) → size, etag, content_type,
+                        user_metadata, state (pending | committed | delete_marker),
+                        storage_class, created_at,
+                        chunks[ {chunk_id, offset, length} ]
+          -- version_desc sorts newest first, so "latest" is the first row
+
+chunks    chunk_id → ec_scheme (6+3), placement_group,
+                     fragments[ {i, node, volume_id, offset, length, crc32c} ]
+
+uploads   (bucket, key, upload_id) → parts[ {n, etag, chunk_ids} ], started_at
+
+-- on each storage node
+volume file   append-only, a few GB: [header | fragment bytes | crc] …
+needle index  fragment_id → (volume_id, offset, length, deleted?)  -- in memory</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>PUT /{bucket}/{key}</code></td><td data-l="What">Check the signature and policy; split into chunks; erasure-code; append fragments to volumes on 9 nodes across zones; then one metadata transaction writes the <code>objects</code> row as committed</td><td data-l="Uses">Bytes first, metadata last: the commit is the moment it exists</td></tr>
+        <tr><td><code>GET /{bucket}/{key}</code></td><td data-l="What">Read the first <code>objects</code> row for (bucket, key); read the 6 data fragments in parallel by node index lookup; read parity only if a node is slow</td><td data-l="Uses">Ordered key + in-memory needle index</td></tr>
+        <tr><td><code>GET /{bucket}?prefix=photos/</code></td><td data-l="What">Range scan from <code>(bucket, 'photos/')</code>, skipping older versions, 1,000 keys; token = last key</td><td data-l="Uses">Range partitioning</td></tr>
+        <tr><td>Multipart complete</td><td data-l="What">Check each part's etag; write one <code>objects</code> row listing all parts' chunks; delete the <code>uploads</code> row</td><td data-l="Uses">One transaction</td></tr>
+        <tr><td><code>DELETE</code></td><td data-l="What">Write a delete marker (versioned) or remove the row; garbage collection later frees fragments no row references</td><td data-l="Uses">Background compaction of volumes</td></tr>
+        <tr><td>Disk lost</td><td data-l="What">Find chunks with a fragment on that disk; rebuild from survivors onto new nodes; update <code>chunks</code></td><td data-l="Uses">Index from node to chunks</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 50 TB of metadata over ranges of ~10 GB each is ~5,000 ranges, each replicated three ways: a large but ordinary consensus-replicated store.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: stateless front ends, a metadata service and storage machines. Separating metadata from bytes is the first decision to say out loud. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Stateless front ends, a metadata service, and storage nodes. The separation of metadata from bytes is the first decision to say out loud.</p>
 
-    <h3 id="v1-put">8.1 Putting an object</h3>
+    <h3 id="v1-put">9.1 Putting an object</h3>
     <div id="sc-put"></div>
     <p>The bytes are written first; the metadata commit comes last. If the front end dies halfway, the fragments are orphans with no metadata pointing at them, and a garbage collector removes them later. Readers never see half an object.</p>
 
-    <h3 id="v1-get">8.2 Getting an object</h3>
+    <h3 id="v1-get">9.2 Getting an object</h3>
     <div id="sc-get"></div>
     <p>Metadata says where the fragments are; any 6 of the 9 rebuild the chunk. In practice the front end reads the 6 data fragments directly (no decoding needed) and only reads parity when a node is slow or down.</p>
 
-    <h3 id="v1-list">8.3 Listing</h3>
+    <h3 id="v1-list">9.3 Listing</h3>
     <p>Metadata is partitioned by bucket and key <em>range</em>, not by hash, so a prefix listing reads a contiguous range from one or a few shards, in order.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>3× copies are too expensive (9.1) · disks die daily (9.2) · billions of small files (9.3) · metadata at 100 billion keys (9.4) · huge uploads (9.5) · deletes and versions (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>3× copies are too expensive (10.1) · disks die daily (10.2) · billions of small files (10.3) · metadata at 100 billion keys (10.4) · huge uploads (10.5) · deletes and versions (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-ec">9.1 Redundancy: copies or erasure coding <span class="tgt">durability · cost</span></h3>
+    <h3 id="dd-ec">10.1 Redundancy: copies or erasure coding <span class="tgt">durability · cost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> <em>Erasure coding</em> splits a chunk into 6 data pieces and computes 3 extra “parity” pieces, so any 6 of the 9 can rebuild it. Spread the 9 over different machines and zones. It survives 3 losses for 1.5× the space, versus 3× for three copies. The cost: more CPU and slower repair.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3709,7 +3779,8 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
     </table>
     <p>Placement matters as much as the code: fragments of one chunk go to different disks, nodes, racks and zones, so one failure takes at most a fragment or two from any chunk. Some systems use local reconstruction codes (Azure's LRC) so a single lost fragment is rebuilt from a few neighbours instead of k.</p>
 
-    <h3 id="dd-repair">9.2 Disks die every day <span class="tgt">durability</span></h3>
+    <h3 id="dd-repair">10.2 Disks die every day <span class="tgt">durability</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Every piece is regularly re-read and checked against its checksum (<em>scrubbing</em>), catching silent corruption. When a disk dies, every chunk that had a piece there is rebuilt on other machines, most urgent first, with hundreds of machines sharing the work so it takes hours, not days.</div>
     <ul>
       <li><strong>Scrubbing</strong>: every fragment is re-read and checked against its checksum on a schedule, catching silent corruption (bit rot) before a second failure makes it matter.</li>
       <li><strong>Repair</strong>: when a disk or node is lost, every chunk with a fragment there is rebuilt from the survivors onto other nodes. Prioritise chunks that have lost the most fragments.</li>
@@ -3717,10 +3788,12 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
       <li>Durability is the race between failure rate and repair speed: faster repair means fewer chunks ever reach their last k fragments.</li>
     </ul>
 
-    <h3 id="dd-small">9.3 Billions of small objects <span class="tgt">latency · cost</span></h3>
+    <h3 id="dd-small">10.3 Billions of small objects <span class="tgt">latency · cost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A file per object would mean billions of files and slow lookups. Instead, storage machines append pieces to big volume files and keep a small in-memory index (piece → file, position, length), so a read is one disk seek. Deleted space is reclaimed later by rewriting volumes.</div>
     <p>Storing each object as its own file on a storage node means billions of files, file-system metadata lookups on every read, and wasted blocks. Instead, nodes append fragments to large <strong>volume files</strong> (gigabytes each) and keep an in-memory index of (fragment → volume, offset, length): one disk seek per read. Facebook's Haystack paper described the same idea for photos. Deleted fragments leave holes, reclaimed by compacting volumes in the background.</p>
 
-    <h3 id="dd-meta">9.4 Metadata for 100 billion keys <span class="tgt">consistency · latency</span></h3>
+    <h3 id="dd-meta">10.4 Metadata for 100 billion keys <span class="tgt">consistency · latency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Metadata is split by ranges of (bucket, key), not by hash, so listing a prefix reads one range in order. Each range is copied with consensus, and busy ranges split automatically. The moment the metadata write commits is the moment the object exists for everyone.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3731,21 +3804,25 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
     </table>
     <p>The metadata write is the linearization point: once it commits, every reader sees the new version, which is how read-after-write consistency is achieved. Caches in front of metadata must be invalidated or versioned for this to hold.</p>
 
-    <h3 id="dd-multi">9.5 Huge uploads <span class="tgt">availability</span></h3>
+    <h3 id="dd-multi">10.5 Huge uploads <span class="tgt">availability</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A 5 TB upload in one go would almost certainly fail somewhere. <em>Multipart upload</em> sends parts in parallel, retries any part alone, and then commits the list of parts. Abandoned uploads are cleaned up by a rule.</div>
     <p>A 5 TB upload over one connection would almost certainly fail somewhere. <strong>Multipart upload</strong>: the client starts an upload, sends parts (say 100 MB each) in parallel, retries any part alone, then completes the upload with the list of parts. Only the completion writes the object's metadata; abandoned uploads are cleaned up by a lifecycle rule. Reads support byte ranges, so large objects are also downloaded in parallel.</p>
 
-    <h3 id="dd-del">9.6 Deletes, versions and lifecycle <span class="tgt">cost · rules</span></h3>
+    <h3 id="dd-del">10.6 Deletes, versions and lifecycle <span class="tgt">cost · rules</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Delete removes the metadata (or adds a delete marker if versions are kept); the bytes are freed later once nothing points at them. Lifecycle rules move old objects to cheaper, slower storage or delete them after a set time.</div>
     <ul>
       <li><strong>Delete</strong> writes a delete marker (with versioning) or removes the metadata row; the bytes are freed later by garbage collection, which checks that no version still points at them.</li>
       <li><strong>Versioning</strong> protects against accidental overwrite and deletion; each version is a separate metadata row.</li>
       <li><strong>Lifecycle rules</strong> move objects to colder tiers (fewer, denser, slower disks, or tape-like archives with retrieval delays) or delete them after a time.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A put and a get through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>One prefix gets millions of requests a second.</summary><p class="ans">Metadata ranges split automatically under load; a CDN or cache in front of hot public objects absorbs reads. Clients spreading keys across prefixes helps on systems that partition by prefix.</p></details>
       <details><summary>A whole zone goes down.</summary><p class="ans">Fragments are placed so that losing one zone leaves at least k of k+m for every chunk (for example 9 fragments over 3 zones, 3 each, with k = 6). Reads decode from the remaining zones; repair starts only if the zone stays down.</p></details>
@@ -3757,7 +3834,8 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Losing machines is routine here; losing data must never be.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3771,7 +3849,8 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Metadata and bytes stored separately, each in the structure that suits it.</li>
@@ -3789,7 +3868,7 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
           <tr><td>10–15</td><td>Nouns, API, put data flow</td></tr>
           <tr><td>15–25</td><td>First version: metadata vs bytes, put, get, list</td></tr>
-          <tr><td>25–50</td><td>Deep dives: erasure coding (9.1), repair (9.2), metadata (9.4)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: erasure coding (10.1), repair (10.2), metadata (10.4)</td></tr>
           <tr><td>50–60</td><td>Multipart, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
@@ -3798,7 +3877,7 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
           <tr><td>15–22</td><td>Nouns, API, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: zone loss, hot prefixes, regions</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3821,7 +3900,8 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, kill storage machines one by one and watch erasure coding keep objects readable until fewer than 6 pieces remain. Then test yourself with the quiz.</div>
     <p><strong>Erasure coding lab.</strong> Pick a scheme, then click storage nodes to fail them. Can the chunk still be read?</p>
     <div class="card widget" id="ecw">
       <div class="ctl"><label>Scheme</label><span class="seg" id="ec-s"></span></div>
@@ -3864,6 +3944,76 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
         <tr><td><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html" target="_blank" rel="noopener">Multipart upload</a> (AWS)</td><td>The upload protocol for large objects.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-redundancy">15.1 Redundancy schemes: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Scheme</th><th>Overhead</th><th>Survives</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Replication ×3</strong></td><td data-l="Overhead">3×</td><td data-l="Survives">2 losses</td><td data-l="Trade-off">Fast reads and repair; costly.</td></tr>
+        <tr><td><strong>Reed-Solomon 6+3</strong></td><td data-l="Overhead">1.5×</td><td data-l="Survives">Any 3</td><td data-l="Trade-off">Repairing one piece reads 6.</td></tr>
+        <tr><td><strong>Reed-Solomon 10+4</strong> (as in Facebook's f4)</td><td data-l="Overhead">1.4×</td><td data-l="Survives">Any 4</td><td data-l="Trade-off">Wider stripes, more repair traffic.</td></tr>
+        <tr><td><strong>Local reconstruction codes</strong> (Azure 12+2+2)</td><td data-l="Overhead">~1.33×</td><td data-l="Survives">Any 3, and many 4-loss patterns</td><td data-l="Trade-off">Single-piece repair reads only a local group.</td></tr>
+        <tr><td><strong>Geo erasure coding</strong> (f4's XOR across regions)</td><td data-l="Overhead">Lower than full geo copies</td><td data-l="Survives">A whole region</td><td data-l="Trade-off">Cross-region reads to repair.</td></tr>
+      </tbody>
+    </table>
+    <p>Hot new data often starts replicated and is erasure-coded once it cools (“warm” storage), as Facebook's f4 paper described.</p>
+
+    <h3 id="deeper-systems">15.2 How real systems do it</h3>
+    <ul>
+      <li><strong>Amazon S3:</strong> Werner Vogels' 2023 post describes S3's scale, its rewrite of the per-disk storage layer (ShardStore), and the use of lightweight formal methods to check it.</li>
+      <li><strong>Facebook Haystack</strong> (2010) packed photos into large files with an in-memory index; <strong>f4</strong> (2014) moved warm data to erasure coding.</li>
+      <li><strong>Dropbox Magic Pocket</strong> built its own exabyte-scale block store with erasure coding across zones.</li>
+      <li><strong>Ceph</strong> places data with CRUSH, a deterministic placement function, so clients compute where data lives without a lookup table.</li>
+      <li><strong>MinIO</strong> and <strong>SeaweedFS</strong> are open-source S3-compatible stores; SeaweedFS follows Haystack's volume design.</li>
+    </ul>
+
+    <h3 id="deeper-durability">15.3 Reasoning about durability</h3>
+    <ul>
+      <li>Durability is a race between failures and repair: the risk is that more than m pieces of one chunk are lost before repair finishes.</li>
+      <li>Models use annual failure rates (Backblaze publishes drive statistics), repair time, and correlated failures (a rack, a firmware bug, a bad batch of drives).</li>
+      <li>Correlated failures dominate in practice, so placement across failure domains and diverse hardware matter more than the code's maths.</li>
+      <li>Software bugs are the other big risk: checksums end to end, scrubbing, and formal methods guard against them.</li>
+    </ul>
+
+    <h3 id="deeper-consistency">15.4 Consistency in object stores</h3>
+    <ul>
+      <li>Until December 2020, S3 offered eventual consistency for overwrites and listings; it then announced strong read-after-write consistency for all operations at no extra cost.</li>
+      <li>Strong consistency requires the metadata commit to be the single point of truth and every cache to respect it.</li>
+      <li>Conditional writes (if-none-match, if-match on the ETag) let clients build safe updates on top.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Erasure coding</td><td data-l="Means">Data plus parity pieces; any k of n rebuild the original.</td></tr>
+        <tr><td>Reed-Solomon</td><td data-l="Means">The classic erasure code.</td></tr>
+        <tr><td>Stripe</td><td data-l="Means">One chunk's set of data and parity pieces.</td></tr>
+        <tr><td>Failure domain</td><td data-l="Means">Things that fail together: a disk, node, rack, zone.</td></tr>
+        <tr><td>Scrubbing</td><td data-l="Means">Re-reading data to find silent corruption.</td></tr>
+        <tr><td>Bit rot</td><td data-l="Means">Data changing on disk without an error being reported.</td></tr>
+        <tr><td>ETag</td><td data-l="Means">An identifier of an object version's content.</td></tr>
+        <tr><td>Presigned URL</td><td data-l="Means">A link carrying a time-limited signature for one operation.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html" target="_blank" rel="noopener">Building and operating a pretty big storage system called S3</a></td><td>S3 from the inside.</td></tr>
+        <tr><td><a href="https://www.amazon.science/publications/using-lightweight-formal-methods-to-validate-a-key-value-storage-node-in-amazon-s3" target="_blank" rel="noopener">Lightweight formal methods for an S3 storage node</a> (SOSP 2021)</td><td>How ShardStore is checked.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/osdi10/finding-needle-haystack-facebooks-photo-storage" target="_blank" rel="noopener">Haystack</a> (OSDI 2010) and <a href="https://www.usenix.org/conference/osdi14/technical-sessions/presentation/muralidhar" target="_blank" rel="noopener">f4</a> (OSDI 2014)</td><td>Small objects and warm storage at Facebook.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/atc12/technical-sessions/presentation/huang" target="_blank" rel="noopener">Erasure coding in Windows Azure Storage</a></td><td>Local reconstruction codes.</td></tr>
+        <tr><td><a href="https://www.backblaze.com/blog/reed-solomon/" target="_blank" rel="noopener">Backblaze on Reed-Solomon</a> and <a href="https://www.backblaze.com/cloud-storage/resources/hard-drive-test-data" target="_blank" rel="noopener">Backblaze drive data</a></td><td>Erasure codes and real failure rates.</td></tr>
+        <tr><td><a href="https://dropbox.tech/infrastructure/inside-the-magic-pocket" target="_blank" rel="noopener">Inside the Magic Pocket</a> (Dropbox)</td><td>Building an exabyte store.</td></tr>
+        <tr><td><a href="https://www.usenix.org/legacy/event/osdi06/tech/full_papers/weil/weil.pdf" target="_blank" rel="noopener">Ceph</a> (OSDI 2006) and <a href="https://docs.ceph.com/en/latest/architecture/" target="_blank" rel="noopener">Ceph architecture</a></td><td>CRUSH placement and recovery.</td></tr>
+        <tr><td><a href="https://aws.amazon.com/s3/consistency/" target="_blank" rel="noopener">S3 strong consistency</a> and <a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html" target="_blank" rel="noopener">multipart upload</a></td><td>The API's guarantees.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="34-message-queue.html"><small>Previous design</small>← D34 · Distributed message queue</a>
       <a class="next" href="36-ecommerce-cart.html"><small>Next design</small>D36 · E-commerce cart and inventory →</a>
@@ -3882,7 +4032,7 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-put", {
-    title: "8.1 · Putting an object", sub: "<b>Blue</b> = bytes, <b>teal</b> = metadata, <b>green</b> = acknowledged.",
+    title: "9.1 · Putting an object", sub: "<b>Blue</b> = bytes, <b>teal</b> = metadata, <b>green</b> = acknowledged.",
     nodes: [{ id: "c", x: 70, y: 130, w: 100, label: "Client" }, { id: "fe", x: 220, y: 130, w: 130, label: "Front end", sub: "auth, encode" },
       { id: "z1", x: 430, y: 40, w: 140, label: "Zone A nodes", sub: " " }, { id: "z2", x: 430, y: 130, w: 140, label: "Zone B nodes", sub: " " }, { id: "z3", x: 430, y: 220, w: 140, label: "Zone C nodes", sub: " " },
       { id: "md", x: 620, y: 130, w: 130, label: "Metadata", sub: "no row yet" }],
@@ -3897,7 +4047,7 @@ POST   /{bucket}/{key}?uploadId=…  {parts[(n, etag)]}  → complete</code></pr
     ],
   });
   Viz.scene("#sc-get", {
-    title: "8.2 · Getting an object", sub: "Node B2 is slow today.",
+    title: "9.2 · Getting an object", sub: "Node B2 is slow today.",
     nodes: [{ id: "c", x: 70, y: 120, w: 100, label: "Client" }, { id: "fe", x: 220, y: 120, w: 130, label: "Front end" }, { id: "md", x: 220, y: 230, w: 130, label: "Metadata" },
       { id: "d", x: 470, y: 60, w: 170, label: "Data fragments", sub: "6 nodes" }, { id: "p", x: 470, y: 190, w: 170, label: "Parity fragments", sub: "3 nodes" }],
     edges: [["c", "fe"], ["fe", "md"], ["fe", "d"], ["fe", "p"]],
