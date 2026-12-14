@@ -3528,13 +3528,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3594,11 +3596,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The home feed is the scrolling list of posts from the people you follow. Posting and following are easy to build. The hard part is reading: when someone opens the app, their feed must appear in a fraction of a second, 60,000 times a second across all users, even though they follow hundreds of accounts and some of those accounts have 100 million followers. The whole interview is about how to have each feed (nearly) ready before anyone asks for it.</div>
     <p><em>"Design the home timeline for a social network like Twitter/X or Instagram. Users post, follow other users, and see a feed of posts from the accounts they follow."</em></p>
     <p>Posting and following are simple. The interview is about the read path: making a feed of posts from hundreds of accounts appear in a few hundred milliseconds for 60,000 feed loads a second, when some of those accounts have 100 million followers.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that change the design: how uneven following is (most accounts have a few hundred followers, a few have 100 million), whether the feed is ranked, how fresh it must be, and how much more people read than post. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many users, and how many accounts does a typical user follow?</summary><p class="ans">200M daily users; a few hundred followed accounts on average; some accounts have 100M+ followers.</p><p class="why">The spread between normal and celebrity accounts decides the fan-out strategy.</p></details>
       <details><summary>Chronological or ranked?</summary><p class="ans">Ranked, but with a chronological option.</p><p class="why">The design produces a candidate set; a ranking service orders it. Ranking internals are out of scope.</p></details>
@@ -3611,6 +3615,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: post, follow or unfollow, and read a ranked home feed with endless scrolling. The ranking model itself, comments, search and ads are separate systems, so we only design the pipeline around them.</div>
     <ol>
       <li><strong>A user can create a post</strong> (text and media).</li>
       <li><strong>A user can follow and unfollow</strong> other users.</li>
@@ -3625,6 +3630,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The first page loads in under 300 ms; the system copes with 60,000 feed loads a second and accounts with 100 million followers; followers see a new post within about 5 seconds and the author at once; deleted posts vanish everywhere within about 5 seconds; posts are never lost. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3638,32 +3644,66 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums compare reading with writing and show one alarming number: a single celebrity post would mean 100 million writes. That number is what forces the main design decision in section 10.1.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Posts</td><td>200M users × 0.5 posts a day ÷ 10⁵ s</td><td>~1,000/s; ~3,000/s at peak</td></tr>
-        <tr><td>Feed reads</td><td>200M × 10 feed loads a day ÷ 10⁵</td><td>~20,000/s; ~60,000/s at peak <strong>→ so reads must be cheap: precompute</strong></td></tr>
-        <tr><td>Fan-out on write</td><td>1,000 posts/s × 200 followers on average</td><td>~200,000 timeline inserts/s <strong>→ so an in-memory timeline store</strong></td></tr>
-        <tr><td>One celebrity post</td><td>100M followers</td><td>100M inserts for one post <strong>→ so we don't push celebrity posts</strong></td></tr>
-        <tr><td>Timeline cache</td><td>100M active users × 800 post IDs × 8 bytes</td><td>~640 GB <strong>→ so a sharded Redis cluster, keyed by user</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many posts a second?</strong></td><td data-l="Working"><ol>
+          <li>200 million daily users, each posting about once every two days: 200M × 0.5 = 100 million posts a day.</li>
+          <li>100,000,000 ÷ 100,000 seconds ≈ <strong>1,000 posts a second</strong>.</li>
+          <li>Peaks at about 3×: <strong>3,000 a second</strong>.</li></ol></td>
+          <td data-l="So we">~1,000/s, ~3,000/s at peak: modest.</td></tr>
+        <tr><td data-l="Question"><strong>How many feed loads a second?</strong></td><td data-l="Working"><ol>
+          <li>Each user opens their feed about 10 times a day: 200M × 10 = 2 billion feed loads a day.</li>
+          <li>2,000,000,000 ÷ 100,000 ≈ <strong>20,000 a second</strong>.</li>
+          <li>Peaks at about 3×: <strong>60,000 a second</strong>. That's 20 reads for every post.</li></ol></td>
+          <td data-l="So we"><strong>→ so reads must be cheap: prepare feeds in advance.</strong></td></tr>
+        <tr><td data-l="Question"><strong>If every post is pushed to every follower, how many writes?</strong></td><td data-l="Working"><ol>
+          <li>1,000 posts a second.</li>
+          <li>An average account has about 200 followers.</li>
+          <li>1,000 × 200 = <strong>200,000 timeline inserts a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so timelines live in a fast in-memory store.</strong></td></tr>
+        <tr><td data-l="Question"><strong>And one celebrity post?</strong></td><td data-l="Working"><ol>
+          <li>One account with 100 million followers posts once.</li>
+          <li>That's <strong>100 million inserts</strong> for a single post.</li>
+          <li>At 200,000 inserts a second, it would take 100,000,000 ÷ 200,000 = 500 seconds (over 8 minutes) of all our fan-out capacity, delaying everyone else's posts.</li></ol></td>
+          <td data-l="So we"><strong>→ so we don't push celebrity posts</strong>; we pull them at read time (section 10.1).</td></tr>
+        <tr><td data-l="Question"><strong>How much memory do the timelines need?</strong></td><td data-l="Working"><ol>
+          <li>100 million users active in the last month get a timeline.</li>
+          <li>Each holds the latest 800 post ids; an id is 8 bytes.</li>
+          <li>100M × 800 × 8 bytes = 640,000 MB ≈ <strong>640 GB</strong> of raw ids (more with Redis bookkeeping, so store them compactly).</li></ol></td>
+          <td data-l="So we">~640 GB <strong>→ so a sharded Redis cluster, keyed by user.</strong></td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> media storage and bandwidth. Images and videos go to blob storage and a CDN (Design D11); the feed only carries their keys.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Four nouns: <em>users</em>, <em>posts</em>, <em>follows</em> (who follows whom) and each user's <em>timeline</em>, a ready-made list of the post ids for their feed. Section 8 turns them into tables.</div>
     <ul>
       <li><strong>User</strong>.</li>
       <li><strong>Post</strong>.</li>
       <li><strong>Follow</strong>: a follower and the account they follow.</li>
       <li><strong>Timeline</strong>: per user, a capped list of post ids, newest first.</li>
     </ul>
-    <pre class="schema">posts      post_id (time-ordered, Snowflake-style), author_id, text, media_keys, created_at, status (live | deleted)
-follows    (follower_id, followee_id), plus a reverse index followee_id → followers   (sharded by user)
-timelines  user_id → [post_id, …]   (latest 800, in Redis sorted sets or lists)
-users      user_id, follower_count, is_celebrity (follower_count over the threshold)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A small REST API: create a post, follow and unfollow, read the feed a page at a time, and ask “how many new posts since this one?”. The feed uses a <em>cursor</em> (“give me posts older than this id”) instead of page numbers, so new posts arriving at the top don't shift what you see. Post ids are sortable by time, so the newest post simply has the biggest id.</div>
     <p>REST, with the user from the session token.</p>
     <pre><code>POST   /v1/posts                     {text, media_keys}  → 201 {post_id}
 POST   /v1/follows                   {followee_id}       → 204
@@ -3672,18 +3712,76 @@ GET    /v1/feed?cursor=&lt;post_id&gt;&amp;limit=20               → {posts: [.
 GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of newer posts ("12 new posts")</code></pre>
     <p>Post ids are time-sortable (Module 20), so "newest first" is "largest id first", and the cursor is just the last id seen.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Posts and follows are the permanent records, kept in databases split across many machines. Each user's timeline is a ready-made list kept in memory for speed; it's only a copy, so it can always be rebuilt from posts and follows. The follow relationship is stored twice, once for each direction, because we need both “who do I follow?” and “who follows me?” to be quick.</div>
+    <p><strong>Which stores?</strong> Posts in a sharded store (MySQL shards or a wide-column store) keyed by post id. Follows in two tables, one per direction, sharded by the user in the key. Timelines in Redis. Counters (likes, follower counts) in their own store, because they change constantly.</p>
+    <pre><code>-- posts: the permanent record, sharded by post_id
+CREATE TABLE posts (
+  post_id     BIGINT       PRIMARY KEY,  -- Snowflake-style: time-sortable
+  author_id   BIGINT       NOT NULL,
+  text        VARCHAR(2000),
+  media_keys  TEXT[],                    -- keys in blob storage
+  created_at  TIMESTAMPTZ  NOT NULL,
+  status      SMALLINT     NOT NULL      -- 1 live, 2 deleted, 3 hidden
+);
+-- a user's own posts, newest first (profiles, celebrity pulls)
+CREATE INDEX posts_by_author ON posts (author_id, post_id DESC);
+
+-- follows, stored twice; each table sharded by its first column
+CREATE TABLE following (                 -- "who do I follow?"
+  follower_id  BIGINT  NOT NULL,
+  followee_id  BIGINT  NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (follower_id, followee_id)
+);
+CREATE TABLE followers (                 -- "who follows me?" (fan-out)
+  followee_id  BIGINT  NOT NULL,
+  follower_id  BIGINT  NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (followee_id, follower_id)
+);
+
+CREATE TABLE users (
+  user_id         BIGINT       PRIMARY KEY,
+  name            VARCHAR(100) NOT NULL,
+  avatar_key      TEXT,
+  follower_count  BIGINT       NOT NULL, -- updated from the counter store
+  is_celebrity    BOOLEAN      NOT NULL, -- follower_count above the threshold
+  last_active_at  TIMESTAMPTZ  NOT NULL  -- skip inactive users in fan-out
+);</code></pre>
+    <pre><code>-- Redis: copies, rebuildable from the tables above
+timeline:{user_id}   → list of post_ids, newest first, trimmed to 800
+post:{post_id}       → cached post (text, author_id, media, status)
+celebs:{user_id}     → set of celebrity accounts this user follows
+counts:{post_id}     → hash {likes, replies, reposts}</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/posts</code></td><td data-l="Query"><code>INSERT INTO posts …</code>, <code>LPUSH timeline:{author}</code>, publish a “new post” event</td><td data-l="Uses">Primary key; fan-out happens later, off the request</td></tr>
+        <tr><td>Fan-out worker</td><td data-l="Query"><code>SELECT follower_id FROM followers WHERE followee_id = ? AND follower_id &gt; ? LIMIT 1000</code>, then <code>LPUSH</code> + <code>LTRIM 0 799</code> per active follower</td><td data-l="Uses"><code>followers</code> primary key, read in pages</td></tr>
+        <tr><td><code>GET /v1/feed</code></td><td data-l="Query"><code>LRANGE timeline:{me}</code>; for each account in <code>celebs:{me}</code>, <code>SELECT post_id FROM posts WHERE author_id = ? AND post_id &lt; cursor ORDER BY post_id DESC LIMIT 20</code> (cached); merge</td><td data-l="Uses">One Redis list + a few <code>posts_by_author</code> reads</td></tr>
+        <tr><td>Hydrate a page</td><td data-l="Query"><code>MGET post:…</code> (20 ids), then <code>MGET</code> the authors, then the counts; skip any post whose status isn't live</td><td data-l="Uses">Batched cache reads; misses read the primary keys</td></tr>
+        <tr><td><code>POST /v1/follows</code></td><td data-l="Query">Insert into <code>following</code> and <code>followers</code>; queue a backfill of the account's recent posts</td><td data-l="Uses">Both primary keys</td></tr>
+        <tr><td>Delete a post</td><td data-l="Query"><code>UPDATE posts SET status = 2 WHERE post_id = ?</code>, <code>DEL post:{id}</code></td><td data-l="Uses">Primary key; timelines cleaned lazily</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 100 million posts a day × ~1 KB ≈ 100 GB of new posts a day (≈ 36 TB a year), which is why posts are sharded from the start, while follows (~200 per user × 2 directions × 16 bytes) are only ~1.3 TB for 200 million users.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version builds each feed when it's asked for: find everyone the user follows, fetch their recent posts, merge, take the top 20. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A post service with a posts table, a follow service with a follows table, and a feed service that assembles feeds on demand.</p>
-    <h3 id="v1-post">8.1 Posting</h3>
+    <h3 id="v1-post">9.1 Posting</h3>
     <p>The post service stores the post once with a time-sortable id and confirms. Media was uploaded straight to blob storage beforehand.</p>
-    <h3 id="v1-follow">8.2 Following</h3>
+    <h3 id="v1-follow">9.2 Following</h3>
     <p>Insert a row in the follows table, and in the reverse index (who follows this account).</p>
-    <h3 id="v1-feed">8.3 Reading the feed (pull)</h3>
+    <h3 id="v1-feed">9.3 Reading the feed (pull)</h3>
     <div id="sc-pull"></div>
     <p>Version one pulls: look up the accounts the user follows, fetch each one's recent posts, merge by id, and take the top 20.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Pulling 400 accounts' posts on every one of 60,000 feed loads a second is far too slow.</li>
         <li>Pushing instead would cost 100M writes for one celebrity post.</li>
@@ -3695,9 +3793,11 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-fanout">9.1 Fan-out on write, on read, or both? <span class="tgt">fast feeds · scale</span></h3>
+    <h3 id="dd-fanout">10.1 Fan-out on write, on read, or both? <span class="tgt">fast feeds · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Two ways to build feeds. <em>Pull</em> (fan-out on read): assemble the feed when someone opens the app, which is slow when you follow 500 accounts. <em>Push</em> (fan-out on write): when someone posts, drop the post id into every follower's ready-made list, which makes reading instant but means 100 million writes for one celebrity post. The answer is both: push for normal accounts, and pull only the few celebrity accounts at read time.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3707,7 +3807,8 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
       </tbody>
     </table>
 
-    <h3 id="dd-timelines">9.2 Storing timelines <span class="tgt">fast feeds · scale</span></h3>
+    <h3 id="dd-timelines">10.2 Storing timelines <span class="tgt">fast feeds · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each user's timeline is a short list of post ids (the latest 800) kept in memory, not full posts, because one post appears in thousands of timelines but is stored once. We don't bother updating timelines of people who haven't opened the app for a month; if they come back, we build theirs once.</div>
     <ul>
       <li>A timeline is a capped list of post ids (the latest 800) per user, in Redis or Valkey, sharded by user id. Ids, not full posts: a post appears in thousands of timelines but is stored once.</li>
       <li><strong>Skip inactive users:</strong> don't fan out to followers who haven't opened the app in 30 days. If one returns, rebuild their timeline on demand by pulling once.</li>
@@ -3715,13 +3816,16 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
       <li><strong>Fan-out workers</strong> read followers in pages from the reverse index and write in batches; they're fed by a "new post" event stream, so posting never waits for fan-out.</li>
     </ul>
 
-    <h3 id="dd-hydrate">9.3 Hydrating posts quickly <span class="tgt">fast feeds</span></h3>
+    <h3 id="dd-hydrate">10.3 Hydrating posts quickly <span class="tgt">fast feeds</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A timeline only holds ids, so a page of 20 ids must be turned into 20 full posts with author names, pictures and like counts. That's called <em>hydration</em>. Fetch all 20 posts in one batch from a cache, then all the authors in one batch, so a page costs a handful of fast lookups, not 60.</div>
     <p>A feed page needs 20 full posts: text, author name and avatar, like counts. Fetch the 20 post objects from a post cache in one batch (<code>MGET</code>), the authors from a user cache, and counters from a counter store; fill misses from the databases. Like counts can be slightly stale (Module 16). The posts table itself is sharded by post id (or author id) in a wide-column or relational store.</p>
 
-    <h3 id="dd-page">9.4 Pagination and freshness <span class="tgt">fresh enough</span></h3>
+    <h3 id="dd-page">10.4 Pagination and freshness <span class="tgt">fresh enough</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Scrolling uses the last post id you saw as a bookmark, so new posts arriving at the top never shift the page under your thumb. New posts show as a “12 new posts” button instead. Your own new post is added to your own feed immediately, so you always see it.</div>
     <p>Cursor pagination by post id (Module 07) keeps infinite scroll stable while new posts arrive. Posts that arrive after the user opened the app are counted with "newer than the first id I have" and shown behind a "new posts" button, rather than shifting the page under the reader's thumb. The author's own new post is inserted into their own timeline synchronously, so they see it at once.</p>
 
-    <h3 id="dd-rank">9.5 Ranking <span class="tgt">fast feeds</span></h3>
+    <h3 id="dd-rank">10.5 Ranking <span class="tgt">fast feeds</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Most feeds are ranked, not just newest first. The timeline supplies a few hundred candidate posts, a ranking service scores them within a strict time limit, and the best come back. If ranking is slow or broken, the feed falls back to newest first instead of failing.</div>
     <p>Most feeds are ranked, not purely chronological. Keep the same skeleton:</p>
     <ul>
       <li>The timeline gives a <strong>candidate set</strong>: a few hundred recent posts from followed accounts, plus recommended ones.</li>
@@ -3730,15 +3834,18 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
     </ul>
     <p>If ranking is slow or down, fall back to chronological order (graceful degradation, Module 24).</p>
 
-    <h3 id="dd-delete">9.6 Deletes and privacy changes <span class="tgt">deletes are fast</span></h3>
+    <h3 id="dd-delete">10.6 Deletes and privacy changes <span class="tgt">deletes are fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Removing a deleted post from millions of ready-made lists would take far too long. Instead, the post is marked deleted and removed from the post cache, and hydration skips it, so it disappears from every feed at once. The ids are cleaned out of timelines later. The same filter handles blocked users and accounts that went private.</div>
     <p>A deleted post must vanish quickly from millions of timelines. Rather than removing it from every list, mark the post deleted and evict it from the post cache: hydration skips it, so it disappears everywhere at once, and timelines are cleaned lazily. The same filter handles blocked users and accounts that went private.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A normal user posts, a celebrity posts, and a follower opens their feed, through everything the deep dives added. Watch the celebrity's post being merged in at read time.</div>
     <p>A normal user posts, a celebrity posts, and a follower opens their feed: the hybrid in motion.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A user follows a new account. When do its posts appear?</summary><p class="ans">Backfill asynchronously: a job copies the account's recent post ids into the follower's timeline (or, for a celebrity, nothing needs copying: they're merged at read time). Unfollow removes them lazily via a filter at hydration.</p></details>
       <details><summary>Where exactly is the celebrity threshold?</summary><p class="ans">Tune it with numbers: fan-out cost (posts × followers) against read cost (celebrities followed per user). Many systems also treat very active posters specially. It's a parameter, not a law.</p></details>
@@ -3753,7 +3860,8 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Notice that because timelines are only copies, losing them makes feeds slower, never wrong.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3766,7 +3874,8 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Hybrid fan-out (bounded writes, a few extra reads).</li>
@@ -3794,18 +3903,18 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (follower spread, ranked, freshness)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers (fan-out maths)</td></tr>
-          <tr><td>9–13</td><td>Nouns and contract</td></tr>
+          <tr><td>9–13</td><td>Nouns, API, schema</td></tr>
           <tr><td>13–21</td><td>First working version (pull), parked list</td></tr>
-          <tr><td>21–40</td><td>Deep dives: hybrid fan-out (9.1), timelines (9.2), hydration (9.3), deletes (9.6)</td></tr>
+          <tr><td>21–40</td><td>Deep dives: hybrid fan-out (10.1), timelines (10.2), hydration (10.3), deletes (10.6)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–16</td><td>Nouns and contract</td></tr>
+          <tr><td>11–16</td><td>Nouns, API, schema</td></tr>
           <tr><td>16–25</td><td>First working version</td></tr>
-          <tr><td>25–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>25–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: new follows, thresholds, regions; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3828,7 +3937,8 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Move the celebrity threshold in the lab and watch write work and read work trade off. Then test yourself with the quiz.</div>
     <p>Compare the work each strategy does. "Celebrities" are accounts above the threshold; each user follows a few of them.</p>
     <div class="card widget" id="fo">
       <div class="ctl"><label for="fo-p">Posts per second</label><input id="fo-p" type="range" min="100" max="10000" step="100" value="1000"><output id="fo-p-out">1,000</output></div>
@@ -3870,6 +3980,77 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-news-feed" target="_blank" rel="noopener">Design a news feed</a> (Hello Interview)</td><td>Another walkthrough with the hybrid fan-out.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-fanout">15.1 Fan-out strategies: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Strategy</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Pull (fan-out on read)</strong><br><small>Seen at: Facebook's Multifeed (aggregators query leaf servers holding recent activity)</small></td><td data-l="How">Gather and rank candidates when the feed is requested.</td><td data-l="Strengths">No wasted work for inactive users; ranking always sees fresh data.</td><td data-l="Weaknesses">Heavy, latency-sensitive reads; needs a fast in-memory index of recent posts.</td></tr>
+        <tr><td><strong>Push (fan-out on write)</strong><br><small>Seen at: early Twitter home timelines</small></td><td data-l="How">Write each post id into every follower's timeline.</td><td data-l="Strengths">Reads are one list fetch.</td><td data-l="Weaknesses">Huge write amplification for big accounts; wasted on inactive users.</td></tr>
+        <tr><td><strong>Hybrid by account size</strong> (this design)</td><td data-l="How">Push for normal accounts, pull for accounts above a threshold.</td><td data-l="Strengths">Bounds write work; reads add a few lookups.</td><td data-l="Weaknesses">A threshold to tune; two code paths.</td></tr>
+        <tr><td><strong>Selective materialization</strong> (“Feeding Frenzy”, SIGMOD 2010)</td><td data-l="How">Decide push or pull per <em>pair</em> of producer and consumer, from how often one posts and the other reads.</td><td data-l="Strengths">Provably minimises cost for a given workload.</td><td data-l="Weaknesses">More bookkeeping; decisions must be recomputed as behaviour changes.</td></tr>
+        <tr><td><strong>Candidate retrieval + ranking</strong><br><small>Seen at: X's “For You”, Instagram, LinkedIn</small></td><td data-l="How">Many candidate sources (followed accounts, similar users, topics) feed a multi-stage ranker.</td><td data-l="Strengths">The feed can show posts from accounts you don't follow.</td><td data-l="Weaknesses">Needs a feature store, models and a strict latency budget per stage.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-ranking">15.2 The ranking funnel</h3>
+    <ul>
+      <li><strong>Candidate sourcing</strong> pulls a few thousand posts. In the code X open-sourced in 2023, about half of the For You candidates come from accounts you follow (“in-network”) and the rest from graph and embedding-based sources (“out-of-network”).</li>
+      <li><strong>Light ranker</strong>: a cheap model cuts thousands to hundreds.</li>
+      <li><strong>Heavy ranker</strong>: a neural network predicts several outcomes (like, reply, long view, “not interested”) and combines them with weights into one score.</li>
+      <li><strong>Heuristics and mixing</strong>: author diversity (not five posts in a row from one account), filtering blocked or muted content, inserting ads and recommendations.</li>
+      <li><strong>Budget:</strong> each stage has a time limit, and every stage has a fallback, so a slow model degrades quality, not availability.</li>
+    </ul>
+
+    <h3 id="deeper-companies">15.3 How companies built it</h3>
+    <ul>
+      <li><strong>Twitter (2013)</strong> described home timelines as capped Redis lists of about 800 tweet ids, replicated three times, filled by fan-out, with very large accounts merged in at read time.</li>
+      <li><strong>Facebook</strong> chose the opposite: Multifeed keeps recent activity in “leaf” servers and an “aggregator” gathers and ranks candidates for every feed load, which suits heavy ranking.</li>
+      <li><strong>LinkedIn's FollowFeed</strong> (2016) moved to a timeline service that stores per-member activity and ranks at read time, to make feeds faster and more relevant.</li>
+      <li><strong>Bluesky</strong> lets anyone run a <em>feed generator</em>: a service that returns a list of post ids for a user, which the app then hydrates, the same ids-then-hydrate split as section 10.3, opened up to third parties.</li>
+    </ul>
+
+    <h3 id="deeper-hard">15.4 Hard parts at scale</h3>
+    <ul>
+      <li><strong>Tail latency of scatter-gather:</strong> a feed read that waits for 50 shards is as slow as the slowest; hedged requests and partial results keep p99 down.</li>
+      <li><strong>Hot posts:</strong> a viral post is one key read millions of times; keep it in process memory on feed servers and use sharded counters for its likes.</li>
+      <li><strong>Consistency people notice:</strong> seeing a reply before the post it answers, or your own post missing. Read-your-writes for the author and causal ordering for conversations matter more than global order.</li>
+      <li><strong>Integrity:</strong> spam and coordinated manipulation exploit ranking, so integrity filters run on candidates before ranking, and signals like “not interested” are weighted heavily.</li>
+      <li><strong>Cost:</strong> every timeline cached in memory costs money; the inactivity cut-off and the 800-entry cap are cost decisions as much as technical ones.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Fan-out on write / read</td><td data-l="Means">Doing the work when a post is created / when a feed is read.</td></tr>
+        <tr><td>Write amplification</td><td data-l="Means">One logical write causing many physical ones (one post, 100 million timeline inserts).</td></tr>
+        <tr><td>Hydration</td><td data-l="Means">Turning ids into full objects for display.</td></tr>
+        <tr><td>In-network / out-of-network</td><td data-l="Means">Posts from accounts you follow / from accounts you don't.</td></tr>
+        <tr><td>Candidate generation</td><td data-l="Means">The cheap first step that picks what the ranker will score.</td></tr>
+        <tr><td>Cursor pagination</td><td data-l="Means">Paging with “after this item” instead of page numbers.</td></tr>
+        <tr><td>Hedged request</td><td data-l="Means">Sending a duplicate request to another replica if the first is slow, and using whichever answers first.</td></tr>
+        <tr><td>Graceful degradation</td><td data-l="Means">Serving a simpler result (chronological feed) when a dependency (ranking) fails.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.infoq.com/presentations/Twitter-Timeline-Scalability/" target="_blank" rel="noopener">Timelines at scale</a> (Raffi Krikorian, Twitter, InfoQ 2013)</td><td>The push-based timeline design, from the team that ran it.</td></tr>
+        <tr><td><a href="https://github.com/twitter/the-algorithm" target="_blank" rel="noopener">the-algorithm</a> and <a href="https://github.com/twitter/the-algorithm-ml" target="_blank" rel="noopener">the-algorithm-ml</a> (X, 2023)</td><td>A real candidate-and-ranking pipeline, in source code.</td></tr>
+        <tr><td><a href="https://engineering.fb.com/2015/03/10/production-engineering/serving-facebook-multifeed-efficiency-performance-gains-through-redesign/" target="_blank" rel="noopener">Serving Facebook Multifeed</a> (Meta, 2015)</td><td>The aggregator-and-leaf pull design.</td></tr>
+        <tr><td><a href="https://engineering.linkedin.com/blog/2016/03/followfeed--linkedin-s-feed-made-faster-and-smarter" target="_blank" rel="noopener">FollowFeed: LinkedIn's feed made faster and smarter</a> (LinkedIn, 2016)</td><td>Moving a feed to read-time ranking.</td></tr>
+        <tr><td><a href="https://about.instagram.com/blog/announcements/instagram-ranking-explained/" target="_blank" rel="noopener">Instagram ranking explained</a> (Instagram)</td><td>How each surface ranks with different signals.</td></tr>
+        <tr><td><a href="https://docs.bsky.app/docs/starter-templates/custom-feeds" target="_blank" rel="noopener">Custom feeds</a> (Bluesky)</td><td>Feed generation as a pluggable service.</td></tr>
+        <tr><td><a href="https://dataintensive.net/" target="_blank" rel="noopener">Designing Data-Intensive Applications</a>, chapter 1</td><td>Twitter's timeline as the running example of load.</td></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-news-feed" target="_blank" rel="noopener">Design a news feed</a> (Hello Interview)</td><td>Another interview walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="05-notification-system.html"><small>Previous design</small>← D05 · Notification system</a>
       <a class="next" href="07-chat.html"><small>Next design</small>D07 · Chat and messaging →</a>
@@ -3889,7 +4070,7 @@ GET    /v1/feed/new?since=&lt;post_id&gt;                       → count of new
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-pull", {
-    title: "8.3 · GET /v1/feed by pulling", sub: "<b>Blue</b> = lookups; the gold note is the problem.",
+    title: "9.3 · GET /v1/feed by pulling", sub: "<b>Blue</b> = lookups; the gold note is the problem.",
     nodes: [{ id: "b", x: 70, y: 90, w: 100, label: "Bob" }, { id: "fs", x: 260, y: 90, w: 130, label: "Feed service" }, { id: "fl", x: 470, y: 40, w: 130, label: "Follows", sub: "Bob follows 400" }, { id: "pdb", x: 470, y: 150, w: 130, label: "Posts DB" }],
     edges: [["b", "fs"], ["fs", "fl"], ["fs", "pdb"]], width: 620, height: 200,
     steps: [

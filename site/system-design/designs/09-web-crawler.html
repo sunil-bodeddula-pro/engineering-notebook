@@ -3528,13 +3528,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3590,11 +3592,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A web crawler is a program that visits web pages, saves them, finds the links on them, and visits those too, for ever. Search engines and AI training sets are built from crawls. Nobody is waiting for a response, so speed per page barely matters. What matters is fetching a billion pages a week while visiting each website only gently, never fetching the same page twice, and keeping going when machines, websites and DNS servers misbehave.</div>
     <p><em>"Design a web crawler that fetches a billion pages a week for a search engine (or for training data). The output is the raw HTML of each page, stored for later processing."</em></p>
     <p>There are no users waiting on a response, so latency barely matters. What matters is throughput under a politeness constraint, deduplication at the scale of billions, and a pipeline that keeps going when individual machines, websites and DNS servers misbehave.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many pages and how fast, what we keep, how polite we must be, whether we crawl once or continuously, whether pages need JavaScript, and which pages matter most. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many pages, how fast?</summary><p class="ans">About 1 billion pages a week.</p><p class="why">~1,650 pages a second: bandwidth, concurrency and storage follow from this.</p></details>
       <details><summary>What do we keep?</summary><p class="ans">Raw HTML and metadata; an indexing system reads them later.</p><p class="why">Object storage for content, a metadata store for status and links.</p></details>
@@ -3606,6 +3610,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: fetch pages starting from a list of seed addresses and following links, store each page for the indexing system, and revisit pages, more often if they change often. Indexing, ranking and logging into sites are not part of it.</div>
     <ol>
       <li><strong>The crawler fetches pages</strong>, starting from seed URLs and following extracted links.</li>
       <li><strong>It stores each page's content and metadata</strong> for downstream indexing.</li>
@@ -3620,6 +3625,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Obey each site's robots.txt and visit any one site at most about once a second; fetch a billion pages in a week; never fetch the same address twice in a crawl; and survive crashes, broken pages, slow servers and traps without losing progress. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3632,20 +3638,59 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums turn “a billion a week” into pages per second, network bandwidth, storage and how many fetches must be in progress at once. The politeness sum is the surprising one: to fetch 3,000 pages a second at one per site per second, 3,000 different sites must be ready at every moment.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Fetch rate</td><td>10⁹ pages ÷ (7 × 86,400 s)</td><td>~1,650 pages/s; plan for ~3,000/s</td></tr>
-        <tr><td>Bandwidth</td><td>3,000/s × ~100 KB (compressed HTML)</td><td>~300 MB/s ≈ 2.4 Gbit/s <strong>→ so a few dozen fetcher machines</strong></td></tr>
-        <tr><td>Storage</td><td>10⁹ × 100 KB</td><td>~100 TB per crawl <strong>→ so object storage</strong></td></tr>
-        <tr><td>Concurrency</td><td>Little's Law: 3,000/s × ~1 s per fetch</td><td>~3,000 fetches in flight <strong>→ so asynchronous I/O</strong>, not a thread per request</td></tr>
-        <tr><td>Politeness</td><td>3,000/s at 1 request/s per host</td><td><strong>→ so at least 3,000 hosts must be crawlable at every moment</strong> (try the calculator)</td></tr>
-        <tr><td>URLs seen</td><td>~10 billion discovered URLs</td><td>An exact set would be hundreds of GB <strong>→ so a Bloom filter</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many pages a second?</strong></td><td data-l="Working"><ol>
+          <li>1 billion pages a week.</li>
+          <li>A week = 7 × 86,400 = 604,800 seconds.</li>
+          <li>1,000,000,000 ÷ 604,800 ≈ <strong>1,650 pages a second</strong>.</li>
+          <li>Plan for about <strong>3,000 a second</strong>, to allow for retries, revisits and slow days.</li></ol></td>
+          <td data-l="So we">~1,650/s, planned at ~3,000/s.</td></tr>
+        <tr><td data-l="Question"><strong>How much network bandwidth?</strong></td><td data-l="Working"><ol>
+          <li>3,000 pages a second × ~100 KB each (compressed HTML).</li>
+          <li>= 300,000 KB = <strong>300 MB a second</strong>.</li>
+          <li>In network terms: 300 MB × 8 bits = <strong>2.4 Gbit/s</strong>.</li>
+          <li>One fetcher machine comfortably handles about 100 pages a second: 3,000 ÷ 100 = <strong>~30 machines</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so a few dozen fetcher machines.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much storage per crawl?</strong></td><td data-l="Working"><ol>
+          <li>1 billion pages × 100 KB = 100,000,000,000 KB = <strong>100 TB</strong>.</li></ol></td>
+          <td data-l="So we">~100 TB <strong>→ so object storage</strong>, not a database.</td></tr>
+        <tr><td data-l="Question"><strong>How many fetches are in progress at once?</strong></td><td data-l="Working"><ol>
+          <li><em>Little's law</em>: things in progress = arrival rate × time each takes.</li>
+          <li>3,000 fetches a second × about 1 second per fetch (DNS, connect, download).</li>
+          <li>= <strong>~3,000 fetches in flight</strong> at every moment.</li></ol></td>
+          <td data-l="So we"><strong>→ so asynchronous I/O</strong> (one thread waiting on many connections), not one thread per request.</td></tr>
+        <tr><td data-l="Question"><strong>How many websites must be ready at once?</strong></td><td data-l="Working"><ol>
+          <li>We allow 1 request a second to any one website.</li>
+          <li>To fetch 3,000 pages a second, we need 3,000 ÷ 1 = <strong>3,000 different websites</strong> ready at every moment.</li></ol></td>
+          <td data-l="So we"><strong>→ so the frontier must keep many websites in rotation</strong> (section 10.1).</td></tr>
+        <tr><td data-l="Question"><strong>How big is the set of addresses already seen?</strong></td><td data-l="Working"><ol>
+          <li>About 10 billion addresses discovered over time.</li>
+          <li>Stored exactly, even as 8-byte fingerprints: 10 billion × 8 bytes = 80 GB; as full addresses (~100 bytes) ≈ 1 TB.</li>
+          <li>A Bloom filter with a 1% false-positive rate needs about 9.6 bits per address: 10 billion × 9.6 bits ≈ <strong>12 GB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so a Bloom filter</strong>, accepting that 1 address in 100 that's new may be skipped.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> response time for users. Nobody waits on a crawler; only throughput and politeness matter.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>URL task</em> waiting in the <em>frontier</em> (the to-do list of addresses), a <em>host</em> (one website, with its robots.txt rules and speed limit), a <em>page record</em> (what we fetched and when), the stored <em>content</em>, and the <em>seen set</em> of addresses already found. Section 8 turns them into tables.</div>
     <ul>
       <li><strong>URL task</strong>: a URL in the frontier.</li>
       <li><strong>Host</strong>: with its robots rules and rate limit.</li>
@@ -3653,13 +3698,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Content</strong>: the raw HTML.</li>
       <li><strong>Seen set</strong>: URLs already discovered.</li>
     </ul>
-    <pre class="schema">url task   normalised_url, host, priority, depth, discovered_at
-host       host, robots_rules + expiry, crawl_delay, next_allowed_at, error_count, ip (cached)
-page       url, fetched_at, status, content_hash, storage_key, out_links, change_rate, next_crawl_at
-content    object storage: crawl/{date}/{hash} → compressed HTML</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> There's no public API: the parts of the crawler pass messages to each other, and operators have a small admin API to add seed addresses, block a site and see progress. The numbered data flow is the crawl loop itself: take an address, fetch it, store it, find its links, and add the new ones to the to-do list.</div>
     <p>No public API. Internally, components pass messages, and operators get a small admin API.</p>
     <pre><code>frontier.add(url, priority)                    // from parsers and the recrawl scheduler
 frontier.next(node) → url task                 // a fetcher asks its node for a host that's ready
@@ -3667,18 +3710,80 @@ page.stored {url, content_hash, storage_key, links[]}   → parser, metadata sto
 admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl/stats</code></pre>
     <p><strong>Data flow:</strong> (1) seed URLs enter the frontier → (2) a fetcher takes a URL whose host is allowed now → (3) robots.txt and DNS from cache → (4) download, store raw HTML → (5) parse links, normalise, check the seen set → (6) new URLs go back to the frontier; repeat.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three kinds of data. The frontier is a huge, constantly changing to-do list, kept in durable queues. Host and page records are billions of small rows, kept in a store that's grouped so all of one website's pages sit together. The pages themselves are big files, kept in object storage under a name made from their content's fingerprint.</div>
+    <p><strong>Which stores?</strong> The frontier in durable queues (Kafka topics, or disk-backed queues on each crawler node), partitioned by host. Host and page metadata in a wide-column store such as Bigtable, HBase or Cassandra: billions of rows, written constantly. Page content in object storage.</p>
+    <pre><code>-- hosts: one row per website, owned by the node that crawls it
+CREATE TABLE hosts (
+  host             VARCHAR(255) PRIMARY KEY,  -- 'www.example.com'
+  robots_rules     TEXT,                      -- parsed robots.txt
+  robots_expires   TIMESTAMPTZ,               -- refetch after ~1 day
+  crawl_delay_ms   INTEGER      NOT NULL,     -- default 1,000
+  next_allowed_at  TIMESTAMPTZ  NOT NULL,     -- politeness
+  ip               INET,                      -- cached DNS answer
+  ip_expires       TIMESTAMPTZ,
+  error_count      INTEGER      NOT NULL,     -- backoff and circuit breaker
+  urls_this_crawl  INTEGER      NOT NULL      -- trap cap
+);
+
+-- pages: keyed by the URL with the host reversed, so a site's pages sort together
+--   'com.example.www/news/today'
+CREATE TABLE pages (
+  url_key        VARCHAR(2048) PRIMARY KEY,
+  url            TEXT          NOT NULL,
+  fetched_at     TIMESTAMPTZ,
+  http_status    SMALLINT,
+  content_hash   BYTEA,                       -- SHA-256 of normalised content
+  simhash        BIGINT,                      -- near-duplicate fingerprint
+  storage_key    TEXT,                        -- 'crawl/2026-12-14/ab12…'
+  etag           TEXT,                        -- for conditional recrawls
+  last_modified  TEXT,
+  change_rate    REAL,                        -- estimated changes per day
+  next_crawl_at  TIMESTAMPTZ,
+  priority       REAL                         -- importance score
+);
+
+-- which stored page each content hash belongs to (exact duplicates)
+CREATE TABLE content_seen (
+  content_hash  BYTEA  PRIMARY KEY,
+  first_url     TEXT   NOT NULL
+);</code></pre>
+    <pre><code>-- Frontier, per crawler node (durable)
+front queues:  priority 0 … 9      → URL tasks {url, host, priority, depth}
+back queues:   one per host        → URL tasks, in order
+ready heap:    (next_allowed_at, host)   -- which host may be fetched next
+seen filter:   Bloom filter, ~12 GB for 10 billion URLs at 1%
+
+-- Content, in object storage (WARC files, the web-archive standard)
+crawl/2026-12-14/part-00042.warc.gz   → many pages, each with its HTTP headers</code></pre>
+    <h3 id="schema-queries">Every step, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Step</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Pick the next host</td><td data-l="Query">Pop the ready heap; if <code>next_allowed_at</code> is in the future, wait</td><td data-l="Uses">In-memory heap on the node that owns the host</td></tr>
+        <tr><td>Fetch</td><td data-l="Query">Read <code>hosts</code> (robots rules, cached IP); send <code>If-None-Match: etag</code> if we have one; then set <code>next_allowed_at = now + crawl_delay</code></td><td data-l="Uses"><code>hosts</code> primary key</td></tr>
+        <tr><td>Store</td><td data-l="Query">Append to the current WARC file; insert into <code>content_seen</code> if the hash is new; upsert <code>pages</code></td><td data-l="Uses">Object storage; <code>content_seen</code> primary key spots exact copies</td></tr>
+        <tr><td>New link found</td><td data-l="Query">Normalise; check the Bloom filter; if new, add it and send the task to the node owning its host</td><td data-l="Uses">The seen filter; partitioning by host hash</td></tr>
+        <tr><td>Recrawl scheduler</td><td data-l="Query">Scan <code>pages</code> for <code>next_crawl_at &lt; now</code> host by host</td><td data-l="Uses">Row keys sorted by reversed host</td></tr>
+        <tr><td>Show one site's pages</td><td data-l="Query">Range scan from <code>com.example.www/</code> to <code>com.example.www0</code></td><td data-l="Uses">Reversed-host row keys keep a site together</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 1 billion page rows × ~300 bytes ≈ 300 GB of metadata, tiny next to the 100 TB of content; that's why the two live in different stores.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest crawler: one queue of addresses, workers that fetch and parse, and a set of addresses already seen. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>One queue of URLs, a pool of fetcher workers, a parser, and a set of seen URLs.</p>
-    <h3 id="v1-loop">8.1 The crawl loop</h3>
+    <h3 id="v1-loop">9.1 The crawl loop</h3>
     <div id="sc-loop"></div>
     <p>A worker takes the next URL from the queue, downloads it, stores the HTML, extracts links, and adds every link it hasn't seen to the back of the queue.</p>
-    <h3 id="v1-store">8.2 Storing pages</h3>
+    <h3 id="v1-store">9.2 Storing pages</h3>
     <p>Raw HTML goes to object storage under a key derived from its content hash; a metadata row records the URL, status and storage key.</p>
-    <h3 id="v1-recrawl">8.3 Recrawling</h3>
+    <h3 id="v1-recrawl">9.3 Recrawling</h3>
     <p>Version one re-adds every page to the queue a week after it was fetched.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Links mostly point within the same site, so the FIFO queue hammers one host.</li>
         <li>An in-memory set of 10 billion URLs doesn't fit.</li>
@@ -3691,9 +3796,11 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-frontier">9.1 The frontier: priority and politeness together <span class="tgt">polite · throughput</span></h3>
+    <h3 id="dd-frontier">10.1 The frontier: priority and politeness together <span class="tgt">polite · throughput</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Most links on a page point to the same website, so a single first-in-first-out queue soon fills with one site's pages, and the crawler hammers that site. The fix has two stages: first, queues by importance decide <em>what</em> to fetch; then one queue per website, each with a “not before” time, decides <em>when</em>. A list of websites sorted by their “not before” time tells idle fetchers which site is ready.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3705,21 +3812,24 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
     <div id="sc-polite"></div>
     <p>Partition the frontier by <strong>hash of the host</strong> across crawler nodes, so each host's queue, rate limit and robots.txt live on exactly one node.</p>
 
-    <h3 id="dd-dedupe">9.2 Don't fetch twice <span class="tgt">efficient</span></h3>
+    <h3 id="dd-dedupe">10.2 Don't fetch twice <span class="tgt">efficient</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The same page can have dozens of spellings of its address (capital letters, tracking parameters, “../”), so addresses are cleaned up first. Then a <em>Bloom filter</em>, a compact bit array, answers “definitely not seen” or “probably seen” using a few bits per address instead of the whole address. Pages with identical content (mirrors) are caught by comparing content fingerprints.</div>
     <ul>
       <li><strong>Normalise URLs</strong> first: lowercase the host, remove default ports and fragments, sort or strip tracking parameters, resolve <code>../</code>. Otherwise one page has dozens of URLs.</li>
       <li><strong>URL-seen check:</strong> a <strong>Bloom filter</strong> answers "definitely not seen" or "probably seen" in a few bits per URL. A false positive means skipping a URL that wasn't actually crawled: acceptable at a 1% rate for most crawls. For exactness, back it with a key-value store. Size it in section 13.</li>
       <li><strong>Content dedup:</strong> mirrors and copies are common. Store a hash of the normalised content and skip exact duplicates; near-duplicate detection uses fingerprints such as SimHash, where similar pages get similar fingerprints.</li>
     </ul>
 
-    <h3 id="dd-robots">9.3 Robots.txt, DNS and slow servers <span class="tgt">polite · robust</span></h3>
+    <h3 id="dd-robots">10.3 Robots.txt, DNS and slow servers <span class="tgt">polite · robust</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Before crawling a site, read its <code>robots.txt</code> file (the site's rules for crawlers), keep it for a day, and obey it. Looking up each site's IP address (DNS) thousands of times a second is a hidden bottleneck, so answers are cached locally. Every fetch has time and size limits, and sites that keep failing are left alone for a while.</div>
     <ul>
       <li>Fetch <code>/robots.txt</code> per host before crawling it, cache it (for example for a day), and obey its rules and any crawl delay (RFC 9309). Identify the crawler with a clear user agent and contact URL.</li>
       <li><strong>DNS</strong> is a hidden bottleneck: thousands of lookups a second. Run a local caching resolver and cache results per host.</li>
       <li>Set connect and read timeouts, cap page size (say 10 MB), and back off hosts that error repeatedly (a per-host circuit breaker, Module 24).</li>
     </ul>
 
-    <h3 id="dd-traps">9.4 Crawler traps <span class="tgt">robust · efficient</span></h3>
+    <h3 id="dd-traps">10.4 Crawler traps <span class="tgt">robust · efficient</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Some sites generate endless addresses: a calendar with a “next month” link for ever, a session id in every link, millions of filter combinations in a shop. Limits on depth, pages per site and address length, plus spotting many “different” pages with the same content, stop the crawler wasting its week there.</div>
     <p>Some sites generate endless URLs: calendars with a "next month" link forever, session ids in every URL, faceted search with millions of filter combinations. Defences:</p>
     <ul>
       <li>a maximum depth per host;</li>
@@ -3729,10 +3839,12 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
       <li>noticing when many "different" pages share the same content hash.</li>
     </ul>
 
-    <h3 id="dd-durable">9.5 Not losing progress <span class="tgt">robust</span></h3>
+    <h3 id="dd-durable">10.5 Not losing progress <span class="tgt">robust</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A crawl runs for days, so the to-do list is stored durably and a task is only marked done after the page is saved. If a machine crashes, another takes over its websites and carries on from the saved list. A page fetched twice by accident is harmless, because its content fingerprint is the same.</div>
     <p>The frontier is durable (a log such as Kafka, or a disk-backed queue per node), so a crashed node's work resumes. A fetch task is acknowledged only after the page is stored (at-least-once; the content hash makes repeats harmless). If a crawler node dies, its host partitions move to another node, which rebuilds those queues from the durable frontier.</p>
 
-    <h3 id="dd-recrawl">9.6 Recrawling <span class="tgt">efficient · throughput</span></h3>
+    <h3 id="dd-recrawl">10.6 Recrawling <span class="tgt">efficient · throughput</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A news homepage changes every minute; an old blog post never does. So the crawler learns how often each page really changes and comes back accordingly, asks “has it changed since…?” so unchanged pages cost almost nothing, and uses site maps as hints. Every revisit uses politeness budget that could have found a new page.</div>
     <p>The web changes constantly, but not uniformly: a news homepage changes every minute, an old blog post never.</p>
     <ul>
       <li><strong>Learn each page's rate:</strong> track how often it actually changed between visits, and schedule its next crawl accordingly.</li>
@@ -3741,12 +3853,14 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
     </ul>
     <p>Every recrawl spends politeness budget that could discover a new page, so the split between freshness and coverage is an explicit choice.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One address through the final crawler: importance queue, website queue, fetch, store, parse, and new links back to the to-do list.</div>
     <p>One URL through the final crawler: front queue, host queue, fetch, store, parse, and back to the frontier.</p>
     <div id="viz-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Crawl 10 billion pages a week instead.</summary><p class="ans">Scale out by host partition: more crawler nodes and fetchers. The real limits become politeness (enough distinct hosts ready at once), DNS and bandwidth. Prioritise harder, and recrawl less of what doesn't change.</p></details>
       <details><summary>Pages that need JavaScript to show content.</summary><p class="ans">Detect them (HTML nearly empty, a known framework) and send only those to a pool of headless browsers, which is 10–100× more expensive per page. Cache rendered results and recrawl them less often.</p></details>
@@ -3758,7 +3872,8 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what happens, how it's detected, and what limits the damage. A week-long crawl will see every one of these.</div>
     <table>
       <thead><tr><th>Failure</th><th>Effect</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3771,7 +3886,8 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>A Mercator-style two-stage frontier (priority plus politeness).</li>
@@ -3804,7 +3920,7 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
           <tr><td>9–13</td><td>Nouns, interfaces, data flow</td></tr>
           <tr><td>13–20</td><td>First working version, parked list</td></tr>
-          <tr><td>20–40</td><td>Deep dives: frontier (9.1), dedup (9.2), traps (9.4), durability (9.5)</td></tr>
+          <tr><td>20–40</td><td>Deep dives: frontier (10.1), dedup (10.2), traps (10.4), durability (10.5)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
@@ -3813,7 +3929,7 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
           <tr><td>11–16</td><td>Nouns, interfaces, data flow</td></tr>
           <tr><td>16–24</td><td>First working version</td></tr>
-          <tr><td>24–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>24–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: JavaScript, importance, 10×; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3836,7 +3952,8 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Size the Bloom filter in the lab: change how many addresses it must remember and how many mistakes you accept, and watch the memory change. Then test yourself with the quiz.</div>
     <h3>Size the URL-seen Bloom filter</h3>
     <div class="card widget" id="bf">
       <div class="ctl"><label for="bf-n">URLs to remember</label><input id="bf-n" type="range" min="6" max="11" step="0.5" value="10"><output id="bf-n-out">10B</output></div>
@@ -3882,6 +3999,85 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/web-crawler" target="_blank" rel="noopener">Design a web crawler</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-frontier">15.1 Frontier designs that shaped the field</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Design</th><th>Key idea</th><th>Why it matters</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Mercator</strong> (Compaq, 1999)</td><td data-l="Idea">Front queues for priority, back queues per host for politeness, and a disk-based seen set.</td><td data-l="Why">The design this page uses; still the textbook frontier.</td></tr>
+        <tr><td><strong>IRLbot</strong> (Texas A&amp;M, WWW 2008)</td><td data-l="Idea">Batched disk checks of seen URLs (DRUM) and budgets per domain based on how many other sites link to it.</td><td data-l="Why">Crawled over 6 billion pages from one server, and defended against spam farms that generate endless sites.</td></tr>
+        <tr><td><strong>UbiCrawler / BUbiNG</strong></td><td data-l="Idea">Fully distributed crawling with consistent hashing of hosts to agents.</td><td data-l="Why">No central coordinator; agents can join and leave.</td></tr>
+        <tr><td><strong>Heritrix</strong> (Internet Archive)</td><td data-l="Idea">An archival crawler that writes WARC files.</td><td data-l="Why">Preserving pages exactly, headers included.</td></tr>
+        <tr><td><strong>Apache Nutch / StormCrawler</strong></td><td data-l="Idea">Open-source crawlers on Hadoop / stream processing.</td><td data-l="Why">Batch rounds vs continuous streaming crawls.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-order">15.2 What to crawl first, and when to come back</h3>
+    <ul>
+      <li><strong>Crawl order:</strong> breadth-first finds important pages early by accident; ordering by link-based importance (PageRank computed on the partial graph, or the online OPIC estimate) finds them on purpose.</li>
+      <li><strong>Recrawl policy, the surprising result:</strong> Cho and Garcia-Molina (2003) showed that revisiting pages in strict proportion to how often they change gives worse average freshness than revisiting every page equally. The best policy revisits fast-changing pages more, but not proportionally more, and may give up on pages that change faster than you can ever keep fresh.</li>
+      <li><strong>Estimating change rate:</strong> model changes as random events (a Poisson process) and estimate the rate from how often a visit found a change.</li>
+      <li><strong>Freshness vs coverage:</strong> every revisit uses politeness budget that could discover a new page. Search engines run several crawl tiers: a fast one for news and homepages, a slow one for the long tail.</li>
+    </ul>
+
+    <h3 id="deeper-dedupe">15.3 Deduplication and storage at web scale</h3>
+    <ul>
+      <li><strong>Bloom filter maths:</strong> bits m = −n × ln(p) ÷ (ln 2)², hash functions k = (m ÷ n) × ln 2. For 10 billion URLs at 1%: about 12 GB and 7 hash functions. Scalable Bloom filters add layers as they fill; cuckoo filters also support deletion.</li>
+      <li><strong>Near-duplicates:</strong> SimHash (Google used it for web pages) or MinHash over shingles; boilerplate (menus, footers) is stripped first so it doesn't dominate.</li>
+      <li><strong>WARC</strong> (ISO 28500) is the archive format crawlers write: many pages per file with full HTTP headers. Common Crawl publishes its monthly crawls of billions of pages as WARC files that anyone can use.</li>
+      <li><strong>Reversed-host keys</strong> (from the Bigtable paper's webtable) keep a site's pages next to each other, which makes per-site scans and compression better.</li>
+    </ul>
+
+    <h3 id="deeper-ethics">15.4 Politeness, law and AI crawlers</h3>
+    <ul>
+      <li><strong>robots.txt</strong> became a standard only in 2022 (RFC 9309), nearly 30 years after it was invented. It's a request, not access control.</li>
+      <li><strong>AI training crawlers</strong> brought new opt-out tokens: OpenAI's <code>GPTBot</code>, Google's <code>Google-Extended</code>, Common Crawl's <code>CCBot</code>. The IETF's AI preferences working group is defining a standard vocabulary for “may this be used to train AI?”.</li>
+      <li><strong>Blocking by default:</strong> in July 2025 Cloudflare changed its default to block AI crawlers unless they pay for content, and launched a “pay per crawl” option, so a crawler today must expect explicit refusals and payment requests, not just rate limits.</li>
+      <li><strong>Identify yourself:</strong> a clear user agent with a contact URL, published IP ranges (as Google and OpenAI do), and honouring removal requests quickly.</li>
+    </ul>
+
+    <h3 id="deeper-render">15.5 JavaScript rendering</h3>
+    <ul>
+      <li>Many modern pages are almost empty HTML until JavaScript runs. Google renders pages in a second wave with an evergreen (up-to-date) Chromium after the first HTML crawl.</li>
+      <li>A headless browser costs 10–100× more CPU and memory than fetching HTML, so render only pages that need it, block third-party trackers and ads, and cache results.</li>
+      <li>Rendering also fetches each page's scripts, styles and API calls, which count against the site's politeness budget.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.6 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Frontier</td><td data-l="Means">The crawler's to-do list of discovered but unfetched URLs.</td></tr>
+        <tr><td>Politeness</td><td data-l="Means">Limiting how often you hit any one site.</td></tr>
+        <tr><td>URL normalisation</td><td data-l="Means">Rewriting equivalent addresses into one canonical form.</td></tr>
+        <tr><td>Crawler trap</td><td data-l="Means">A site (often by accident) generating endless URLs.</td></tr>
+        <tr><td>Little's law</td><td data-l="Means">In-flight work = arrival rate × time each item takes.</td></tr>
+        <tr><td>WARC</td><td data-l="Means">The standard web-archive file format.</td></tr>
+        <tr><td>Freshness / age</td><td data-l="Means">Whether our copy matches the live page / how long it has been out of date.</td></tr>
+        <tr><td>Canonical URL</td><td data-l="Means">The address a site declares as the main one for duplicate pages (<code>rel="canonical"</code>).</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.7 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.cs.cornell.edu/courses/cs685/2002fa/mercator.pdf" target="_blank" rel="noopener">Mercator: a scalable, extensible web crawler</a> (1999)</td><td>The frontier design used on this page.</td></tr>
+        <tr><td><a href="https://irl.cse.tamu.edu/people/hsin-tsang/papers/www2008.pdf" target="_blank" rel="noopener">IRLbot: scaling to 6 billion pages and beyond</a> (WWW 2008)</td><td>Seen-URL checks on disk and defences against spam.</td></tr>
+        <tr><td><a href="https://nlp.stanford.edu/IR-book/html/htmledition/web-crawling-and-indexes-1.html" target="_blank" rel="noopener">Web crawling and indexes</a> (Introduction to Information Retrieval)</td><td>A clear textbook chapter on front and back queues.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9309" target="_blank" rel="noopener">RFC 9309: Robots Exclusion Protocol</a></td><td>The robots.txt standard.</td></tr>
+        <tr><td><a href="https://commoncrawl.org/" target="_blank" rel="noopener">Common Crawl</a> and the <a href="https://iipc.github.io/warc-specifications/specifications/warc-format/warc-1.1/" target="_blank" rel="noopener">WARC 1.1 specification</a></td><td>An open crawl of the web and the format it's stored in.</td></tr>
+        <tr><td><a href="https://github.com/internetarchive/heritrix3" target="_blank" rel="noopener">Heritrix</a> and <a href="https://stormcrawler.apache.org/" target="_blank" rel="noopener">StormCrawler</a></td><td>Real crawlers you can read and run.</td></tr>
+        <tr><td><a href="https://developers.google.com/search/docs/crawling-indexing/overview-google-crawlers" target="_blank" rel="noopener">Google's crawlers and fetchers</a> and <a href="https://platform.openai.com/docs/bots" target="_blank" rel="noopener">OpenAI's crawlers</a></td><td>How large crawlers identify themselves and honour opt-outs.</td></tr>
+        <tr><td><a href="https://blog.cloudflare.com/content-independence-day-no-ai-crawl-without-compensation/" target="_blank" rel="noopener">Content Independence Day</a> (Cloudflare, 2025)</td><td>Default blocking and pay-per-crawl for AI crawlers.</td></tr>
+        <tr><td><a href="https://datatracker.ietf.org/wg/aipref/about/" target="_blank" rel="noopener">IETF AI Preferences working group</a></td><td>Standardising AI usage preferences.</td></tr>
+        <tr><td><a href="https://research.google/pubs/bigtable-a-distributed-storage-system-for-structured-data/" target="_blank" rel="noopener">Bigtable</a> (Google, OSDI 2006)</td><td>The webtable example and reversed-host row keys.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Bloom_filter" target="_blank" rel="noopener">Bloom filter</a></td><td>The formulas and variants.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="08-news-aggregator.html"><small>Previous design</small>← D08 · News aggregator</a>
       <a class="next" href="10-typeahead.html"><small>Next design</small>D10 · Search typeahead →</a>
@@ -3901,7 +4097,7 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-loop", {
-    title: "8.1 · The crawl loop (version one)", sub: "<b>Blue</b> = fetch, <b>teal</b> = new URLs, <b>green</b> = stored.",
+    title: "9.1 · The crawl loop (version one)", sub: "<b>Blue</b> = fetch, <b>teal</b> = new URLs, <b>green</b> = stored.",
     nodes: [{ id: "q", x: 80, y: 80, w: 120, label: "URL queue", sub: "FIFO" }, { id: "w", x: 280, y: 80, w: 120, label: "Fetcher" }, { id: "site", x: 480, y: 30, w: 130, label: "example.org" }, { id: "s3", x: 480, y: 130, w: 130, label: "Object storage" }],
     edges: [["q", "w"], ["w", "site"], ["w", "s3"], ["w", "q", "new links", { bend: 50 }]], width: 640, height: 190,
     steps: [
@@ -3914,7 +4110,7 @@ admin: POST /v1/seeds {urls}  ·  POST /v1/hosts/{host}/block  ·  GET /v1/crawl
     ],
   });
   Viz.scene("#sc-polite", {
-    title: "9.1 · Politeness in action", sub: "<b>Gold</b> = waiting for its turn, <b>green</b> = fetched.",
+    title: "10.1 · Politeness in action", sub: "<b>Gold</b> = waiting for its turn, <b>green</b> = fetched.",
     nodes: [{ id: "h", x: 90, y: 100, w: 130, label: "Ready-host heap", sub: "by next allowed time" }, { id: "a", x: 320, y: 40, w: 130, label: "example.org", sub: "next: +0.6 s" }, { id: "b", x: 320, y: 110, w: 130, label: "news.site", sub: "ready" }, { id: "c", x: 320, y: 180, w: 130, label: "blog.dev", sub: "ready" }, { id: "f", x: 540, y: 110, w: 120, label: "Fetchers" }],
     edges: [["h", "a"], ["h", "b"], ["h", "c"], ["b", "f"], ["c", "f"]], width: 680, height: 230,
     steps: [

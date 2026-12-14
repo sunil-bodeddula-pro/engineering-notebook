@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .phones { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   @media (max-width: 600px) { .phones { grid-template-columns: 1fr; } }
   .phone { border: 2px solid var(--line); border-radius: 18px; padding: 10px; background: var(--surface); min-height: 220px; display: grid; gap: 6px; align-content: start; }
@@ -3540,13 +3541,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3606,11 +3609,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A chat app like WhatsApp: you type a message, and a moment later it appears on your friend's phone, with ticks showing it arrived and was read. What users never see is the hard part: hundreds of servers each holding live connections to millions of phones, finding the one server your friend is connected to, keeping messages in order with no duplicates on patchy mobile networks, catching up a phone that was switched off for a week, and doing all of it without the servers being able to read the messages.</div>
     <p><em>"Design WhatsApp" or "design Messenger": one-to-one and group chat on phones, with delivery and read receipts.</em></p>
     <p>Most of the difficulty is invisible to users: routing a message between two of hundreds of connection servers, guaranteeing order and no duplicates over flaky mobile networks, and syncing a phone that was off for a week, all while the servers can't read what's being sent.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: groups and how big, whether offline people get messages later, how many devices per person, whether history stays on the servers (petabytes, or almost nothing), whether it's end-to-end encrypted, and the scale. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>One-to-one only, or groups too? How big?</summary><p class="ans">Both; groups up to about 1,000 members.</p><p class="why">Group delivery is fan-out; the size cap keeps it bounded (and matters for encryption).</p></details>
       <details><summary>Must messages reach people who are offline?</summary><p class="ans">Yes, whenever they come back, plus a push notification.</p><p class="why">Messages are stored before delivery, and devices sync by position.</p></details>
@@ -3623,6 +3628,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: send a message to a person or group and have it arrive in order, exactly once; deliver to people who were offline when they come back, on every device; and show receipts and presence (delivered, read, online, typing). Calls, stories and payments are separate systems.</div>
     <ol>
       <li><strong>A user can send a message</strong> to a person or a group, and it's delivered in order, once.</li>
       <li><strong>Offline users get their messages</strong> when they return, on every device.</li>
@@ -3639,6 +3645,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Delivery in about 200 ms when both people are online; never lost, never duplicated, always in order within a conversation; 50 million phones connected at once; end-to-end encrypted; and working well on bad networks without draining the battery. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3652,18 +3659,50 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums give the message rate (hundreds of thousands a second), how many servers just to hold the connections, how much storage full history costs, and why sending every “online” change to every contact would swamp everything.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Messages</td><td>2 × 10¹⁰ a day ÷ 10⁵ s</td><td>~200,000/s, ~600,000/s at peak <strong>→ so a write-optimised, partitioned store</strong></td></tr>
-        <tr><td>Connections</td><td>50M concurrent; ~100–500K per gateway server</td><td><strong>→ so ~200–500 gateway servers</strong> holding WebSockets</td></tr>
-        <tr><td>Storage</td><td>2 × 10¹⁰ × ~200 bytes (encrypted text and metadata)</td><td>~4 TB a day, petabytes a year if kept <strong>→ so time-bucketed partitions and tiered storage</strong></td></tr>
-        <tr><td>Presence</td><td>50M users, each with ~100 contacts, changing state several times a day</td><td>Billions of updates if broadcast <strong>→ so only to people looking at the conversation</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many messages a second?</strong></td><td data-l="Working"><ol>
+          <li>20 billion messages a day (2 × 10¹⁰).</li>
+          <li>A day ≈ 100,000 seconds for quick sums.</li>
+          <li>20,000,000,000 ÷ 100,000 = <strong>200,000 a second</strong>; peaks of about 3× give <strong>600,000 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so a write-optimised store, split into many partitions.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many servers just to hold the connections?</strong></td><td data-l="Working"><ol>
+          <li>50 million phones connected at the peak.</li>
+          <li>One connection server can hold about 100,000–500,000 open WebSockets (mostly idle connections cost memory, not CPU).</li>
+          <li>50,000,000 ÷ 500,000 = 100; ÷ 100,000 = 500. Allow spare capacity for a server failing: <strong>about 200–500 servers</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so a dedicated tier of connection (gateway) servers.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much storage if history is kept?</strong></td><td data-l="Working"><ol>
+          <li>20 billion messages a day × ~200 bytes each (encrypted text plus ids and times).</li>
+          <li>20,000,000,000 × 200 bytes = 4,000 GB = <strong>4 TB a day</strong>.</li>
+          <li>× 365 days ≈ <strong>1.5 PB a year</strong>, before copies for safety.</li></ol></td>
+          <td data-l="So we"><strong>→ so partitions split by time, with old buckets moved to cheaper storage</strong>, and ask whether history must be kept at all.</td></tr>
+        <tr><td data-l="Question"><strong>What if every presence change went to every contact?</strong></td><td data-l="Working"><ol>
+          <li>50 million online users, each with about 100 contacts.</li>
+          <li>Each user changes state (online, away, offline) several times a day, say 10.</li>
+          <li>50,000,000 × 10 changes × 100 contacts = <strong>50 billion presence updates a day</strong>: more than the 20 billion real messages.</li></ol></td>
+          <td data-l="So we"><strong>→ so presence goes only to people looking at the conversation</strong> (section 10.6).</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> photos and videos. They're uploaded to blob storage and served by a CDN (Design D11); a message only carries a reference to them.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: <em>users</em> and their <em>devices</em>, <em>conversations</em> (one-to-one or group), <em>messages</em>, <em>receipts</em> (delivered or read up to a point), and the <em>session</em> recording which server a device is connected to right now. Section 8 turns them into tables.</div>
     <ul>
       <li><strong>User</strong> and <strong>Device</strong>.</li>
       <li><strong>Conversation</strong>: direct or group, with members.</li>
@@ -3671,14 +3710,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Receipt</strong>: delivered or read, up to a position.</li>
       <li><strong>Session</strong>: which gateway holds a device's connection right now.</li>
     </ul>
-    <pre class="schema">messages       partition (conversation_id, time_bucket) · clustering seq desc
-               client_msg_id, sender_id, encrypted_body, media_ref, sent_at
-conversations  conversation_id, type, members[], last_seq
-devices        (user_id, device_id) → push_token, last_acked_seq per conversation
-presence       online:{user} with a 30 s TTL (soft state, in memory)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> While the app is open, the phone keeps one <em>WebSocket</em> connection open: a two-way line where either side can send at any time. The phone sends messages with its own id (<code>client_msg_id</code>) so a resend isn't stored twice; the server replies with an <em>ack</em> carrying the message's sequence number (that's the first tick). Catching up after being offline uses an ordinary HTTPS request: “give me everything after number 1040.”</div>
     <p>A WebSocket while the app is open (both directions), plus HTTPS for sync and media uploads. The user and device come from the authenticated session.</p>
     <pre><code>// over the WebSocket, both directions
 → send     {client_msg_id: "c9f1…", conversation_id, body}
@@ -3688,18 +3724,87 @@ presence       online:{user} with a 30 s TTL (soft state, in memory)</pre>
 // over HTTPS
 GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after reconnect)</code></pre>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Messages are a flood of writes (hundreds of thousands a second) that are always read the same way: the latest messages of one conversation, then older ones. So they go in a store built for exactly that, grouped by conversation and time. Conversations, devices and read positions are smaller tables, and “who's online” is short-lived data kept only in memory.</div>
+    <p><strong>Which stores?</strong> Messages in a wide-column store (Cassandra or ScyllaDB): huge write volume, always read by conversation. Conversations, members and devices in a relational database (sharded by id). Sessions and presence in Redis, as short-lived data.</p>
+    <pre><code>-- Cassandra (CQL): messages, grouped by conversation and month
+CREATE TABLE messages (
+  conversation_id  bigint,
+  bucket           int,          -- e.g. 202612: one partition per chat per month
+  seq              bigint,       -- assigned in order when stored
+  client_msg_id    uuid,         -- the phone's own id: detects resends
+  sender_id        bigint,
+  encrypted_body   blob,         -- the server can't read it
+  media_ref        text,         -- key in blob storage, if any
+  sent_at          timestamp,
+  PRIMARY KEY ((conversation_id, bucket), seq)
+) WITH CLUSTERING ORDER BY (seq DESC);
+
+-- relational: conversations and who's in them
+CREATE TABLE conversations (
+  conversation_id  BIGINT     PRIMARY KEY,
+  type             SMALLINT   NOT NULL,   -- 1 direct, 2 group
+  last_seq         BIGINT     NOT NULL,   -- next number to hand out
+  created_at       TIMESTAMPTZ NOT NULL
+);
+CREATE TABLE members (
+  conversation_id  BIGINT  NOT NULL,
+  user_id          BIGINT  NOT NULL,
+  role             SMALLINT NOT NULL,     -- 1 member, 2 admin
+  PRIMARY KEY (conversation_id, user_id)
+);
+CREATE TABLE user_conversations (         -- "my chats" list
+  user_id          BIGINT  NOT NULL,
+  conversation_id  BIGINT  NOT NULL,
+  PRIMARY KEY (user_id, conversation_id)
+);
+CREATE TABLE devices (
+  user_id     BIGINT  NOT NULL,
+  device_id   BIGINT  NOT NULL,
+  push_token  TEXT,
+  identity_key BYTEA  NOT NULL,           -- public key for encryption
+  PRIMARY KEY (user_id, device_id)
+);
+CREATE TABLE read_positions (             -- receipts as high-water marks
+  conversation_id  BIGINT  NOT NULL,
+  user_id          BIGINT  NOT NULL,
+  device_id        BIGINT  NOT NULL,
+  delivered_seq    BIGINT  NOT NULL,
+  read_seq         BIGINT  NOT NULL,
+  PRIMARY KEY (conversation_id, user_id, device_id)
+);</code></pre>
+    <pre><code>-- Redis: short-lived state
+dedup:{conversation_id}:{client_msg_id} → seq            (SET NX, expires in 1 day)
+session:{user_id}:{device_id}          → gateway id      (expires in 60 s, refreshed by heartbeats)
+online:{user_id}                       → 1               (expires in 30 s)</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>send</code></td><td data-l="Query"><code>SET dedup:… NX</code> (a repeat returns the stored seq); take the next <code>seq</code> for the conversation; <code>INSERT INTO messages …</code>; ack, then publish</td><td data-l="Uses">One partition per conversation and month; the dedup key</td></tr>
+        <tr><td>Sync after reconnect</td><td data-l="Query"><code>SELECT … FROM messages WHERE conversation_id = ? AND bucket = ? AND seq &gt; ? LIMIT 100</code></td><td data-l="Uses">One partition, already in order</td></tr>
+        <tr><td>Scroll back in history</td><td data-l="Query">The same query with <code>seq &lt; ?</code>, moving to the previous bucket when one runs out</td><td data-l="Uses">Clustering by <code>seq</code></td></tr>
+        <tr><td>Receipt</td><td data-l="Query"><code>UPDATE read_positions SET read_seq = ? WHERE … AND read_seq &lt; ?</code></td><td data-l="Uses">Primary key; one row per device, not per message</td></tr>
+        <tr><td>Deliver to a group</td><td data-l="Query"><code>SELECT user_id FROM members WHERE conversation_id = ?</code> (cached), then publish to each member's channel</td><td data-l="Uses"><code>members</code> primary key</td></tr>
+        <tr><td>“My chats” screen</td><td data-l="Query"><code>SELECT conversation_id FROM user_conversations WHERE user_id = ?</code></td><td data-l="Uses">Primary key</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> one active group sending 1,000 messages a day × 200 bytes is 6 MB a month in its bucket: comfortably small partitions. Without monthly buckets, a busy five-year-old group would be one partition of hundreds of megabytes.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: servers that hold the phones' connections, a chat service, a message store and a push-notification service. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Gateway servers holding WebSockets, a chat service, a message store and a push service.</p>
-    <h3 id="v1-send">8.1 Sending to someone online</h3>
+    <h3 id="v1-send">9.1 Sending to someone online</h3>
     <div id="sc-send"></div>
     <p>The chat service stores the message, assigns its sequence number, acknowledges to the sender, then delivers it to the recipient's connection. Version one keeps a table of "which gateway holds which user".</p>
-    <h3 id="v1-offline">8.2 Someone offline</h3>
+    <h3 id="v1-offline">9.2 Someone offline</h3>
     <p>The message is already stored; the chat service sends a push notification. When the app opens, it fetches messages after its last sequence number.</p>
-    <h3 id="v1-receipts">8.3 Receipts</h3>
+    <h3 id="v1-receipts">9.3 Receipts</h3>
     <p>When Ravi's phone shows the message, it sends "delivered up to 1043"; when he opens the chat, "read up to 1043". The chat service forwards them to Asha like any other message.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>What decides order when phone clocks disagree? What about resends after a lost ack?</li>
         <li>Keeping "user → gateway" accurate as phones reconnect to different servers.</li>
@@ -3712,9 +3817,11 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-order">9.1 Ordering and duplicates <span class="tgt">in order · never duplicated</span></h3>
+    <h3 id="dd-order">10.1 Ordering and duplicates <span class="tgt">in order · never duplicated</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Phone clocks are wrong and disagree, so timestamps can put a reply before the message it answers. Instead, each conversation numbers its messages 1, 2, 3… as the server stores them; that number is the order. And because each message carries the phone's own id, a resend after a lost acknowledgement is recognised and not stored twice.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3724,10 +3831,12 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
       </tbody>
     </table>
 
-    <h3 id="dd-route">9.2 Getting the message to the right server <span class="tgt">fast · scale</span></h3>
+    <h3 id="dd-route">10.2 Getting the message to the right server <span class="tgt">fast · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Asha's phone is connected to server 12 and Ravi's to server 87. How does the message get from one to the other? When Ravi connects, server 87 subscribes to “messages for Ravi” in a publish/subscribe system. The chat service stores Asha's message, then publishes it to Ravi's channel, and server 87 pushes it down his connection. Connection servers stay simple, so updating chat logic doesn't disconnect 50 million phones.</div>
     <p>Asha's phone is connected to gateway 12, Ravi's to gateway 87. Gateways are thin: they hold connections and nothing else, so deploying chat logic doesn't drop 50M connections. When Ravi connects, gateway 87 subscribes to his channel in a sharded pub/sub layer (or registers "Ravi → gateway 87" in a session store with a TTL). The chat service stores the message, then publishes it to Ravi's channel; whichever gateway holds Ravi's connection pushes it down (Module 19).</p>
 
-    <h3 id="dd-sync">9.3 Offline users, receipts and sync <span class="tgt">never lost · bad networks</span></h3>
+    <h3 id="dd-sync">10.3 Offline users, receipts and sync <span class="tgt">never lost · bad networks</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If Ravi's phone is off, nobody is subscribed, but the message is already stored, so a push notification wakes his phone. When the app connects, it says “I have up to message 1040 in this chat” and fetches the rest. Receipts work the same way in reverse: one “read up to 1043” instead of one receipt per message. Each device keeps its own position, so phone, laptop and tablet all catch up.</div>
     <div id="sc-sync"></div>
     <ul>
       <li>If Ravi isn't connected, nothing is subscribed: the message is already stored, so the chat service sends a <strong>push notification</strong> (APNs or FCM) to wake his phone.</li>
@@ -3736,24 +3845,30 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
       <li>Each device tracks its own position, so the same history syncs to a phone, a laptop and a tablet.</li>
     </ul>
 
-    <h3 id="dd-store">9.4 Storing billions of messages <span class="tgt">scale · never lost</span></h3>
+    <h3 id="dd-store">10.4 Storing billions of messages <span class="tgt">scale · never lost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Twenty billion messages a day, always read as “latest in this chat, then older”. A wide-column store keeps each chat's messages together, sorted newest first. Each chat is split into time buckets (say one per month) so a group that has been busy for years doesn't become one giant, slow partition.</div>
     <p>Writes dominate, and the read pattern is always "the latest messages in this conversation, then older ones": a perfect fit for a wide-column store such as Cassandra or ScyllaDB (Discord has written about its message storage), partitioned by <code>(conversation_id, time bucket)</code> and clustered by sequence, newest first (Module 13). Buckets keep huge, years-old groups from becoming giant partitions. Some apps keep messages on servers only until all devices have them; others keep full history. That choice changes storage by orders of magnitude, so ask.</p>
 
-    <h3 id="dd-groups">9.5 Group chats <span class="tgt">scale</span></h3>
+    <h3 id="dd-groups">10.5 Group chats <span class="tgt">scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A message to a 500-person group is stored once and then delivered to each member's channel, with push notifications for those offline. Very large groups and channels work more like a feed: members fetch messages when they open the group instead of having each one pushed. Encryption is the other reason group sizes are capped.</div>
     <p>A message to a 500-member group is stored <strong>once</strong> in the group's conversation; delivery fans out to the members' channels (and push notifications for offline members). For very large groups or channels, members fetch on demand rather than receiving every message pushed, much like the celebrity case in Design D06. With end-to-end encryption, the sender's device encrypts for each member device (or uses a shared group-key scheme), one reason group sizes are capped.</p>
 
-    <h3 id="dd-presence">9.6 Presence and typing <span class="tgt">scale · bad networks</span></h3>
+    <h3 id="dd-presence">10.6 Presence and typing <span class="tgt">scale · bad networks</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> “Online” and “typing…” change constantly and don't matter much if one update is lost. Each connection refreshes an “online” record that expires after 30 seconds, and changes are only sent to people who are looking at that conversation right now. Sent to everyone, these updates would outnumber real messages.</div>
     <p>Presence is soft state: each connection's heartbeat refreshes <code>online:ravi</code> with a 30-second TTL, and expiry means offline. Only send presence changes to people who are looking at the conversation, and throttle typing indicators. At 50M users, unfiltered presence updates would outnumber real messages. Losing a presence update is harmless; the next heartbeat fixes it.</p>
 
-    <h3 id="dd-e2e">9.7 End-to-end encryption <span class="tgt">private</span></h3>
+    <h3 id="dd-e2e">10.7 End-to-end encryption <span class="tgt">private</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> With end-to-end encryption, messages are locked on the sender's phone and only unlocked on the recipients' devices; the servers pass along locked boxes they can't open. The servers still see who talked to whom and when. Each device has its own keys, so a message is encrypted separately for every device, and features such as server-side search become impossible.</div>
     <p>With the Signal protocol (used by WhatsApp and Signal), keys live on devices; servers store and forward ciphertext they can't read. The server still knows metadata (who messaged whom, and when) and must deliver to every device of each recipient, since each device has its own keys. This rules out server-side search of message content and shapes how history reaches a new device.</p>
 
-    <h3 id="dd-final">9.8 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.8 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> “See you at 7” from Asha to Ravi, then Ravi's laptop catching up later, through everything the deep dives added.</div>
     <p>"See you at 7" from Asha to Ravi, then Ravi's laptop catching up later.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it. The last item is a common variation of this question: chat for large communities, like Discord.</div>
     <div class="qa">
       <details><summary>New Year's Eve: 5× the normal messages in one minute.</summary><p class="ans">Gateways are already sized for peak connections; the message path needs headroom in the store and pub/sub. Queue the non-urgent work (push notifications for offline users, receipts) behind real messages, and throttle presence and typing harder during the spike.</p></details>
       <details><summary>A gateway server dies with 200,000 connections.</summary><p class="ans">Phones reconnect (with jittered backoff) to other gateways and resubscribe; then each syncs by sequence, so nothing is lost. Spread reconnects to avoid a stampede, and keep spare gateway capacity.</p></details>
@@ -3778,7 +3893,8 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
     <p class="hint">Read more: Discord's engineering blog on <a href="https://discord.com/blog/how-discord-stores-trillions-of-messages">storing messages by channel and time bucket</a> and on <a href="https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users">one process per server</a>.</p>
 <!-- /fu:community -->
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Notice that storing before delivering plus syncing by number means almost every failure ends in “a short delay”, not a lost message.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3791,7 +3907,8 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Per-conversation order, not global order.</li>
@@ -3821,18 +3938,18 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (groups, offline, history, encryption)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–13</td><td>Nouns and contract</td></tr>
+          <tr><td>9–13</td><td>Nouns, API, schema</td></tr>
           <tr><td>13–21</td><td>First working version, parked list</td></tr>
-          <tr><td>21–40</td><td>Deep dives: ordering (9.1), routing (9.2), sync (9.3), storage (9.4)</td></tr>
+          <tr><td>21–40</td><td>Deep dives: ordering (10.1), routing (10.2), sync (10.3), storage (10.4)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–16</td><td>Nouns and contract</td></tr>
+          <tr><td>11–16</td><td>Nouns, API, schema</td></tr>
           <tr><td>16–25</td><td>First working version</td></tr>
-          <tr><td>25–52</td><td>Deep dives 9.1–9.7 and the final picture</td></tr>
+          <tr><td>25–52</td><td>Deep dives 10.1–10.7 and the final picture</td></tr>
           <tr><td>52–60</td><td>Follow-ups: gateway failure, channels, regions; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3855,7 +3972,8 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Send messages between two phones in the lab, take one offline, and watch the ticks: stored, delivered, read. Then test yourself with the quiz.</div>
     <p>Send messages between two phones, take one offline, and watch the ticks: ✓ stored on the server, ✓✓ delivered to the other phone, <span style="color:hsl(205 80% 50%);font-weight:700">✓✓</span> read.</p>
     <div class="card widget" id="cht">
       <div class="phones no-gl">
@@ -3894,6 +4012,80 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/whatsapp" target="_blank" rel="noopener">Design WhatsApp</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-transport">15.1 How phones stay connected: the options</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Transport</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>WebSocket</strong> (RFC 6455)</td><td data-l="How">An HTTP connection upgraded to a two-way stream.</td><td data-l="Strengths">Works through most proxies and firewalls; standard in browsers.</td><td data-l="Weaknesses">One TCP connection: a network change means reconnecting.</td></tr>
+        <tr><td><strong>MQTT</strong><br><small>Seen at: Facebook Messenger (2011)</small></td><td data-l="How">A tiny publish/subscribe protocol designed for unreliable networks and small devices.</td><td data-l="Strengths">Very little overhead per message; easy on battery.</td><td data-l="Weaknesses">Needs a broker tier; fewer web tools.</td></tr>
+        <tr><td><strong>XMPP</strong><br><small>Seen at: early WhatsApp (a modified version)</small></td><td data-l="How">An open XML-based messaging protocol.</td><td data-l="Strengths">Mature, federated, with extensions for presence and receipts.</td><td data-l="Weaknesses">Verbose; large apps strip it down to their own binary form.</td></tr>
+        <tr><td><strong>Long polling / SSE</strong></td><td data-l="How">The client holds an HTTP request open until there's news / the server streams events one way.</td><td data-l="Strengths">Plain HTTP; simple.</td><td data-l="Weaknesses">Extra requests per batch; sending needs a separate channel.</td></tr>
+        <tr><td><strong>QUIC / HTTP/3</strong></td><td data-l="How">Transport over UDP with streams and connection IDs.</td><td data-l="Strengths">Survives switching from Wi-Fi to mobile data without a new handshake; no head-of-line blocking.</td><td data-l="Weaknesses">Some networks block or throttle UDP.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>How many connections fit on one server?</strong> WhatsApp wrote in 2012 that it reached over 2 million TCP connections on a single Erlang server; Discord has written about scaling Elixir (also on the Erlang VM) to 5 million concurrent users. Lightweight processes per connection are why the Erlang VM keeps appearing in chat systems.</p>
+
+    <h3 id="deeper-e2e">15.2 End-to-end encryption in more depth</h3>
+    <ul>
+      <li><strong>Signal protocol:</strong> a key agreement (X3DH, upgraded to post-quantum PQXDH in 2023) sets up a session even when the recipient is offline, using “pre-keys” they uploaded earlier. The <strong>Double Ratchet</strong> then changes keys with every message, so stealing one key doesn't expose past or future messages (<em>forward secrecy</em> and <em>post-compromise security</em>).</li>
+      <li><strong>Groups:</strong> encrypting each message once per member device costs O(n). <em>Sender Keys</em> let each sender encrypt once for the group, at the cost of weaker post-compromise security. <strong>MLS</strong> (RFC 9420, 2023) uses a tree of keys so groups of thousands can change keys in O(log n).</li>
+      <li><strong>Multi-device:</strong> WhatsApp's 2021 multi-device design gives each device its own identity key and has the sender's phone encrypt for every device (“client fan-out”), so phones no longer need to be online for laptops to work.</li>
+      <li><strong>Trusting keys:</strong> how do you know the server gave you your friend's real key? Safety numbers let users compare by hand; <strong>key transparency</strong> (WhatsApp, 2023) publishes keys in an append-only log anyone can audit.</li>
+      <li><strong>What remains visible:</strong> metadata. Signal's “sealed sender” hides the sender from the server for delivery; most apps still know who talks to whom.</li>
+    </ul>
+
+    <h3 id="deeper-order">15.3 Ordering, sync and consistency</h3>
+    <ul>
+      <li><strong>Per-conversation order is enough.</strong> Users never compare the order of messages in two different chats, so a sequence per conversation avoids any global coordination.</li>
+      <li><strong>Who assigns the number?</strong> One owner per conversation: a partition leader, or a counter in the conversation's home region. In multi-region designs, conversations are “homed” where most members are.</li>
+      <li><strong>Sync by cursor</strong> (last sequence per conversation) is the same idea as offsets in a log (Design D34): the client, not the server, remembers how far it got.</li>
+      <li><strong>Edits, deletes and reactions</strong> are events with their own sequence numbers that refer to an earlier message, so every device applies them in the same order.</li>
+      <li><strong>Local-first apps</strong> keep a full database on the device (Messenger's Project LightSpeed rebuilt the iOS app around SQLite) and treat the server as a sync source, which makes the app fast and offline-friendly.</li>
+    </ul>
+
+    <h3 id="deeper-companies">15.4 How companies built it</h3>
+    <ul>
+      <li><strong>WhatsApp:</strong> Erlang servers, a stripped-down XMPP, very few engineers per user; messages kept on servers only until delivered (history lives on devices and backups).</li>
+      <li><strong>Facebook Messenger:</strong> MQTT for mobile connections (2011); later Project LightSpeed (2020) cut the iOS app's code by about 84% by moving logic into SQLite on the device.</li>
+      <li><strong>Discord:</strong> one Elixir process per community server for fan-out; messages in Cassandra, then ScyllaDB, partitioned by channel and time bucket.</li>
+      <li><strong>Slack:</strong> channel servers keep channel state in memory and gateway servers hold WebSockets; its 2023 post explains how a message reaches every connected client in a workspace.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Gateway (edge) server</td><td data-l="Means">A server that only holds client connections and forwards messages.</td></tr>
+        <tr><td>Pub/sub</td><td data-l="Means">Publishers send to a named channel; whoever is subscribed receives it.</td></tr>
+        <tr><td>High-water mark</td><td data-l="Means">“Everything up to number N” in one value, used for receipts and sync.</td></tr>
+        <tr><td>Forward secrecy</td><td data-l="Means">Stealing today's key doesn't decrypt yesterday's messages.</td></tr>
+        <tr><td>Double Ratchet</td><td data-l="Means">Signal's scheme for changing keys with every message.</td></tr>
+        <tr><td>MLS</td><td data-l="Means">Messaging Layer Security, an IETF standard for efficient group encryption.</td></tr>
+        <tr><td>Key transparency</td><td data-l="Means">A public, auditable log of users' public keys.</td></tr>
+        <tr><td>Reconnect storm</td><td data-l="Means">Many clients reconnecting at once after a failure; prevented with jittered backoff.</td></tr>
+        <tr><td>Soft state</td><td data-l="Means">Data that expires unless refreshed, such as presence.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://signal.org/docs/" target="_blank" rel="noopener">Signal protocol specifications</a>, including the <a href="https://signal.org/docs/specifications/doubleratchet/" target="_blank" rel="noopener">Double Ratchet</a> and <a href="https://signal.org/docs/specifications/pqxdh/" target="_blank" rel="noopener">PQXDH</a></td><td>How end-to-end encryption actually works.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9420" target="_blank" rel="noopener">RFC 9420: Messaging Layer Security</a> (IETF, 2023)</td><td>Group encryption that scales to large groups.</td></tr>
+        <tr><td><a href="https://engineering.fb.com/2021/07/14/security/whatsapp-multi-device/" target="_blank" rel="noopener">How WhatsApp enables multi-device capability</a> (Meta, 2021)</td><td>Encryption and sync across a person's devices.</td></tr>
+        <tr><td><a href="https://engineering.fb.com/2023/04/13/security/whatsapp-key-transparency/" target="_blank" rel="noopener">Deploying key transparency at WhatsApp</a> (Meta, 2023)</td><td>Making sure the server can't swap keys.</td></tr>
+        <tr><td><a href="https://blog.whatsapp.com/1-million-is-so-2011" target="_blank" rel="noopener">1 million is so 2011</a> (WhatsApp, 2012)</td><td>Two million connections on one server.</td></tr>
+        <tr><td><a href="https://engineering.fb.com/2011/08/12/android/building-facebook-messenger/" target="_blank" rel="noopener">Building Facebook Messenger</a> (2011) and <a href="https://engineering.fb.com/2020/03/02/data-infrastructure/messenger/" target="_blank" rel="noopener">Project LightSpeed</a> (2020)</td><td>MQTT on phones, then a local-first rewrite.</td></tr>
+        <tr><td><a href="https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users" target="_blank" rel="noopener">How Discord scaled Elixir to 5,000,000 concurrent users</a> and <a href="https://discord.com/blog/how-discord-stores-trillions-of-messages" target="_blank" rel="noopener">how Discord stores trillions of messages</a></td><td>Fan-out per community and message storage.</td></tr>
+        <tr><td><a href="https://slack.engineering/real-time-messaging/" target="_blank" rel="noopener">Real-time messaging</a> (Slack, 2023)</td><td>Channel servers and gateways at Slack.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc6455" target="_blank" rel="noopener">RFC 6455: the WebSocket protocol</a></td><td>The connection every web chat uses.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="06-news-feed.html"><small>Previous design</small>← D06 · News feed</a>
       <a class="next" href="08-news-aggregator.html"><small>Next design</small>D08 · News aggregator →</a>
@@ -3913,7 +4105,7 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-send", {
-    title: "8.1 · Asha sends \"see you at 7\" (version one)", sub: "<b>Blue</b> = message, <b>green</b> = stored or delivered.",
+    title: "9.1 · Asha sends \"see you at 7\" (version one)", sub: "<b>Blue</b> = message, <b>green</b> = stored or delivered.",
     nodes: [{ id: "a", x: 60, y: 70, w: 90, label: "Asha" }, { id: "g1", x: 210, y: 70, w: 120, label: "Gateway 12" }, { id: "cs", x: 390, y: 70, w: 120, label: "Chat service" }, { id: "db", x: 390, y: 180, w: 120, label: "Messages" }, { id: "g2", x: 570, y: 70, w: 120, label: "Gateway 87" }, { id: "r", x: 570, y: 180, w: 90, label: "Ravi" }],
     edges: [["a", "g1"], ["g1", "cs"], ["cs", "db"], ["cs", "g2"], ["g2", "r"]], width: 680, height: 230,
     steps: [
@@ -3926,7 +4118,7 @@ GET /v1/conversations/{id}/messages?after_seq=1040&amp;limit=100   (sync after r
     ],
   });
   Viz.scene("#sc-sync", {
-    title: "9.3 · A laptop catches up after a week", sub: "<b>Blue</b> = requests, <b>green</b> = messages fetched.",
+    title: "10.3 · A laptop catches up after a week", sub: "<b>Blue</b> = requests, <b>green</b> = messages fetched.",
     nodes: [{ id: "l", x: 80, y: 80, w: 120, label: "Ravi's laptop", sub: "last seq 1001" }, { id: "g", x: 300, y: 80, w: 120, label: "Gateway" }, { id: "db", x: 520, y: 80, w: 130, label: "Messages", sub: "by conversation" }],
     edges: [["l", "g"], ["g", "db"]], width: 640, height: 150,
     steps: [

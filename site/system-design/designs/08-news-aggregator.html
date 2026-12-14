@@ -3528,13 +3528,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3590,11 +3592,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A news aggregator like Google News collects headlines from thousands of news sites and shows them as one feed per region; clicking a headline opens the article on the publisher's own site. Collecting articles is a small job (about 12 a second). Showing the feed is the big one: normally thousands of readers a second, and a million a second when big news breaks. So the design splits the two halves and makes reading almost entirely served from ready-made copies.</div>
     <p><em>"Design Google News: aggregate articles from publishers worldwide into a feed per region; clicking an article opens it on the publisher's site."</em></p>
     <p>Ingestion is small: about 12 articles a second. The feed is the challenge: thousands of reads a second normally, a million a second during breaking news, with fresh results. The design separates the two halves and makes the read side almost entirely cached.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: where articles come from (feeds, partner pushes, plain web pages), whether everyone in a region sees the same feed, how fresh it must be, how big the spikes are, and whether we host the articles. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Where do articles come from?</summary><p class="ans">RSS/Atom feeds from most publishers, webhooks from a few partners, some sites with no feed at all.</p><p class="why">Ingestion needs polling tiers, push support, and maybe a small crawler.</p></details>
       <details><summary>Personalised feeds, or one per region?</summary><p class="ans">One feed per region to start; light personalisation later.</p><p class="why">A per-region feed is tiny and shared by everyone, so it can be precomputed and cached.</p></details>
@@ -3606,6 +3610,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: keep pulling in new articles, show each region's feed with endless scrolling, and send clicks through to the publisher (counting them). Deep personalisation, comments and merging duplicate stories come later.</div>
     <ol>
       <li><strong>The system ingests new articles</strong> from publishers continuously.</li>
       <li><strong>A reader sees a feed</strong> of recent articles for their region (title, summary, thumbnail, publisher), with infinite scroll.</li>
@@ -3613,7 +3618,7 @@ html.iks-open { overflow: hidden; }
     </ol>
     <p><strong>Not now</strong>:</p>
     <ul>
-      <li><em>Deep personalisation:</em> a light version appears in 9.6.</li>
+      <li><em>Deep personalisation:</em> a light version appears in 10.6.</li>
       <li><em>Saving and sharing.</em></li>
       <li><em>Comments.</em></li>
       <li><em>Clustering duplicate stories:</em> mentioned in follow-ups.</li>
@@ -3621,6 +3626,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The feed loads in under 200 ms; it survives a million requests a second during breaking news; new articles appear within 30 minutes (5 for major publishers); a slightly old feed is always better than an error; and we poll publishers politely. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3634,47 +3640,138 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show a lopsided system: ingesting articles is tiny, while reading is huge and spiky. They also show that a whole region's feed is only about 2 MB, which means it can be kept in memory and copied everywhere.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Feed reads</td><td>100M readers × 5 loads a day ÷ 10⁵</td><td>~5,000/s normally; 1M+/s in spikes <strong>→ so cache and CDN, never the database</strong></td></tr>
-        <tr><td>Articles</td><td>50,000 publishers × ~20 articles a day</td><td>1M a day ≈ 12/s <strong>→ so ingestion load is tiny</strong></td></tr>
-        <tr><td>Feed size</td><td>Each region's latest ~2,000 articles × ~1 KB</td><td>~2 MB per region <strong>→ so every region's feed fits in memory many times over</strong></td></tr>
-        <tr><td>Polling</td><td>50,000 publishers every 60 min</td><td>~14 polls a second; cheap with conditional requests</td></tr>
+        <tr><td data-l="Question"><strong>How many feed loads a second?</strong></td><td data-l="Working"><ol>
+          <li>100 million readers a day, each loading the feed about 5 times: 500 million loads a day.</li>
+          <li>500,000,000 ÷ 100,000 seconds ≈ <strong>5,000 a second</strong> normally.</li>
+          <li>During breaking news, 500 million readers refreshing every few seconds: <strong>1 million or more a second</strong>, 200× normal.</li></ol></td>
+          <td data-l="So we"><strong>→ so the feed must come from caches and the CDN, never the database.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many new articles a second?</strong></td><td data-l="Working"><ol>
+          <li>50,000 publishers, each publishing about 20 articles a day: 1 million articles a day.</li>
+          <li>1,000,000 ÷ 86,400 seconds ≈ <strong>12 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so ingestion is tiny</strong> compared with reading.</td></tr>
+        <tr><td data-l="Question"><strong>How big is one region's feed?</strong></td><td data-l="Working"><ol>
+          <li>Keep the latest ~2,000 articles per region.</li>
+          <li>Each entry (id, title, summary, thumbnail key, publisher, category) ≈ 1 KB.</li>
+          <li>2,000 × 1 KB = <strong>2 MB per region</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so every region's feed fits in memory many times over</strong> and can be copied to many replicas.</td></tr>
+        <tr><td data-l="Question"><strong>How many polls a second?</strong></td><td data-l="Working"><ol>
+          <li>50,000 publishers, each checked about once an hour on average.</li>
+          <li>50,000 ÷ 3,600 seconds ≈ <strong>14 polls a second</strong>.</li>
+          <li>Most come back “not modified”, which costs a few hundred bytes.</li></ol></td>
+          <td data-l="So we"><strong>→ so polling is cheap</strong>, as long as we use conditional requests.</td></tr>
+        <tr><td data-l="Question"><strong>How much storage?</strong></td><td data-l="Working"><ol>
+          <li>1 million articles a day × ~2 KB of text and metadata = 2 GB a day, about 730 GB a year.</li>
+          <li>Thumbnails: 1 million × 3 sizes × ~30 KB ≈ 90 GB a day.</li></ol></td>
+          <td data-l="So we"><strong>→ so article records fit in one database; thumbnails go to object storage.</strong></td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> article bodies. We store titles, summaries and thumbnails only; the click goes to the publisher, who hosts the article.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: <em>publishers</em> (with their feed address and how often to check it), <em>articles</em>, each region's ready-made <em>feed</em>, and <em>thumbnails</em>. Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Publisher</strong>: with its feed URL and polling tier.</li>
       <li><strong>Article</strong>.</li>
       <li><strong>Regional feed</strong>: the precomputed list per region.</li>
       <li><strong>Thumbnail</strong>.</li>
     </ul>
-    <pre class="schema">publishers  publisher_id, name, feed_url, region, tier (fast | normal | slow), etag, last_modified, next_poll_at
-articles    article_id (time-ordered), publisher_id, url (unique), title, summary, thumbnail_key, region, category, published_at
-feed:{region}  sorted set of article_id (latest 2,000), with category in each entry</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Readers call one endpoint to get a page of the feed, using a <em>cursor</em> (“articles older than this one”) rather than a page number. Clicks go through a redirect that counts them. Partner publishers can push new articles to a signed webhook. The numbered data flow shows the five steps from a publisher to a reader.</div>
     <pre><code>GET /v1/feed?region=IN&amp;category=tech&amp;cursor=&lt;article_id&gt;&amp;limit=20 → {articles: [...], next_cursor}
 GET /a/{article_id}                → 302 to the publisher's URL (logs the click)
 POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></pre>
     <p><strong>Data flow:</strong> (1) poll or receive from a publisher → (2) parse, dedupe by URL, store the article → (3) download and resize its thumbnail → (4) change data capture adds it to the regional feed → (5) readers get the feed from the cache or CDN.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Two kinds of data. Publishers and articles are the permanent records in an ordinary database: small, about a million new rows a day. Each region's feed is a ready-made copy in memory, built from the articles table and always rebuildable from it. Thumbnails are files in object storage.</div>
+    <p><strong>Which stores?</strong> PostgreSQL for publishers and articles (a million rows a day is modest), with change data capture feeding the regional feeds. Redis for the regional feeds, as sorted sets. Object storage plus a CDN for thumbnails.</p>
+    <pre><code>CREATE TABLE publishers (
+  publisher_id   BIGINT       PRIMARY KEY,
+  name           VARCHAR(200) NOT NULL,
+  feed_url       TEXT         NOT NULL,
+  region         VARCHAR(8)   NOT NULL,   -- 'IN', 'US'
+  tier           SMALLINT     NOT NULL,   -- 1 fast (5 min), 2 normal, 3 slow
+  etag           TEXT,                    -- from the last response
+  last_modified  TEXT,                    -- from the last response
+  next_poll_at   TIMESTAMPTZ  NOT NULL,
+  failures       INTEGER      NOT NULL    -- for backoff and alerts
+);
+-- the scheduler's question: "who is due now?"
+CREATE INDEX publishers_due ON publishers (next_poll_at);
+
+CREATE TABLE articles (
+  article_id     BIGINT       PRIMARY KEY, -- time-sortable (Snowflake-style)
+  publisher_id   BIGINT       NOT NULL,
+  url            TEXT         NOT NULL UNIQUE,  -- dedupe on ingest
+  title          VARCHAR(500) NOT NULL,
+  summary        TEXT,
+  thumbnail_key  TEXT,                     -- key in object storage
+  region         VARCHAR(8)   NOT NULL,
+  category       VARCHAR(32)  NOT NULL,
+  published_at   TIMESTAMPTZ  NOT NULL,
+  status         SMALLINT     NOT NULL     -- 1 live, 2 removed
+);
+CREATE INDEX articles_by_region ON articles (region, article_id DESC);  -- rebuilds
+
+CREATE TABLE click_counts (                -- written by a stream job
+  article_id  BIGINT  NOT NULL,
+  minute      TIMESTAMPTZ NOT NULL,
+  clicks      INTEGER NOT NULL,
+  PRIMARY KEY (article_id, minute)
+);</code></pre>
+    <pre><code>-- Redis: one sorted set per region, rebuilt from articles if lost
+feed:IN   → sorted set, score = article_id, member = article_id
+            trimmed to the newest 2,000 (ZREMRANGEBYRANK)
+article:{id} → hash {title, summary, thumb, publisher, category}</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Scheduler</td><td data-l="Query"><code>SELECT … FROM publishers WHERE next_poll_at &lt;= now() ORDER BY next_poll_at LIMIT 500 FOR UPDATE SKIP LOCKED</code></td><td data-l="Uses"><code>publishers_due</code>; <code>SKIP LOCKED</code> lets many workers share the queue</td></tr>
+        <tr><td>Ingest an item</td><td data-l="Query"><code>INSERT INTO articles … ON CONFLICT (url) DO NOTHING</code></td><td data-l="Uses">The unique URL: duplicates are ignored for free</td></tr>
+        <tr><td>Change data capture</td><td data-l="Query">For each new row: <code>ZADD feed:{region} id id</code>, <code>HSET article:{id} …</code>, trim to 2,000</td><td data-l="Uses">The database log; no polling of the table</td></tr>
+        <tr><td><code>GET /v1/feed?region=IN&amp;cursor=…</code></td><td data-l="Query"><code>ZREVRANGEBYSCORE feed:IN (cursor -inf LIMIT 0 20</code>, then <code>HGETALL</code> each article (pipelined)</td><td data-l="Uses">The sorted set: a range read, never the database</td></tr>
+        <tr><td><code>GET /a/{id}</code></td><td data-l="Query">Look up the URL in the article hash, log a click event, answer 302</td><td data-l="Uses">Redis; clicks counted by a stream job</td></tr>
+        <tr><td>Remove an article</td><td data-l="Query"><code>UPDATE articles SET status = 2</code>; CDC then runs <code>ZREM</code> and the CDN is purged</td><td data-l="Uses">Primary key</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 2,000 entries × ~1 KB per region × ~100 regions ≈ 200 MB in Redis in total: tiny, so every cache replica can hold every region.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: workers that fetch publishers' feeds, an articles table, and a feed service that queries the table for every reader. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Ingestion workers, an articles table, and a feed service that queries it.</p>
-    <h3 id="v1-ingest">8.1 Ingesting articles</h3>
+    <h3 id="v1-ingest">9.1 Ingesting articles</h3>
     <div id="sc-ingest"></div>
     <p>A scheduler hands publishers to workers when they're due. A worker fetches the feed, parses new items, skips URLs it has already stored, and inserts the rest.</p>
-    <h3 id="v1-feed">8.2 Reading the feed</h3>
+    <h3 id="v1-feed">9.2 Reading the feed</h3>
     <p>The feed service runs <code>SELECT … WHERE region = ? ORDER BY published_at DESC LIMIT 20 OFFSET ?</code> and returns titles with publisher-hosted image URLs.</p>
-    <h3 id="v1-click">8.3 Clicking through</h3>
+    <h3 id="v1-click">9.3 Clicking through</h3>
     <p>A redirect endpoint logs the click and sends a 302 to the publisher.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Offset pagination shows duplicates and gaps as news keeps arriving.</li>
         <li>A database query per feed load collapses during a spike.</li>
@@ -3686,9 +3783,11 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-page">9.1 Infinite scroll while news keeps arriving <span class="tgt">fast</span></h3>
+    <h3 id="dd-page">10.1 Infinite scroll while news keeps arriving <span class="tgt">fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Page numbers break when news keeps arriving: a new article at the top pushes everything down one place, so the next page repeats a story. Instead, the reader's app says “show me 20 articles older than the last one I saw”, using an id that is unique and sorted by time, so nothing is skipped or repeated.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3698,7 +3797,8 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
       </tbody>
     </table>
 
-    <h3 id="dd-feed">9.2 A feed in under 200 ms at a million requests a second <span class="tgt">fast · spike-proof</span></h3>
+    <h3 id="dd-feed">10.2 A feed in under 200 ms at a million requests a second <span class="tgt">fast · spike-proof</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Running a database query for every one of a million feed loads a second won't work. Instead, each region's feed is kept ready in memory: whenever a new article is saved, an event adds it to that region's list within seconds. Readers only ever read that list (or the CDN's copy of the first page), never the database.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3708,7 +3808,8 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
       </tbody>
     </table>
 
-    <h3 id="dd-ingest">9.3 Getting articles in quickly <span class="tgt">fresh · polite</span></h3>
+    <h3 id="dd-ingest">10.3 Getting articles in quickly <span class="tgt">fresh · polite</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Publishers are checked on a schedule by importance: big ones every 5 minutes, small ones every few hours. Each check asks “anything new since last time?” and an unchanged feed costs almost nothing. Partners can push new articles to us instantly. Sites without a feed need scraping, which is a last resort.</div>
     <ul>
       <li><strong>Polling RSS/Atom feeds in tiers:</strong> major publishers every 5 minutes, others every 30 minutes to a few hours, using <code>ETag</code> and <code>If-Modified-Since</code> so unchanged feeds cost almost nothing (a 304 response).</li>
       <li><strong>Webhooks</strong> for partners who call you when they publish: seconds of delay, far fewer requests. Keep polling as a fallback.</li>
@@ -3716,25 +3817,30 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
       <li>Ingestion jobs run per publisher on a worker pool, with retries and backoff; a failing publisher doesn't hold up the others. Try the trade-offs in section 13.</li>
     </ul>
 
-    <h3 id="dd-thumbs">9.4 Thumbnails <span class="tgt">fast</span></h3>
+    <h3 id="dd-thumbs">10.4 Thumbnails <span class="tgt">fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Showing images straight from publishers' sites is slow and they break. We download each image once, make a few sizes, store them, and serve them from a CDN.</div>
     <p>Don't hotlink publisher images: they're slow, vanish and change. Download each image once, store resized versions in object storage, and serve them through a CDN in several sizes (<code>srcset</code>). The CDN absorbs nearly all image traffic.</p>
 
-    <h3 id="dd-spike">9.5 Breaking news <span class="tgt">spike-proof · available</span></h3>
+    <h3 id="dd-spike">10.5 Breaking news <span class="tgt">spike-proof · available</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> When huge news breaks, traffic multiplies within minutes. The feed servers hold no data of their own, so more can be started instantly; each region runs separately; and the CDN serves the first page for a few seconds at a time. A feed that's a few seconds old is invisible to readers; an error page is not.</div>
     <div id="sc-spike"></div>
     <p>When a huge story breaks, traffic multiplies within minutes. The feed service is stateless and autoscales; regions are separate stacks, so a spike in one doesn't hurt others. The regional sorted set is tiny, so throughput (not memory) is the limit: add read replicas of the cache, and let the CDN serve the first page for a few seconds at a time. Being a few seconds stale is invisible; being down is not.</p>
 
-    <h3 id="dd-personal">9.6 Categories and light personalisation <span class="tgt">fast</span></h3>
+    <h3 id="dd-personal">10.6 Categories and light personalisation <span class="tgt">fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Categories are handled by tagging each feed entry and filtering in memory. Light personalisation mixes a feed at read time from each user's favourite categories (say 60% tech, 30% business), which is far cheaper than building a separate feed for every person.</div>
     <ul>
       <li><strong>Categories:</strong> store the category in each feed entry, read ~1,000 entries and filter in memory (milliseconds), rather than maintaining hundreds of separate sorted sets.</li>
       <li><strong>Light personalisation:</strong> keep a small preference vector per user (say 60% technology, 30% business, 10% sport) and build the feed at read time by mixing from category lists, plus trending stories. Far cheaper than precomputing a feed per user, at the cost of coarser personalisation.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> An article pushed by a partner reaching a reader's screen, through everything the deep dives added.</div>
     <p>An article from a partner's webhook reaching a reader's feed, through every part.</p>
     <div id="viz-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>The same story appears from 40 publishers.</summary><p class="ans">Cluster similar articles: compute text embeddings or shingles for each title and summary, group near-duplicates published close in time, and show one story card with "and 39 more sources". Run clustering as a stream job; feed entries reference the cluster.</p></details>
       <details><summary>A publisher's feed goes from 20 to 2,000 items a day overnight.</summary><p class="ans">Probably spam or a broken feed. Cap items per publisher per hour into the feed, flag anomalies, and quarantine until reviewed.</p></details>
@@ -3746,7 +3852,8 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Notice the pattern: almost every failure means a slightly older feed, never an error.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3759,7 +3866,8 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Separate ingestion and feed services.</li>
@@ -3786,18 +3894,18 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (sources, regional vs personal, spikes)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–13</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>9–13</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>13–20</td><td>First working version, parked list</td></tr>
-          <tr><td>20–40</td><td>Deep dives: pagination (9.1), precomputed feeds (9.2), ingestion (9.3), spikes (9.5)</td></tr>
+          <tr><td>20–40</td><td>Deep dives: pagination (10.1), precomputed feeds (10.2), ingestion (10.3), spikes (10.5)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–16</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>11–16</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>16–24</td><td>First working version</td></tr>
-          <tr><td>24–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>24–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: clustering, trending, takedowns; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3820,7 +3928,8 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Mix polling schedules and webhooks in the lab and watch freshness against the number of requests we make. Then test yourself with the quiz.</div>
     <p>How quickly do new articles appear, and how many requests does ingestion make? Mix polling tiers and webhooks.</p>
     <div class="card widget" id="ing">
       <div class="ctl"><label for="in-p">Publishers</label><input id="in-p" type="range" min="1000" max="100000" step="1000" value="50000"><output id="in-p-out">50,000</output></div>
@@ -3861,6 +3970,81 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/google-news" target="_blank" rel="noopener">Design Google News</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-ingest">15.1 Getting articles in: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Method</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>RSS 2.0 / Atom</strong> (RFC 4287)</td><td data-l="How">Publishers expose an XML list of recent items; we poll it.</td><td data-l="Strengths">Almost every publisher has one; simple.</td><td data-l="Weaknesses">Polling delay; formats vary and break.</td></tr>
+        <tr><td><strong>JSON Feed</strong></td><td data-l="How">The same idea in JSON.</td><td data-l="Strengths">Easier to parse.</td><td data-l="Weaknesses">Less common.</td></tr>
+        <tr><td><strong>WebSub</strong> (W3C, formerly PubSubHubbub)</td><td data-l="How">Publishers notify a hub when their feed changes; the hub pushes to subscribers.</td><td data-l="Strengths">Seconds of delay, no polling.</td><td data-l="Weaknesses">Only some publishers support it; keep polling as a backstop.</td></tr>
+        <tr><td><strong>News sitemaps</strong></td><td data-l="How">An XML sitemap listing articles from the last two days, with publication dates.</td><td data-l="Strengths">Designed for news search engines.</td><td data-l="Weaknesses">Still polled.</td></tr>
+        <tr><td><strong>IndexNow</strong></td><td data-l="How">Sites ping participating search engines with changed URLs.</td><td data-l="Strengths">Instant change notification.</td><td data-l="Weaknesses">Gives URLs only; you still fetch the page.</td></tr>
+        <tr><td><strong>Partner APIs and webhooks</strong></td><td data-l="How">A contract with the publisher, often with richer data.</td><td data-l="Strengths">Fast and structured.</td><td data-l="Weaknesses">Per-partner work.</td></tr>
+        <tr><td><strong>Scraping</strong></td><td data-l="How">Fetch and parse the homepage or section pages.</td><td data-l="Strengths">Works for sites with nothing else.</td><td data-l="Weaknesses">Fragile, slow, and subject to the site's terms and robots.txt.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Adaptive polling.</strong> Instead of fixed tiers, estimate each feed's change rate from history (how often a poll found something new) and set its interval from that, with bounds. Be careful with the obvious rule: research on web crawlers (Cho and Garcia-Molina, 2003) found that polling in strict proportion to change rate gives <em>worse</em> average freshness than polling everything equally, because the fastest-changing sources are stale again almost at once. The best policy visits fast-changing sources more often, but not proportionally more. Conditional requests (<code>ETag</code>/<code>If-None-Match</code>, <code>Last-Modified</code>/<code>If-Modified-Since</code>) make each unchanged poll a cheap <code>304</code>.</p>
+
+    <h3 id="deeper-cluster">15.2 Clustering the same story from many publishers</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technique</th><th>How it works</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Shingles + MinHash + LSH</strong></td><td data-l="How">Break text into word sequences, keep a small signature, and bucket signatures so similar ones collide.</td><td data-l="Trade-off">Fast and cheap; catches copied or lightly edited text, not rewrites.</td></tr>
+        <tr><td><strong>SimHash</strong> (Charikar; used by Google for near-duplicate web pages)</td><td data-l="How">One 64-bit fingerprint per document; near-duplicates differ in few bits.</td><td data-l="Trade-off">Tiny storage; tuned for near-identical pages.</td></tr>
+        <tr><td><strong>Text embeddings + clustering</strong></td><td data-l="How">Turn title and summary into vectors; group close vectors published close in time.</td><td data-l="Trade-off">Catches different wording of the same story; costs model inference.</td></tr>
+        <tr><td><strong>Entity overlap</strong></td><td data-l="How">Match on named people, places and organisations plus time.</td><td data-l="Trade-off">Explainable; misses stories with generic entities.</td></tr>
+      </tbody>
+    </table>
+    <p>Production systems combine them: cheap fingerprints first, embeddings for the rest, and an editorial override for big stories.</p>
+
+    <h3 id="deeper-ranking">15.3 Ranking and personalisation</h3>
+    <ul>
+      <li><strong>Freshness decay:</strong> a common shape is score ÷ (age + 2)<sup>1.8</sup> (the formula Hacker News is known for), so new items rise and old ones sink no matter how popular they were.</li>
+      <li><strong>Source diversity and authority:</strong> cap stories per publisher and weight publishers by reliability signals, so one prolific site can't fill the feed.</li>
+      <li><strong>Google News personalisation (WWW 2007)</strong> combined MinHash clustering of users, probabilistic latent semantic indexing and “co-visitation” counts (people who read this also read that), computed with MapReduce: an early, public example of collaborative filtering at scale.</li>
+      <li><strong>Filter bubbles:</strong> heavy personalisation narrows what people see. Many products keep a non-personalised “top stories” section on purpose.</li>
+    </ul>
+
+    <h3 id="deeper-legal">15.4 Publishers, law and money</h3>
+    <ul>
+      <li><strong>The EU's 2019 copyright directive</strong> (Article 15) created a right for press publishers over online use of their publications, which pushed aggregators into licensing deals for snippets.</li>
+      <li><strong>Australia's News Media Bargaining Code</strong> (2021) and <strong>Canada's Online News Act</strong> (2023) require large platforms to negotiate payment with news publishers; Meta responded in Canada by blocking news links.</li>
+      <li><strong>Design consequences:</strong> snippet length, thumbnail use and paywalled content become per-country, per-publisher settings in the data model, not constants.</li>
+      <li><strong>Respect signals:</strong> robots.txt, <code>noarchive</code>/<code>nosnippet</code> directives, and publishers' rate limits.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Conditional GET</td><td data-l="Means">A request that only returns content if it changed since a given version or time.</td></tr>
+        <tr><td>WebSub</td><td data-l="Means">A W3C standard for pushing feed updates through a hub.</td></tr>
+        <tr><td>Change data capture (CDC)</td><td data-l="Means">Turning a database's commit log into a stream of change events.</td></tr>
+        <tr><td>MinHash / LSH</td><td data-l="Means">Small signatures for estimating similarity, and bucketing so similar items meet.</td></tr>
+        <tr><td>SimHash</td><td data-l="Means">A fingerprint where similar documents get similar bits.</td></tr>
+        <tr><td>Co-visitation</td><td data-l="Means">Counting items read by the same people close in time, for recommendations.</td></tr>
+        <tr><td>Freshness</td><td data-l="Means">How out of date our copy is compared with the source.</td></tr>
+        <tr><td>Stale-while-revalidate</td><td data-l="Means">Serving a cached copy while fetching a fresh one in the background.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9110#name-conditional-requests" target="_blank" rel="noopener">HTTP conditional requests</a> (RFC 9110)</td><td>ETags and If-Modified-Since: what makes polling cheap.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc4287" target="_blank" rel="noopener">RFC 4287: Atom</a>, <a href="https://www.jsonfeed.org/version/1.1/" target="_blank" rel="noopener">JSON Feed</a> and <a href="https://www.w3.org/TR/websub/" target="_blank" rel="noopener">WebSub</a> (W3C)</td><td>The feed formats and the push protocol.</td></tr>
+        <tr><td><a href="https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap" target="_blank" rel="noopener">News sitemaps</a> (Google) and <a href="https://www.indexnow.org/" target="_blank" rel="noopener">IndexNow</a></td><td>How publishers announce new articles to search engines.</td></tr>
+        <tr><td><a href="https://research.google/pubs/google-news-personalization-scalable-online-collaborative-filtering/" target="_blank" rel="noopener">Google News personalization: scalable online collaborative filtering</a> (WWW 2007)</td><td>Personalising a news feed for millions of users.</td></tr>
+        <tr><td><a href="https://research.google/pubs/detecting-near-duplicates-for-web-crawling/" target="_blank" rel="noopener">Detecting near-duplicates for web crawling</a> (Google, WWW 2007) and <a href="https://en.wikipedia.org/wiki/MinHash" target="_blank" rel="noopener">MinHash</a></td><td>SimHash and MinHash for finding the same story twice.</td></tr>
+        <tr><td><a href="https://eur-lex.europa.eu/eli/dir/2019/790/oj" target="_blank" rel="noopener">Directive (EU) 2019/790</a></td><td>The press publishers' right in the EU.</td></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/google-news" target="_blank" rel="noopener">Design Google News</a> (Hello Interview)</td><td>Another interview walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="07-chat.html"><small>Previous design</small>← D07 · Chat</a>
       <a class="next" href="09-web-crawler.html"><small>Next design</small>D09 · Web crawler →</a>
@@ -3880,7 +4064,7 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-ingest", {
-    title: "8.1 · Polling a publisher", sub: "<b>Blue</b> = requests, <b>green</b> = stored, <b>gold</b> = nothing new.",
+    title: "9.1 · Polling a publisher", sub: "<b>Blue</b> = requests, <b>green</b> = stored, <b>gold</b> = nothing new.",
     nodes: [{ id: "sch", x: 80, y: 70, w: 120, label: "Scheduler", sub: "who's due?" }, { id: "w", x: 280, y: 70, w: 120, label: "Ingest worker" }, { id: "pub", x: 490, y: 30, w: 130, label: "Publisher feed" }, { id: "db", x: 490, y: 130, w: 130, label: "Articles DB" }],
     edges: [["sch", "w"], ["w", "pub"], ["w", "db"]], width: 640, height: 180,
     steps: [
@@ -3893,7 +4077,7 @@ POST /v1/publishers/{id}/webhook   (partners push new articles; signed)</code></
     ],
   });
   Viz.scene("#sc-spike", {
-    title: "9.5 · Breaking news: 1M requests a second", sub: "<b>Blue</b> = requests, <b>green</b> = served from cache.",
+    title: "10.5 · Breaking news: 1M requests a second", sub: "<b>Blue</b> = requests, <b>green</b> = served from cache.",
     nodes: [{ id: "r", x: 70, y: 100, w: 110, label: "Readers", sub: "refreshing" }, { id: "cdn", x: 260, y: 100, w: 120, label: "CDN", sub: "page 1, 5 s" }, { id: "fs", x: 450, y: 100, w: 120, label: "Feed service", sub: "autoscaled" }, { id: "rep", x: 640, y: 50, w: 120, label: "Cache replicas" }, { id: "db", x: 640, y: 160, w: 120, label: "Articles DB" }],
     edges: [["r", "cdn"], ["cdn", "fs", "1 in 5 s"], ["fs", "rep"], ["fs", "db"]], width: 760, height: 210,
     steps: [

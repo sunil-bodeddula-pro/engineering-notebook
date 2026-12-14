@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .sug { display: grid; gap: 4px; max-width: 420px; }
   .sug div { padding: 6px 10px; border-radius: 8px; background: var(--surface-2); display: flex; justify-content: space-between; font-size: .92rem; }
   .sug div b { font-weight: 700; }
@@ -3536,13 +3537,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3598,11 +3601,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Typeahead (autocomplete) is the list of suggestions that drops down as you type into a search box: type “how to m” and you see “how to make pancakes”. Every keystroke is a request, so answering must cost almost nothing. The trick is to do all the hard work in advance, offline: count what people search for, and prepare the top suggestions for every possible beginning of a query. Serving then only looks the answer up.</div>
     <p><em>"Design the autocomplete for a search box: as the user types, show the top 10 most popular queries that start with what they've typed."</em></p>
     <p>The read path must be almost free, so the design moves the work offline: a pipeline that counts queries and precomputes answers, and a serving fleet that only looks them up. The interesting parts are the data structure, freshness for trending queries, and taking load off the servers altogether with the client and the CDN.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: where suggestions come from (past searches), how fresh they must be (daily, but news within minutes), how fast (under 50 ms), whether they're personal, and what must never be suggested. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Suggestions from what: past searches, or a product catalogue?</summary><p class="ans">Popular past search queries.</p><p class="why">We need a pipeline from search logs to counts to precomputed lists.</p></details>
       <details><summary>How fresh must popularity be?</summary><p class="ans">Daily for most; trending queries within minutes.</p><p class="why">A batch build plus a small streaming layer.</p></details>
@@ -3614,6 +3619,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: return up to 10 popular suggestions for whatever has been typed, keep popularity current so trending searches appear within minutes, and let operators block a bad suggestion immediately. Spelling correction and deep personalisation are separate.</div>
     <ol>
       <li><strong>For a prefix, the system returns up to 10 suggestions</strong>, ranked by popularity.</li>
       <li><strong>Popularity reflects recent searches</strong>: trending queries appear within minutes.</li>
@@ -3628,6 +3634,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Suggestions arrive in under 50 ms (a few at the server); 75,000 lookups a second before caching; trends within 10 minutes; old suggestions are fine and no suggestions is an acceptable fallback; and a blocked suggestion disappears everywhere within minutes. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3641,18 +3648,49 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that keystrokes make a lot of requests, but that the whole table of answers fits in memory, and that the shortest prefixes (“h”, “ho”) are requested by almost everyone, which makes them perfect for caching close to users.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Lookups</td><td>500M searches a day × 5 keystrokes ÷ 10⁵ s</td><td>~25,000/s, ~75,000/s at peak <strong>→ so cut requests at the client and CDN first</strong></td></tr>
-        <tr><td>Distinct queries worth suggesting</td><td>Queries seen at least ~10 times in the window</td><td>~100M queries</td></tr>
-        <tr><td>Prefix table</td><td>Prefixes up to 20 characters, ~10 suggestions each, heavily shared</td><td>Tens of GB <strong>→ so it fits in memory across a few servers, replicated</strong></td></tr>
-        <tr><td>Short prefixes</td><td>"h", "ho", "how" are requested by everyone</td><td><strong>→ so they cache superbly at the edge</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many lookups a second?</strong></td><td data-l="Working"><ol>
+          <li>500 million searches a day.</li>
+          <li>After waiting for pauses in typing, each search sends about 5 suggestion requests: 2.5 billion a day.</li>
+          <li>2,500,000,000 ÷ 100,000 seconds = <strong>25,000 a second</strong>; peaks of 3× give <strong>75,000 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so cut requests in the app and at the CDN first</strong>, then serve the rest from memory.</td></tr>
+        <tr><td data-l="Question"><strong>How many queries are worth suggesting?</strong></td><td data-l="Working"><ol>
+          <li>Most queries are typed once and never again.</li>
+          <li>Keep only queries seen at least ~10 times in the counting window: about <strong>100 million</strong>.</li></ol></td>
+          <td data-l="So we">~100 million queries to rank.</td></tr>
+        <tr><td data-l="Question"><strong>How big is the prefix table?</strong></td><td data-l="Working"><ol>
+          <li>Each kept query has a prefix for every length: “h”, “ho”, “how”…, up to 20 characters.</li>
+          <li>Most prefixes are shared (“how to” starts millions of queries), so there are roughly 300 million distinct prefixes.</li>
+          <li>Each entry stores the prefix plus 10 query ids (8 bytes each): about 100 bytes.</li>
+          <li>300 million × 100 bytes = <strong>~30 GB</strong>, plus ~3 GB for the query strings.</li></ol></td>
+          <td data-l="So we">Tens of GB <strong>→ so it fits in memory across a few servers, copied for throughput.</strong></td></tr>
+        <tr><td data-l="Question"><strong>Who asks for the shortest prefixes?</strong></td><td data-l="Working"><ol>
+          <li>There are only 26 one-letter prefixes, 676 two-letter ones and 17,576 three-letter ones in English letters.</li>
+          <li>Every search starts with one of them, so this small set gets a large share of all requests.</li></ol></td>
+          <td data-l="So we"><strong>→ so short prefixes cache superbly at the edge</strong> (the CDN).</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> the size of the search logs. They're large, but they live in the data lake for the offline jobs and never touch the serving path.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: each search becomes a <em>log event</em>; a job turns them into a <em>query count</em> (recent searches weigh more); a <em>prefix entry</em> holds the top 10 for one beginning of a query; a <em>table version</em> is one complete build; and the <em>block list</em> holds what must never appear. Section 8 shows how they're stored.</div>
     <ul>
       <li><strong>Query log event</strong>.</li>
       <li><strong>Query count</strong>: time-decayed popularity.</li>
@@ -3660,31 +3698,76 @@ html.iks-open { overflow: hidden; }
       <li><strong>Table version</strong>: one build of all prefix entries.</li>
       <li><strong>Block list</strong>.</li>
     </ul>
-    <pre class="schema">query log      text, time, locale                      (stream → data lake)
-query counts   (locale, query) → decayed score         (batch job output)
-prefix table   (locale, prefix) → [(query, score) × 10]   versioned, loaded whole into memory
-block list     terms and exact queries, applied at build and at serve time</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> One small request: “suggestions for <code>how to m</code> in English (India)”. The answer is the same for everyone, so it's marked cacheable for 5 minutes and the CDN and browser can reuse it. The user's own recent searches are mixed in on their device, which keeps the shared answer shareable.</div>
     <pre><code>GET /v1/suggest?q=how%20to%20m&amp;locale=en-IN&amp;limit=10
 → 200 {"suggestions": ["how to make pancakes", "how to meditate", …]}
    Cache-Control: public, max-age=300</code></pre>
     <p>Anonymous and cacheable: personal suggestions (the user's own history) are mixed in on the device, so the shared response stays cacheable.</p>
     <p><strong>Data flow:</strong> (1) searches are logged → (2) a batch job counts and builds the prefix table → (3) servers load the new version → (4) a stream job adds trending queries → (5) the client debounces and caches; the CDN answers popular prefixes; misses hit a server's memory.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The searches themselves are a huge log kept in cheap storage for the batch jobs. The serving data is a single lookup table, “prefix → top 10”, built offline as one complete version and loaded into memory. A small database holds the block list and the record of which version is live.</div>
+    <p><strong>Which stores?</strong> The search log in Kafka, landing as files in a data lake. The counting and build jobs read and write files. Serving data is an immutable, versioned snapshot loaded into memory. A small PostgreSQL database holds the block list and the current version per locale.</p>
+    <pre><code>-- query log (one event per search), Kafka → data lake files partitioned by day
+{ query: "how to make pancakes", locale: "en-IN", ts: 1765700000, accepted_suggestion: true }
+                                    -- no user id: popularity doesn't need it
+
+-- query_counts: batch output, one file set per build
+(locale, query) → score             -- decayed count, e.g. Σ 0.9^(days ago)
+
+-- prefix table snapshot: the only thing servers read
+suggest/en-IN/v2026-12-14T06/part-000…   -- sorted key → value files
+key:   "how to m"
+value: [(query_id 81, 9120), (query_id 4410, 7802), …]   -- top 10 by score
+queries/en-IN/v2026-12-14T06               -- query_id → text</code></pre>
+    <pre><code>-- PostgreSQL: control data
+CREATE TABLE table_versions (
+  locale      VARCHAR(16)  NOT NULL,
+  version     VARCHAR(32)  NOT NULL,   -- 'v2026-12-14T06'
+  built_at    TIMESTAMPTZ  NOT NULL,
+  checks_ok   BOOLEAN      NOT NULL,   -- pre-swap comparison passed
+  live        BOOLEAN      NOT NULL,   -- exactly one live per locale
+  PRIMARY KEY (locale, version)
+);
+CREATE TABLE block_list (
+  pattern     VARCHAR(200) PRIMARY KEY, -- exact query or term
+  match_type  SMALLINT     NOT NULL,    -- 1 exact, 2 contains term
+  reason      VARCHAR(64)  NOT NULL,
+  added_by    VARCHAR(64)  NOT NULL,
+  added_at    TIMESTAMPTZ  NOT NULL,
+  emergency   BOOLEAN      NOT NULL     -- also applied at serve time
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /v1/suggest?q=how%20to%20m</code></td><td data-l="Query">Look up <code>"how to m"</code> in the in-memory map, turn the 10 ids into text, drop any on the emergency list</td><td data-l="Uses">One hash lookup; no database, no disk</td></tr>
+        <tr><td>Nightly build</td><td data-l="Query">Read the window's log files, count with decay, drop rare and blocked queries, emit every prefix's top 10, write a new version</td><td data-l="Uses">The data lake and <code>block_list</code></td></tr>
+        <tr><td>Swap</td><td data-l="Query">Servers load the new files beside the old ones, then <code>UPDATE table_versions SET live = …</code> flips which one answers</td><td data-l="Uses"><code>table_versions</code>; rollback is the same flip back</td></tr>
+        <tr><td>Emergency block</td><td data-l="Query"><code>INSERT INTO block_list … emergency = true</code>; servers poll every few seconds; purge affected prefixes from the CDN</td><td data-l="Uses"><code>block_list</code></td></tr>
+        <tr><td>Trending</td><td data-l="Query">A stream job keeps 5-minute counts and writes a small <code>trending/en-IN</code> list merged in at serve time</td><td data-l="Uses">A tiny in-memory list</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> ~30 GB of prefixes fits in the memory of one large server, so each replica can hold a whole locale; split by prefix only if a locale outgrows that.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: a table of queries with counts, updated nightly, and a service that queries it on every keystroke. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A queries table with counts, updated from the search logs, and a suggestion service that queries it.</p>
-    <h3 id="v1-suggest">8.1 Suggesting</h3>
+    <h3 id="v1-suggest">9.1 Suggesting</h3>
     <div id="sc-naive"></div>
     <p>For each keystroke, the service runs a prefix query sorted by count.</p>
-    <h3 id="v1-count">8.2 Counting</h3>
+    <h3 id="v1-count">9.2 Counting</h3>
     <p>A nightly job aggregates the day's search log into the counts table.</p>
-    <h3 id="v1-block">8.3 Blocking</h3>
+    <h3 id="v1-block">9.3 Blocking</h3>
     <p>A blocked flag on the queries row hides it from the query.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>A short prefix like "h" matches millions of rows; sorting them on every keystroke is far too slow.</li>
         <li>How to rebuild without serving a half-built table.</li>
@@ -3695,9 +3778,11 @@ block list     terms and exact queries, applied at build and at serve time</pre>
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-trie">9.1 Finding the top suggestions for a prefix <span class="tgt">very fast</span></h3>
+    <h3 id="dd-trie">10.1 Finding the top suggestions for a prefix <span class="tgt">very fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A database query that finds everything starting with “h” and sorts it by popularity touches millions of rows. A <em>trie</em> (prefix tree) is a tree where each step down is one more letter, so finding “how to m” takes 8 steps. The great version stores the ready-made top 10 at every node, so the answer is just read off. A plain dictionary from prefix to top 10 works just as well.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3707,7 +3792,8 @@ block list     terms and exact queries, applied at build and at serve time</pre>
       </tbody>
     </table>
 
-    <h3 id="dd-build">9.2 Building the tables, and swapping safely <span class="tgt">fresh · available</span></h3>
+    <h3 id="dd-build">10.2 Building the tables, and swapping safely <span class="tgt">fresh · available</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Every hour or day, a batch job counts searches (recent ones weigh more), drops rare and blocked ones, and builds the whole prefix table as a new version. Servers load it and switch to it in one step, so nobody ever sees a half-built table, and a bad build can be switched back.</div>
     <ol class="steps-list">
       <li>Search events stream into a log (Kafka) and land in the data lake.</li>
       <li>A batch job (hourly or daily) counts queries over a window, with more weight for recent searches (exponential decay), drops rare queries, and filters out blocked terms.</li>
@@ -3715,7 +3801,8 @@ block list     terms and exact queries, applied at build and at serve time</pre>
       <li>The new table is loaded into the serving fleet as a whole new version, and servers switch to it atomically. Serving never sees a half-built table; a bad build is rolled back by switching back.</li>
     </ol>
 
-    <h3 id="dd-serve">9.3 Serving it fast, and mostly not serving it at all <span class="tgt">very fast · scale</span></h3>
+    <h3 id="dd-serve">10.3 Serving it fast, and mostly not serving it at all <span class="tgt">very fast · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Servers keep the table in memory and are copied for throughput. Most requests never reach them: the app waits until you pause typing for a tenth of a second, remembers answers it already has, and the CDN answers short prefixes that everyone types.</div>
     <div id="sc-client"></div>
     <ul>
       <li>Suggestion servers hold the table <strong>in memory</strong>, partitioned if needed by the first characters of the prefix (with care: "s" is far busier than "x", so balance partitions by traffic, not letters) and replicated for throughput.</li>
@@ -3723,18 +3810,22 @@ block list     terms and exact queries, applied at build and at serve time</pre>
       <li><strong>CDN:</strong> short prefixes are requested by everyone and change slowly, so they cache very well at the edge for a few minutes.</li>
     </ul>
 
-    <h3 id="dd-trend">9.4 Trending queries <span class="tgt">fresh</span></h3>
+    <h3 id="dd-trend">10.4 Trending queries <span class="tgt">fresh</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A daily build misses a story breaking right now. A stream job counts searches over the last few minutes, spots sudden rises, and a small trending list is mixed into the answers.</div>
     <p>A daily rebuild misses a story breaking right now. Add a <strong>stream</strong> job that counts queries over the last few minutes (Module 23) and detects sudden rises; a small "trending" table is merged into results at query time, or into the top lists of affected prefixes. Keep CDN lifetimes short (a few minutes) so trends reach users.</p>
 
-    <h3 id="dd-safe">9.5 Personalisation and safety <span class="tgt">safe</span></h3>
+    <h3 id="dd-safe">10.5 Personalisation and safety <span class="tgt">safe</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The user's own recent searches are blended in on their device. Offensive or unsafe suggestions are filtered when the table is built, and an emergency block list is applied when serving, with the CDN's copies purged, for anything that slips through.</div>
     <p>Blend global suggestions with the user's own recent searches, kept on their device or in a small per-user store, so the shared response stays cacheable. Filter suggestions through a block list and safety classifiers at build time, plus an emergency block list applied at serving time for anything that slipped through. An emergency block also purges affected prefixes from the CDN.</p>
 
-    <h3 id="dd-final">9.6 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.6 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Building, swapping and serving suggestions in the final design.</div>
     <p>Building, swapping and serving suggestions in the final design.</p>
     <div id="viz-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Traffic grows 10×.</summary><p class="ans">Most of it lands on the CDN and client caches. Add server replicas for the misses. The build job grows with data volume, but it's offline.</p></details>
       <details><summary>Support typos ("hwo to").</summary><p class="ans">At build time, also index common misspellings that lead to the same query (from logs where people corrected themselves), or run a fuzzy match on short edit distances for prefixes with few results.</p></details>
@@ -3746,7 +3837,8 @@ block list     terms and exact queries, applied at build and at serve time</pre>
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Autocomplete is a helper: the worst case should be “no suggestions”, never a broken search box.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3758,7 +3850,8 @@ block list     terms and exact queries, applied at build and at serve time</pre>
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Precompute everything offline (trivial lookups, freshness limited by build frequency).</li>
@@ -3787,18 +3880,18 @@ block list     terms and exact queries, applied at build and at serve time</pre>
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (source, freshness, safety)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–12</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>9–12</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>12–18</td><td>First working version, parked list</td></tr>
-          <tr><td>18–40</td><td>Deep dives: trie with top-k (9.1), build and swap (9.2), client/CDN (9.3), trending (9.4)</td></tr>
+          <tr><td>18–40</td><td>Deep dives: trie with top-k (10.1), build and swap (10.2), client/CDN (10.3), trending (10.4)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–15</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>11–15</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>15–23</td><td>First working version</td></tr>
-          <tr><td>23–50</td><td>Deep dives 9.1–9.5 and the final picture</td></tr>
+          <tr><td>23–50</td><td>Deep dives 10.1–10.5 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: typos, mid-word matching, bad builds; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3821,7 +3914,8 @@ block list     terms and exact queries, applied at build and at serve time</pre>
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Type a prefix into the real trie in the lab and watch the lookup walk one node per letter and read off the ready-made list. Then test yourself with the quiz.</div>
     <p>A real trie built from about 40 sample queries with counts. Each node stores its top 5. Type a prefix: the lookup walks one node per character and returns the stored list.</p>
     <div class="card widget" id="ta">
       <div class="ctl"><label for="ta-q">Search</label><input id="ta-q" type="text" value="how to m" autocomplete="off" style="flex:1;min-width:200px;font:.95rem var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></div>
@@ -3858,6 +3952,82 @@ block list     terms and exact queries, applied at build and at serve time</pre>
         <tr><td><a href="https://en.wikipedia.org/wiki/Trie" target="_blank" rel="noopener">Trie</a> (Wikipedia)</td><td>The data structure, with variants such as compressed (radix) tries.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-structures">15.1 Data structures for completion: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Structure</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Hash map prefix → top k</strong></td><td data-l="How">Precompute the answer for every prefix.</td><td data-l="Strengths">One lookup; trivial to shard and cache.</td><td data-l="Weaknesses">Stores each prefix separately: the most memory.</td></tr>
+        <tr><td><strong>Trie with top k per node</strong></td><td data-l="How">A tree of characters; each node keeps its best completions.</td><td data-l="Strengths">Shares common prefixes; walking it is one step per letter.</td><td data-l="Weaknesses">Pointer-heavy in memory.</td></tr>
+        <tr><td><strong>Radix (Patricia) tree</strong></td><td data-l="How">A trie where chains of single children are merged into one edge.</td><td data-l="Strengths">Far fewer nodes.</td><td data-l="Weaknesses">Slightly more complex updates.</td></tr>
+        <tr><td><strong>Ternary search tree</strong></td><td data-l="How">Each node has less / equal / greater children for one character.</td><td data-l="Strengths">Less memory than a wide trie for large alphabets.</td><td data-l="Weaknesses">Lookups take more steps.</td></tr>
+        <tr><td><strong>FST</strong> (finite state transducer)<br><small>Seen at: Lucene and Elasticsearch suggesters</small></td><td data-l="How">A minimal automaton that shares both prefixes and suffixes, with weights on its edges.</td><td data-l="Strengths">Very compact; supports fuzzy and analysed matching.</td><td data-l="Weaknesses">Built once, read-only: rebuild to change.</td></tr>
+        <tr><td><strong>Succinct top-k completion</strong> (Hsu and Ottaviano, WWW 2013)</td><td data-l="How">Compressed tries plus range-maximum queries over scores.</td><td data-l="Strengths">Top-k without storing lists at every node.</td><td data-l="Weaknesses">Research-grade; harder to build.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-fuzzy">15.2 Typos and fuzzy matching</h3>
+    <ul>
+      <li><strong>Edit distance</strong> (Levenshtein): the number of insertions, deletions and substitutions between two strings. “hwo” → “how” is distance 2 by single-letter edits, or 1 if swapping neighbours counts (Damerau–Levenshtein).</li>
+      <li><strong>Levenshtein automata</strong> accept every string within distance k of a word and can be run against a trie or FST; Lucene's fuzzy queries work this way.</li>
+      <li><strong>SymSpell</strong> precomputes deletions only (“symmetric delete”), which makes lookups extremely fast at the cost of memory.</li>
+      <li><strong>Learned from logs:</strong> people who typed “hwo to” and then searched “how to” teach the system a correction directly. This is often the best signal of all.</li>
+    </ul>
+
+    <h3 id="deeper-ranking">15.3 Ranking suggestions</h3>
+    <ul>
+      <li><strong>Most popular completion</strong> (what this page builds) is a strong baseline that research systems compare against.</li>
+      <li><strong>Time-sensitive ranking:</strong> forecast each query's popularity from its recent trend (Shokouhi and Radinsky, SIGIR 2012), so “election results” rises on election night before the daily counts catch up.</li>
+      <li><strong>Personalisation:</strong> features from the user's history, location and the session so far, combined in a learned ranker (Shokouhi, SIGIR 2013). Keep it on the device where possible, for privacy and cacheability.</li>
+      <li><strong>Measuring quality:</strong> mean reciprocal rank of the chosen suggestion, keystrokes saved, and acceptance rate, checked with A/B tests.</li>
+    </ul>
+
+    <h3 id="deeper-companies">15.4 How companies do it</h3>
+    <ul>
+      <li><strong>Google</strong> explains that autocomplete shows predictions, not suggestions, drawn from real searches, and publishes policies for removing violent, sexually explicit, hateful or dangerous predictions and those about people's sensitive attributes.</li>
+      <li><strong>Facebook's typeahead</strong> (2010) answered first from data already prefetched into the browser's cache, then sent a request to a stateless “aggregator” that asked several specialised search services in parallel and merged their results. Its budget was 100 ms: any slower and the box visibly “stutters”.</li>
+      <li><strong>Elasticsearch's completion suggester</strong> keeps an FST per index segment in memory, which is why it is far faster than a prefix query over documents.</li>
+    </ul>
+
+    <h3 id="deeper-safety">15.5 Safety and policy</h3>
+    <ul>
+      <li>Suggestions are the system “speaking”, so they're held to a higher standard than search results: defamation, hate and self-harm need policy, classifiers and human review.</li>
+      <li>Don't suggest a person's name next to a crime or sensitive attribute; several countries' courts have ruled against autocomplete on exactly this.</li>
+      <li>Never learn suggestions from a single user: require a minimum number of distinct users per query, which also protects privacy (no one's rare personal search appears for others).</li>
+      <li>Coordinated manipulation (many accounts searching a phrase to push it into suggestions) is detected by looking at who searches, not just how often.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.6 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Trie / radix tree</td><td data-l="Means">A prefix tree / one with single-child chains merged.</td></tr>
+        <tr><td>FST</td><td data-l="Means">A compact automaton mapping strings to values, sharing prefixes and suffixes.</td></tr>
+        <tr><td>Edit distance</td><td data-l="Means">How many single-character edits turn one string into another.</td></tr>
+        <tr><td>Debounce</td><td data-l="Means">Waiting for a pause in input before sending a request.</td></tr>
+        <tr><td>Exponential decay</td><td data-l="Means">Weighting older events less, by a fixed factor per day or hour.</td></tr>
+        <tr><td>Atomic swap</td><td data-l="Means">Switching from one complete version to another in one step.</td></tr>
+        <tr><td>Mean reciprocal rank</td><td data-l="Means">Average of 1 ÷ position of the item the user picked.</td></tr>
+        <tr><td>k-anonymity threshold</td><td data-l="Means">Only showing something once at least k distinct people produced it.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.7 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://blog.google/products/search/how-google-autocomplete-predictions-work/" target="_blank" rel="noopener">How Google autocomplete predictions work</a> and <a href="https://support.google.com/websearch/answer/7368877" target="_blank" rel="noopener">autocomplete policies</a> (Google)</td><td>Ranking signals and what gets removed, from the source.</td></tr>
+        <tr><td><a href="https://engineering.fb.com/2010/05/17/web/the-life-of-a-typeahead-query/" target="_blank" rel="noopener">The life of a typeahead query</a> (Facebook, 2010)</td><td>A real typeahead's architecture and latency budget.</td></tr>
+        <tr><td><a href="http://blog.mikemccandless.com/2010/12/using-finite-state-transducers-in.html" target="_blank" rel="noopener">Using finite state transducers in Lucene</a> (Mike McCandless)</td><td>Why search engines store suggestions as FSTs.</td></tr>
+        <tr><td><a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters" target="_blank" rel="noopener">Suggesters</a> (Elasticsearch)</td><td>Completion, term and phrase suggesters in practice.</td></tr>
+        <tr><td><a href="https://github.com/wolfgarbe/SymSpell" target="_blank" rel="noopener">SymSpell</a> and <a href="https://en.wikipedia.org/wiki/Levenshtein_automaton" target="_blank" rel="noopener">Levenshtein automata</a></td><td>Two fast approaches to typo tolerance.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Trie" target="_blank" rel="noopener">Trie</a> and <a href="https://en.wikipedia.org/wiki/Radix_tree" target="_blank" rel="noopener">radix tree</a></td><td>The data structures and their variants.</td></tr>
+        <tr><td><a href="https://bytebytego.com/courses/system-design-interview/design-a-search-autocomplete-system" target="_blank" rel="noopener">Design a search autocomplete system</a> (ByteByteGo)</td><td>Another full walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="09-web-crawler.html"><small>Previous design</small>← D09 · Web crawler</a>
       <a class="next" href="11-video-platform.html"><small>Next design</small>D11 · Video platform →</a>
@@ -3877,7 +4047,7 @@ block list     terms and exact queries, applied at build and at serve time</pre>
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-naive", {
-    title: "8.1 · Each keystroke queries the database", sub: "<b>Blue</b> = requests; the gold note is the problem.",
+    title: "9.1 · Each keystroke queries the database", sub: "<b>Blue</b> = requests; the gold note is the problem.",
     nodes: [{ id: "u", x: 70, y: 70, w: 100, label: "Browser" }, { id: "s", x: 270, y: 70, w: 130, label: "Suggest service" }, { id: "db", x: 490, y: 70, w: 130, label: "Queries table" }],
     edges: [["u", "s"], ["s", "db"]], width: 600, height: 140,
     steps: [
@@ -3888,7 +4058,7 @@ block list     terms and exact queries, applied at build and at serve time</pre>
     ],
   });
   Viz.scene("#sc-client", {
-    title: "9.3 · Most keystrokes never reach a server", sub: "<b>Blue</b> = requests, <b>green</b> = answered from a cache.",
+    title: "10.3 · Most keystrokes never reach a server", sub: "<b>Blue</b> = requests, <b>green</b> = answered from a cache.",
     nodes: [{ id: "u", x: 70, y: 90, w: 110, label: "Browser", sub: "debounce + cache" }, { id: "cdn", x: 290, y: 90, w: 120, label: "CDN edge" }, { id: "s", x: 510, y: 90, w: 140, label: "Suggest server", sub: "table in memory" }],
     edges: [["u", "cdn"], ["cdn", "s"]], width: 640, height: 170,
     steps: [
