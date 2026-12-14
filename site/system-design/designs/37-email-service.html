@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .auth { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 8px; margin: 10px 0; }
   .auth div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); font-size: .86rem; }
   .auth div b { display: block; font: 700 .78rem var(--sans); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 4px; }
@@ -3537,13 +3538,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3599,6 +3602,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> An email service like Gmail: send and receive mail with anyone on the internet, organise it with labels, search it, and use it on the web and phones. Three hard parts: we don't control the other side (mail arrives from millions of servers, many hostile, and our outgoing mail is judged by others' spam filters); every user keeps years of mail; and search and sync must still feel instant.</div>
     <p><em>"Design an email service: users send and receive email with anyone on the internet, organise it with labels or folders, search it, and use it on the web and on phones."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3609,6 +3613,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many users and messages, storage per user, folders or labels, threads, which apps connect, search, and security. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many users and messages?</summary><p class="ans">About 500 million accounts; 20 billion incoming messages a day, most of them spam; 1 billion legitimate deliveries to inboxes; 300 million sent.</p><p class="why">Spam dominates inbound volume: filtering must be cheap and happen before storage.</p></details>
       <details><summary>How much storage per user?</summary><p class="ans">A quota of 15 GB; average use around 2 GB.</p><p class="why">500 M × 2 GB ≈ 1 EB. Bodies and attachments belong in object storage, not a database.</p></details>
@@ -3621,6 +3626,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: receive mail from anyone, filtered for spam and malware, in the inbox within seconds; send mail to anyone, and learn if it can't be delivered; and read, label and search mail on any device, kept in sync. Calendar, end-to-end encryption and ads are out of scope.</div>
     <ol>
       <li><strong>A user receives email</strong> from anyone on the internet, filtered for spam and malware, in their inbox within seconds.</li>
       <li><strong>A user sends email</strong> to anyone, and it's delivered (or they learn why not).</li>
@@ -3630,6 +3636,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Never lose a message once we've said “accepted”; inbox within 10 seconds; spam and phishing kept out (well over 99%) while very little real mail is misfiled; search under 500 ms; and if receiving has trouble, mail waits briefly rather than bouncing. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3643,33 +3650,55 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show 230,000 incoming messages a second, most of them spam, so rejecting junk early and cheaply matters most. They also show about an exabyte of stored mail, which belongs in object storage, and that everything splits naturally by user.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Inbound connections</td><td>20 B messages a day ≈ 230,000/s average, peaks ~3×</td><td><strong>→ so cheap rejection (IP reputation, rate limits) happens at the edge, before the message body is even accepted</strong></td></tr>
-        <tr><td>Storage</td><td>500 M users × 2 GB ≈ 1 EB; bodies average ~75 KB, attachments far larger</td><td><strong>→ so bodies and attachments go to object storage (D35), compressed; metadata and indexes stay in databases</strong></td></tr>
-        <tr><td>Duplicate attachments</td><td>The same PDF sent to 50 colleagues</td><td><strong>→ so attachments are stored content-addressed (by hash) and deduplicated</strong></td></tr>
-        <tr><td>Per-user data</td><td>A heavy user has 500,000 messages</td><td>Everything is naturally partitioned by user <strong>→ so we shard by user id; one user's mailbox lives in one partition</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much incoming mail?</strong></td><td data-l="Working"><ol>
+          <li>20 billion messages a day ÷ 86,400 seconds ≈ <strong>230,000 a second</strong>, peaks ~3×.</li>
+          <li>Most of it is spam: only ~1 billion a day reach inboxes.</li></ol></td>
+          <td data-l="So we"><strong>→ so cheap rejection happens at the edge</strong>, before the message body is even accepted.</td></tr>
+        <tr><td data-l="Question"><strong>How much storage?</strong></td><td data-l="Working"><ol>
+          <li>500 million users × 2 GB average = 1,000,000,000 GB = <strong>1 EB</strong> (exabyte).</li>
+          <li>Bodies average ~75 KB; attachments are far larger.</li></ol></td>
+          <td data-l="So we"><strong>→ so bodies and attachments go to object storage</strong> (D35), compressed; metadata and indexes stay in databases.</td></tr>
+        <tr><td data-l="Question"><strong>What about repeated attachments?</strong></td><td data-l="Working"><ol>
+          <li>The same PDF is often sent to 50 colleagues.</li></ol></td>
+          <td data-l="So we"><strong>→ so attachments are stored by a hash of their content</strong>, once.</td></tr>
+        <tr><td data-l="Question"><strong>How is the data shaped?</strong></td><td data-l="Working"><ol>
+          <li>A heavy user has ~500,000 messages, and almost every request is about one user's mail.</li></ol></td>
+          <td data-l="So we"><strong>→ so shard by user id</strong>; one mailbox lives in one partition.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers. Skipped: send volume (small compared with inbound).</p>
+    <p><strong>What we skip, and why:</strong> sending volume. 300 million a day is small next to incoming mail. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>mailbox</em> per user with <em>labels</em>; a <em>message</em> (fixed content, plus changeable state such as read, starred and labels); a <em>thread</em> (a conversation); and a <em>change log</em> that numbers every change to a mailbox so devices can catch up.</div>
     <ul>
       <li><strong>Mailbox</strong> (one per user) with <strong>labels</strong>.</li>
       <li><strong>Message</strong>: immutable content (headers, body, attachments) plus mutable state (labels, read, starred).</li>
       <li><strong>Thread</strong>: messages grouped as a conversation.</li>
       <li><strong>Change log</strong>: every change to a mailbox, numbered, for sync.</li>
     </ul>
-    <pre class="schema">message        (user_id, message_id) → thread_id, labels[], flags, received_at, size, blob_ref, snippet
-blob           sha256 → compressed body or attachment bytes             (object storage, shared across users)
-thread         (user_id, thread_id) → subject, message_ids[], last_activity
-change_log     (user_id, modseq) → kind (added | labels_changed | deleted), message_id
-search_index   per user partition: term → postings of message_ids</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Facing the internet: SMTP, the protocol mail servers use to pass mail to each other, plus IMAP for other mail apps. For our own apps: a JSON API to list, read, label, search and send. Sync is “give me everything since change number N”, and a push signal says “something changed”.</div>
     <pre><code>Internet-facing
   SMTP (port 25): receive from other providers;  STARTTLS, MTA-STS for encryption policy
   SMTP submission (port 587): our users' clients send through us, authenticated
@@ -3686,27 +3715,88 @@ Our apps (JMAP-style JSON API)
     <p>The user comes from the session token. Sync is "give me everything since change number N", which works for a phone that was offline for a minute or a month.</p>
     <p><strong>Data flow (inbound):</strong> SMTP edge (reputation, rate limits) → accept into a durable queue → authenticate sender (SPF, DKIM, DMARC) → spam and malware scoring → store blobs → write message metadata and change log → index for search → push to devices.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Message details, labels and the change log are rows in a database split by user, so one mailbox lives in one place. Message bodies and attachments are files in object storage, named by a fingerprint of their content, so an attachment sent to 50 people is stored once. Each user (or small group) has a search index.</div>
+    <p><strong>Which stores?</strong> A durable, replicated queue for accepted mail. A database sharded by <code>user_id</code> (Bigtable- or Cassandra-style, or sharded MySQL/PostgreSQL) for messages, threads, labels and the change log. Object storage for bodies and attachments, content-addressed. A search index per user partition.</p>
+    <pre><code>CREATE TABLE messages (
+  user_id      BIGINT      NOT NULL,
+  message_id   BIGINT      NOT NULL,
+  thread_id    BIGINT      NOT NULL,
+  labels       INTEGER[]   NOT NULL,     -- label ids: INBOX, SPAM, user labels
+  flags        SMALLINT    NOT NULL,     -- bits: read, starred, answered
+  received_at  TIMESTAMPTZ NOT NULL,
+  from_addr    TEXT        NOT NULL,
+  subject      TEXT        NOT NULL,
+  snippet      VARCHAR(200) NOT NULL,
+  size         INTEGER     NOT NULL,
+  body_ref     CHAR(64)    NOT NULL,     -- sha256 of the compressed MIME body
+  modseq       BIGINT      NOT NULL,     -- change number of the last change
+  PRIMARY KEY (user_id, message_id)
+);
+CREATE INDEX messages_by_label ON messages USING gin (user_id, labels);  -- needs btree_gin
+CREATE INDEX messages_recent ON messages (user_id, received_at DESC);
+
+CREATE TABLE threads (
+  user_id        BIGINT      NOT NULL,
+  thread_id      BIGINT      NOT NULL,
+  subject        TEXT        NOT NULL,
+  last_activity  TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (user_id, thread_id)
+);
+
+CREATE TABLE change_log (
+  user_id     BIGINT   NOT NULL,
+  modseq      BIGINT   NOT NULL,         -- increases with every change
+  kind        SMALLINT NOT NULL,         -- 1 added, 2 labels changed, 3 deleted
+  message_id  BIGINT   NOT NULL,
+  PRIMARY KEY (user_id, modseq)
+);                                       -- trimmed after a few weeks
+
+CREATE TABLE blobs (                     -- reference counts for dedup
+  sha256     CHAR(64) PRIMARY KEY,
+  size       BIGINT   NOT NULL,
+  refcount   INTEGER  NOT NULL,
+  tier       SMALLINT NOT NULL           -- hot, cold
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>SMTP <code>DATA</code></td><td data-l="What">Write the raw message to the replicated queue, then reply “250 OK”</td><td data-l="Uses">Queue: the durability promise</td></tr>
+        <tr><td>Delivery worker</td><td data-l="What">Check SPF/DKIM/DMARC; score; store the body by hash (increment <code>refcount</code>); insert <code>messages</code> and a <code>change_log</code> row in one transaction; index; push</td><td data-l="Uses">Primary key per user</td></tr>
+        <tr><td>Inbox list</td><td data-l="What"><code>SELECT … FROM messages WHERE user_id = ? AND labels @&gt; '{INBOX}' ORDER BY received_at DESC LIMIT 50</code></td><td data-l="Uses"><code>messages_by_label</code> / <code>messages_recent</code></td></tr>
+        <tr><td>Open a message</td><td data-l="What">Fetch <code>body_ref</code> from object storage</td><td data-l="Uses">Object key = hash</td></tr>
+        <tr><td><code>GET /v1/changes?since_modseq=8841</code></td><td data-l="What"><code>SELECT … FROM change_log WHERE user_id = ? AND modseq &gt; 8841 ORDER BY modseq LIMIT 500</code>; if 8841 was trimmed, tell the device to resync</td><td data-l="Uses">Primary key range</td></tr>
+        <tr><td>Search</td><td data-l="What">Query this user's index with text and field filters</td><td data-l="Uses">Per-user index</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 1 billion inbox deliveries a day × ~300 bytes of metadata ≈ 300 GB a day of rows; the bodies, ~75 TB a day before deduplication and compression, go to object storage.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: mail servers, a durable delivery queue, a filtering stage, mailbox storage split by user, a search indexer, and an API with sync and push. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>SMTP servers, a durable delivery queue, a filtering stage, mailbox storage sharded by user, a search indexer, and an API with sync and push.</p>
 
-    <h3 id="v1-in">8.1 Receiving a message</h3>
+    <h3 id="v1-in">9.1 Receiving a message</h3>
     <div id="sc-in"></div>
     <p>The SMTP server says "250 OK" only after the message is written to a replicated queue: that's the durability promise. Everything after (filtering, storage, indexing) runs from the queue and can retry.</p>
 
-    <h3 id="v1-out">8.2 Sending a message</h3>
+    <h3 id="v1-out">9.2 Sending a message</h3>
     <div id="sc-out"></div>
     <p>Outgoing mail is signed with DKIM, put on an outbound queue per destination domain, and delivered over SMTP to the recipient's provider (found through its MX record). Temporary failures are retried with backoff for up to a few days; permanent ones produce a bounce message to the sender.</p>
 
-    <h3 id="v1-read">8.3 Reading and syncing</h3>
+    <h3 id="v1-read">9.3 Reading and syncing</h3>
     <p>A client lists the inbox from message metadata (labels, snippet, date) and fetches bodies from object storage only when opened. Every change bumps the mailbox's change number; devices ask for changes since their last number, so a label applied on the laptop shows up on the phone.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>spam and spoofing (9.1, 9.2) · an exabyte of mail (9.3) · search (9.4) · getting our mail delivered (9.5) · sync and push at scale (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>spam and spoofing (10.1, 10.2) · an exabyte of mail (10.3) · search (10.4) · getting our mail delivered (10.5) · sync and push at scale (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-spam">9.1 Filtering 20 billion messages a day <span class="tgt">security · cost</span></h3>
+    <h3 id="dd-spam">10.1 Filtering 20 billion messages a day <span class="tgt">security · cost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Filter like a funnel, cheapest first: refuse known-bad senders before they send anything, check who really sent it, then score the content (links, attachments, a machine-learning model), and finally use personal signals (“report spam”, contacts). Each step removes most of what reaches it.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3717,16 +3807,18 @@ Our apps (JMAP-style JSON API)
     </table>
     <p>The threshold between "inbox" and "spam folder" trades missed spam against misfiled real mail; that trade-off is tuned per message category, and messages that fail authentication for a domain that publishes a strict policy are treated much more harshly.</p>
 
-    <h3 id="dd-auth">9.2 Who really sent this? <span class="tgt">security</span></h3>
+    <h3 id="dd-auth">10.2 Who really sent this? <span class="tgt">security</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Three checks answer “who really sent this?”. <em>SPF</em>: the domain lists which servers may send its mail. <em>DKIM</em>: the sender signs the message, checkable with a public key published by the domain. <em>DMARC</em>: the domain says what to do if those checks don't match the visible “From” address. Forwarding and mailing lists can break them; <em>ARC</em> helps.</div>
     <ul>
       <li><strong>SPF</strong>: the sender's domain publishes which IP addresses may send its mail; we check the connecting IP against the envelope sender's domain.</li>
       <li><strong>DKIM</strong>: the sending server signs headers and body; we verify the signature with a public key in the signing domain's DNS.</li>
       <li><strong>DMARC</strong>: passes if SPF or DKIM passes <em>for a domain aligned with the visible From address</em>; the From domain's policy says what to do otherwise (none, quarantine, reject), and where to send reports.</li>
       <li><strong>ARC</strong> preserves authentication results across forwarders and mailing lists that would otherwise break them.</li>
     </ul>
-    <p>Try the scenarios in the lab in section 13: forwarding breaks SPF but usually not DKIM; a mailing list that edits the subject breaks DKIM.</p>
+    <p>Try the scenarios in the lab in section 14: forwarding breaks SPF but usually not DKIM; a mailing list that edits the subject breaks DKIM.</p>
 
-    <h3 id="dd-store">9.3 An exabyte of mail <span class="tgt">cost · data safety</span></h3>
+    <h3 id="dd-store">10.3 An exabyte of mail <span class="tgt">cost · data safety</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Split details from content. Labels and metadata go in a database split by user; bodies and attachments go compressed into object storage, stored once per unique content; old mail moves to cheaper storage. A shared attachment is deleted only when no mailbox still points to it.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3737,10 +3829,12 @@ Our apps (JMAP-style JSON API)
     </table>
     <p>Deduplicated blobs need reference counting (or periodic mark-and-sweep) so a shared attachment is deleted only when no mailbox references it.</p>
 
-    <h3 id="dd-search">9.4 Search over years of mail <span class="tgt">search</span></h3>
+    <h3 id="dd-search">10.4 Search over years of mail <span class="tgt">search</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each user (or a small group of users) gets their own search index, updated as mail arrives. A search only looks at one person's index, so it stays small and fast even though the total is huge. Filters like “from:” and “has:attachment” are fields in the same index.</div>
     <p>Build an inverted index per user (or per small group of users in one index shard), updated asynchronously at delivery from the queue. Queries touch only one user's index, so they're small even when the total corpus is huge. Structured operators (from:, has:attachment, label:, dates) are fields in the same index. Recent mail is in a small, fast-updating segment; older segments are merged in the background, as in any search engine (Module 12).</p>
 
-    <h3 id="dd-out">9.5 Getting our mail delivered <span class="tgt">delivery</span></h3>
+    <h3 id="dd-out">10.5 Getting our mail delivered <span class="tgt">delivery</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Other providers decide whether our mail is spam based on our reputation. So sign everything, keep different kinds of mail on separate servers, warm up new servers slowly, stop spammers using our accounts, and queue mail per destination so one slow provider doesn't hold up the rest.</div>
     <ul>
       <li><strong>Reputation</strong>: other providers judge our sending IPs and domains. Separate pools for different kinds of mail, warm up new IPs slowly, and stop spammers using our accounts (outbound spam scoring, send limits for new accounts).</li>
       <li><strong>Authenticate everything</strong> we send: SPF, DKIM signatures, a DMARC policy.</li>
@@ -3748,14 +3842,17 @@ Our apps (JMAP-style JSON API)
       <li><strong>Encrypt in transit</strong> with STARTTLS, and honour recipients' MTA-STS policies that require it.</li>
     </ul>
 
-    <h3 id="dd-sync">9.6 Sync and push for hundreds of millions of devices <span class="tgt">delivery speed</span></h3>
+    <h3 id="dd-sync">10.6 Sync and push for hundreds of millions of devices <span class="tgt">delivery speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Devices don't check every few seconds. Phones get a push notification and web pages hold an open connection; either way, the signal only says “something changed”, and the device then asks for changes since its last number. A device that's been away too long downloads the mailbox afresh.</div>
     <p>Devices don't poll every few seconds. Phones get a platform push notification; web clients hold a connection (WebSocket or long poll) to a gateway that subscribes to their user's change events. Either way, the signal only says "something changed", and the client fetches the delta from the change log. Change logs are trimmed after some weeks; a device that's further behind does a full resync.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> An incoming and an outgoing message through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A user receives 50,000 emails an hour (a misconfigured script).</summary><p class="ans">Per-recipient rate limits at the edge return temporary failures (4xx), so senders retry later instead of filling the mailbox; quotas cap storage. The partition holding that user is protected from one hot mailbox.</p></details>
       <details><summary>Our inbound edge is down for an hour.</summary><p class="ans">Sending servers retry for days, so mail is delayed, not lost. MX records list several sites so senders try another first.</p></details>
@@ -3767,7 +3864,8 @@ Our apps (JMAP-style JSON API)
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Mail servers retry for days, so short outages delay mail rather than lose it.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3781,7 +3879,8 @@ Our apps (JMAP-style JSON API)
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Acknowledge SMTP only after a durable queue write; process asynchronously.</li>
@@ -3799,7 +3898,7 @@ Our apps (JMAP-style JSON API)
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
           <tr><td>10–15</td><td>Nouns, protocols, inbound data flow</td></tr>
           <tr><td>15–25</td><td>First version: receive, send, read and sync</td></tr>
-          <tr><td>25–50</td><td>Deep dives: filtering (9.1), authentication (9.2), storage (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: filtering (10.1), authentication (10.2), storage (10.3)</td></tr>
           <tr><td>50–60</td><td>Search or sync, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
@@ -3808,7 +3907,7 @@ Our apps (JMAP-style JSON API)
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
           <tr><td>15–22</td><td>Nouns, protocols, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: floods, undo send, deletion</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3832,7 +3931,8 @@ Our apps (JMAP-style JSON API)
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, forward a message and send one through a mailing list, and watch which of SPF, DKIM and DMARC pass or fail. Then test yourself with the quiz.</div>
     <p><strong>Who sent this? An authentication lab.</strong> Pick a delivery scenario and see how SPF, DKIM and DMARC judge it. The visible From address is <code>billing@bank.example</code>, and bank.example publishes <code>p=reject</code>.</p>
     <div class="card widget" id="au">
       <div class="ctl"><span class="seg" id="au-s"></span></div>
@@ -3873,6 +3973,72 @@ Our apps (JMAP-style JSON API)
         <tr><td><a href="https://support.google.com/a/answer/81126" target="_blank" rel="noopener">Email sender guidelines</a> (Google)</td><td>What a large receiver requires of senders today.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-spam">15.1 Spam filtering techniques: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technique</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>IP and domain reputation, blocklists</strong></td><td data-l="How">Score senders by history.</td><td data-l="Strengths">Very cheap, before the body.</td><td data-l="Weaknesses">New or hijacked senders slip through.</td></tr>
+        <tr><td><strong>Greylisting</strong></td><td data-l="How">Temporarily refuse unknown senders; real servers retry.</td><td data-l="Strengths">Stops simple spam tools.</td><td data-l="Weaknesses">Delays legitimate first mail.</td></tr>
+        <tr><td><strong>Rules</strong> (SpamAssassin, Rspamd)</td><td data-l="How">Weighted hand-written tests.</td><td data-l="Strengths">Explainable.</td><td data-l="Weaknesses">Spammers adapt.</td></tr>
+        <tr><td><strong>Bayesian filters</strong></td><td data-l="How">Word probabilities learned from spam and ham (Paul Graham's “A plan for spam”, 2002).</td><td data-l="Strengths">Personal, adaptive.</td><td data-l="Weaknesses">Image spam, word salad.</td></tr>
+        <tr><td><strong>Machine-learning models</strong></td><td data-l="How">Content, URL, sender and engagement features at scale.</td><td data-l="Strengths">Google says Gmail blocks over 99.9% of spam, phishing and malware.</td><td data-l="Weaknesses">Needs huge labelled data and care with false positives.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-auth">15.2 Sender authentication, in more depth</h3>
+    <ul>
+      <li><strong>SPF</strong> checks the envelope sender (the bounce address), not the visible From, which is why DMARC adds <strong>alignment</strong>.</li>
+      <li><strong>DKIM</strong> survives forwarding but breaks when lists edit subjects or footers; <strong>ARC</strong> lets intermediaries vouch for results they saw.</li>
+      <li><strong>BIMI</strong> shows a brand logo for domains with strict DMARC.</li>
+      <li>Since February 2024, Gmail requires bulk senders (over 5,000 messages a day to Gmail) to authenticate with SPF, DKIM and DMARC, support one-click unsubscribe, and keep spam complaints low.</li>
+    </ul>
+
+    <h3 id="deeper-transport">15.3 Securing transport</h3>
+    <ul>
+      <li><strong>STARTTLS</strong> upgrades SMTP to encryption, but an attacker can strip it.</li>
+      <li><strong>MTA-STS</strong> (RFC 8461) lets a domain publish that it requires TLS; <strong>TLS-RPT</strong> (RFC 8460) sends reports of failures.</li>
+      <li><strong>DANE</strong> (RFC 7672) pins server certificates in DNSSEC-signed DNS.</li>
+    </ul>
+
+    <h3 id="deeper-sync">15.4 Sync protocols</h3>
+    <ul>
+      <li><strong>IMAP4rev2</strong> (RFC 9051) is the standard for mail clients; <strong>CONDSTORE/QRESYNC</strong> (RFC 7162) add the change numbers (modseq) that make quick resync possible.</li>
+      <li><strong>JMAP</strong> (RFC 8620, 8621), developed with Fastmail, is a JSON API with batched calls and “changes since state X”, designed for mobile.</li>
+      <li>Open-source servers: Postfix (SMTP) and Dovecot (IMAP) run much of the internet's self-hosted mail.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>MTA / MUA</td><td data-l="Means">Mail transfer agent (server) / mail user agent (client).</td></tr>
+        <tr><td>MX record</td><td data-l="Means">DNS entry naming the servers that receive a domain's mail.</td></tr>
+        <tr><td>Envelope vs header From</td><td data-l="Means">The SMTP-level sender vs the address people see.</td></tr>
+        <tr><td>Bounce (DSN)</td><td data-l="Means">A message reporting failed delivery.</td></tr>
+        <tr><td>Alignment</td><td data-l="Means">The authenticated domain matches the visible From domain.</td></tr>
+        <tr><td>IP warm-up</td><td data-l="Means">Increasing a new server's volume slowly to build reputation.</td></tr>
+        <tr><td>modseq</td><td data-l="Means">A mailbox change number used for sync.</td></tr>
+        <tr><td>Content addressing</td><td data-l="Means">Naming stored data by a hash of its bytes.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc5321" target="_blank" rel="noopener">SMTP (RFC 5321)</a> and <a href="https://www.rfc-editor.org/rfc/rfc5322" target="_blank" rel="noopener">message format (RFC 5322)</a></td><td>How mail moves and what it looks like.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc7208" target="_blank" rel="noopener">SPF</a>, <a href="https://www.rfc-editor.org/rfc/rfc6376" target="_blank" rel="noopener">DKIM</a>, <a href="https://www.rfc-editor.org/rfc/rfc7489" target="_blank" rel="noopener">DMARC</a> and <a href="https://www.rfc-editor.org/rfc/rfc8617" target="_blank" rel="noopener">ARC</a></td><td>Sender authentication standards.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc8461" target="_blank" rel="noopener">MTA-STS</a>, <a href="https://www.rfc-editor.org/rfc/rfc8460" target="_blank" rel="noopener">TLS-RPT</a> and <a href="https://www.rfc-editor.org/rfc/rfc7672" target="_blank" rel="noopener">DANE for SMTP</a></td><td>Encrypting mail between servers.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9051" target="_blank" rel="noopener">IMAP4rev2</a>, <a href="https://www.rfc-editor.org/rfc/rfc7162" target="_blank" rel="noopener">CONDSTORE/QRESYNC</a> and <a href="https://jmap.io/" target="_blank" rel="noopener">JMAP</a></td><td>Sync protocols.</td></tr>
+        <tr><td><a href="https://blog.google/products/gmail/gmail-security-authentication-spam-protection/" target="_blank" rel="noopener">Gmail's bulk sender requirements</a> and <a href="https://support.google.com/a/answer/81126" target="_blank" rel="noopener">sender guidelines</a></td><td>What a large receiver demands.</td></tr>
+        <tr><td><a href="https://www.paulgraham.com/spam.html" target="_blank" rel="noopener">A plan for spam</a> (Paul Graham, 2002)</td><td>The Bayesian filtering idea.</td></tr>
+        <tr><td><a href="https://rspamd.com/" target="_blank" rel="noopener">Rspamd</a>, <a href="https://www.postfix.org/" target="_blank" rel="noopener">Postfix</a> and <a href="https://www.dovecot.org/" target="_blank" rel="noopener">Dovecot</a></td><td>Open-source mail building blocks.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="36-ecommerce-cart.html"><small>Previous design</small>← D36 · E-commerce cart and inventory</a>
       <a class="next" href="38-api-gateway.html"><small>Next design</small>D38 · API gateway →</a>
@@ -3891,7 +4057,7 @@ Our apps (JMAP-style JSON API)
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-in", {
-    title: "8.1 · Receiving a message", sub: "<b>Blue</b> = the message, <b>teal</b> = stored state, <b>red</b> = rejected.",
+    title: "9.1 · Receiving a message", sub: "<b>Blue</b> = the message, <b>teal</b> = stored state, <b>red</b> = rejected.",
     nodes: [{ id: "s", x: 70, y: 120, w: 110, label: "Sender's server" }, { id: "mx", x: 230, y: 120, w: 120, label: "SMTP edge", sub: "reputation" },
       { id: "q", x: 400, y: 120, w: 120, label: "Durable queue" }, { id: "f", x: 560, y: 50, w: 140, label: "Auth + spam checks" },
       { id: "st", x: 560, y: 190, w: 140, label: "Mailbox + blobs", sub: "sharded by user" }],
@@ -3905,7 +4071,7 @@ Our apps (JMAP-style JSON API)
     ],
   });
   Viz.scene("#sc-out", {
-    title: "8.2 · Sending a message", sub: "Delivery to another provider, with a temporary failure.",
+    title: "9.2 · Sending a message", sub: "Delivery to another provider, with a temporary failure.",
     nodes: [{ id: "u", x: 70, y: 120, w: 100, label: "Ana's app" }, { id: "api", x: 220, y: 120, w: 120, label: "Send API", sub: "auth, limits" },
       { id: "oq", x: 380, y: 120, w: 130, label: "Outbound queue", sub: "per domain" }, { id: "rx", x: 560, y: 120, w: 140, label: "Recipient's provider", sub: "via MX" }],
     edges: [["u", "api"], ["api", "oq"], ["oq", "rx"]],

@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #inv-svg { width: 100%; height: auto; display: block; background: var(--surface-2); border-radius: 10px; }
   #inv-svg .gl { stroke: var(--line); stroke-width: 1; }
   #inv-svg .tx { font: 600 11px var(--sans); fill: var(--ink-3); }
@@ -3538,13 +3539,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3600,6 +3603,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The shopping cart, stock and checkout of a big online shop. Three hard parts: two kinds of accuracy in one product (a product page may say “in stock” a few seconds late, but checkout must never sell the last item twice); checkout involves several services (stock, payment, orders) that can each fail; and most carts are abandoned, so anything held for a cart must be let go.</div>
     <p><em>"Design the shopping cart, inventory and checkout for a large online store."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3610,6 +3614,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how big the shop is, guest carts, when stock is taken, several warehouses, whether overselling is allowed, which price the buyer pays, and payments. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How big is the store?</summary><p class="ans">About 10 million products (SKUs), 50 million daily visitors, 1 million orders a day, peaks of 5× on holidays.</p><p class="why">Reads (browsing) outnumber writes (orders) by hundreds to one: the catalogue is a caching problem; checkout is a correctness problem.</p></details>
       <details><summary>Guest carts?</summary><p class="ans">Yes; a guest cart is merged into the account cart on login.</p><p class="why">Carts are keyed by a session id until login, then by user id, and merging must be defined.</p></details>
@@ -3622,6 +3627,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: add items to a cart, as a guest or signed in, on any device, still there tomorrow; check out, with stock reserved, payment taken and an order created exactly once; and show near-real-time availability on product pages. Search, payments internals, shipping and flash sales are separate designs.</div>
     <ol>
       <li><strong>A shopper can add items to a cart</strong>, as a guest or logged in, from any device, and the cart is still there tomorrow.</li>
       <li><strong>A shopper can check out</strong>: stock is reserved, payment taken, an order created, exactly once.</li>
@@ -3631,6 +3637,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Never sell more than we have; “add to cart” always works, even during partial outages; checkout exactly once (no double charges, no order without payment, no payment without an order); availability at most ~10 seconds old and pages under 200 ms; and 5× holiday peaks without slowing down. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3644,34 +3651,56 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show a lopsided shop: 60,000 product page views a second at peak but only about 60 checkouts a second. So browsing is a caching problem and checkout is a correctness problem, and since 70% of carts are abandoned, adding to a cart must not hold stock.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Product page views</td><td>50 M visitors × 20 pages ≈ 1 B a day ≈ 12,000/s, 60,000/s at peak</td><td><strong>→ so availability is served from a cached read model, not the inventory database</strong></td></tr>
-        <tr><td>Cart writes</td><td>Maybe 5 per visitor ≈ 250 M a day ≈ 3,000/s, 15,000/s at peak</td><td>Simple key-value writes <strong>→ so carts live in a partitioned key-value store keyed by cart id</strong></td></tr>
-        <tr><td>Checkouts</td><td>1 M orders a day ≈ 12/s, 60/s at peak (×3 items)</td><td>Low rate, high stakes <strong>→ so checkout can afford strong consistency and a durable workflow</strong></td></tr>
-        <tr><td>Abandonment</td><td>~70% of started carts never buy</td><td><strong>→ so stock is reserved at checkout, not at add-to-cart, with a short timeout</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many product page views?</strong></td><td data-l="Working"><ol>
+          <li>50 million visitors × 20 pages = 1 billion a day.</li>
+          <li>1,000,000,000 ÷ 86,400 seconds ≈ <strong>12,000 a second</strong>, ~60,000 at a 5× peak.</li></ol></td>
+          <td data-l="So we"><strong>→ so availability comes from a cached read model</strong>, not the stock database.</td></tr>
+        <tr><td data-l="Question"><strong>How many cart writes?</strong></td><td data-l="Working"><ol>
+          <li>~5 per visitor × 50 million = 250 million a day.</li>
+          <li>÷ 86,400 ≈ <strong>3,000 a second</strong>, ~15,000 at peak.</li></ol></td>
+          <td data-l="So we">Simple key-value writes. <strong>→ so carts live in a partitioned key-value store</strong> keyed by cart id.</td></tr>
+        <tr><td data-l="Question"><strong>How many checkouts?</strong></td><td data-l="Working"><ol>
+          <li>1 million orders a day ÷ 86,400 ≈ <strong>12 a second</strong>, ~60 at peak (each with ~3 items).</li></ol></td>
+          <td data-l="So we">Few, but high stakes. <strong>→ so checkout can afford strong consistency</strong> and a durable workflow.</td></tr>
+        <tr><td data-l="Question"><strong>How many carts are abandoned?</strong></td><td data-l="Working"><ol>
+          <li>Baymard Institute's collection of studies averages about <strong>70%</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so stock is reserved at checkout, not at add-to-cart</strong>, with a short timeout.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers. The abandonment rate is in the commonly reported range for online retail.</p>
+    <p><strong>What we skip, and why:</strong> catalogue size. 10 million products is a cached, read-mostly store; it doesn't change the design. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>product</em> and its <em>SKUs</em> (each sellable variant, like a shirt in one size and colour); a <em>cart</em> with lines; <em>stock</em> per SKU per warehouse and <em>reservations</em> against it; and an <em>order</em> with a snapshot of the prices paid. Available stock = on hand − reserved.</div>
     <ul>
       <li><strong>Product</strong> (catalogue) and <strong>SKU</strong> (a sellable variant).</li>
       <li><strong>Cart</strong> and cart lines.</li>
       <li><strong>Stock</strong> per SKU per warehouse, and <strong>reservations</strong> against it.</li>
       <li><strong>Order</strong> with lines, price snapshot and a status.</li>
     </ul>
-    <pre class="schema">cart          cart_id (session or user) → lines[(sku, qty)], updated_at        (key-value, TTL 30 days)
-stock         (sku, warehouse) → on_hand, reserved, version                   (relational, sharded by sku)
-reservation   reservation_id, checkout_id, sku, warehouse, qty, expires_at, state (held | committed | released)
-order         order_id, user_id, checkout_id (unique), lines[(sku, qty, unit_price)], total, status
-outbox        event_id, aggregate, type, payload, published_at                (same database as orders)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
     <p>available = on_hand − reserved. A reservation succeeds only if it stays ≥ 0.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Calls to read a product with its availability, change cart lines, start a checkout (which reserves stock and fixes prices) and pay. The user comes from the login, and every call that changes something carries an idempotency key, so tapping “Pay” twice can't create two orders.</div>
     <pre><code>GET    /v1/products/{id}                         → {…, availability: "in_stock" | "low" | "out"}
 PUT    /v1/cart/lines/{sku}   {qty}               → cart          (cart id from session or token)
 DELETE /v1/cart/lines/{sku}                       → cart
@@ -3682,26 +3711,97 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
     <p>The user comes from the session token. Every state-changing call takes an idempotency key, so a retried tap on "Pay" can't create a second order.</p>
     <p><strong>Data flow:</strong> cart → start checkout (snapshot prices, reserve stock) → authorise payment → create order and commit reservations (one transaction, plus an outbox event) → capture payment → events to fulfilment, email and the availability read model.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Carts are small documents in a key-value store, one per cart, deleted after 30 days. Stock, reservations and orders are rows in a relational database split by SKU, because stock needs exact, conditional updates. An outbox table records events in the same transaction as each change.</div>
+    <p><strong>Which stores?</strong> Carts in a key-value store (DynamoDB- or Redis-style) keyed by cart id with a 30-day TTL. Stock, reservations, orders and the outbox in PostgreSQL, sharded by SKU for stock and by order id for orders. A cache holds the per-SKU availability read model.</p>
+    <pre><code>-- key-value
+cart:{cart_id}  → {owner: user_id | session_id,
+                   lines: [{sku, qty, added_at}], updated_at}   TTL 30 days</code></pre>
+    <pre><code>CREATE TABLE stock (
+  sku          BIGINT   NOT NULL,
+  warehouse_id SMALLINT NOT NULL,
+  on_hand      INTEGER  NOT NULL,
+  reserved     INTEGER  NOT NULL,      -- available = on_hand − reserved
+  backorder    BOOLEAN  NOT NULL,
+  PRIMARY KEY (sku, warehouse_id)
+);
+
+CREATE TABLE reservations (
+  reservation_id  UUID        PRIMARY KEY,
+  checkout_id     UUID        NOT NULL,
+  sku             BIGINT      NOT NULL,
+  warehouse_id    SMALLINT    NOT NULL,
+  qty             INTEGER     NOT NULL,
+  state           SMALLINT    NOT NULL,   -- 1 held, 2 committed, 3 released
+  expires_at      TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX reservations_expiring ON reservations (expires_at) WHERE state = 1;
+
+CREATE TABLE checkouts (
+  checkout_id      UUID        PRIMARY KEY,
+  user_id          BIGINT      NOT NULL,
+  idempotency_key  UUID        NOT NULL UNIQUE,
+  lines            JSONB       NOT NULL,  -- sku, qty, unit_price snapshot
+  total_minor      BIGINT      NOT NULL,
+  currency         CHAR(3)     NOT NULL,
+  expires_at       TIMESTAMPTZ NOT NULL,
+  status           SMALLINT    NOT NULL   -- open, paying, done, expired
+);
+
+CREATE TABLE orders (
+  order_id     BIGINT      PRIMARY KEY,
+  user_id      BIGINT      NOT NULL,
+  checkout_id  UUID        NOT NULL UNIQUE,   -- at most one order per checkout
+  total_minor  BIGINT      NOT NULL,
+  currency     CHAR(3)     NOT NULL,
+  status       SMALLINT    NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE outbox (
+  event_id      BIGINT      PRIMARY KEY,
+  aggregate     VARCHAR(32) NOT NULL,       -- stock, order
+  type          VARCHAR(32) NOT NULL,       -- reserved, committed, released, order_created
+  payload       JSONB       NOT NULL,
+  published_at  TIMESTAMPTZ                 -- NULL until the relay sends it
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>PUT /v1/cart/lines/{sku}</code></td><td data-l="What">Read-modify-write of <code>cart:{cart_id}</code> with a version check</td><td data-l="Uses">Key-value, by key</td></tr>
+        <tr><td><code>POST /v1/checkouts</code></td><td data-l="What">Per line: <code>UPDATE stock SET reserved = reserved + :q WHERE sku = ? AND warehouse_id = ? AND on_hand - reserved &gt;= :q</code>; 0 rows → out of stock; insert <code>reservations</code>, <code>checkouts</code> and an outbox row</td><td data-l="Uses">Primary key; the condition prevents overselling</td></tr>
+        <tr><td><code>POST …/pay</code></td><td data-l="What">Authorise payment (same idempotency key); one transaction inserts <code>orders</code>, sets reservations to committed, subtracts the quantity from both <code>on_hand</code> and <code>reserved</code>, writes an outbox row; then capture</td><td data-l="Uses"><code>checkout_id UNIQUE</code> stops a second order</td></tr>
+        <tr><td>Expiry sweeper</td><td data-l="What"><code>SELECT … FROM reservations WHERE state = 1 AND expires_at &lt; now() LIMIT 500</code>; release each</td><td data-l="Uses"><code>reservations_expiring</code></td></tr>
+        <tr><td>Product page</td><td data-l="What">Read <code>avail:{sku}</code> from the cache, kept up to date from outbox events</td><td data-l="Uses">Cache only</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 10 million SKUs × 20 warehouses = 200 million <code>stock</code> rows at ~40 bytes ≈ 8 GB; at 60 checkouts a second, the write load is trivial. The hard part is a single hot SKU (D24).</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: a catalogue behind caches, a cart service on a key-value store, a stock service on a relational database, an order service, and the payment service. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A catalogue service behind caches, a cart service on a key-value store, an inventory service on a relational database, an order service, and the payment service.</p>
 
-    <h3 id="v1-cart">8.1 Adding to the cart</h3>
+    <h3 id="v1-cart">9.1 Adding to the cart</h3>
     <p>A write to the cart store keyed by the cart id; no inventory involved. The page shows availability from the read model. On login, the guest cart's lines are merged into the user's cart (sum quantities, cap at stock limits) and the guest cart deleted.</p>
 
-    <h3 id="v1-checkout">8.2 Checkout</h3>
+    <h3 id="v1-checkout">9.2 Checkout</h3>
     <div id="sc-co"></div>
     <p>Starting checkout reserves every line atomically per SKU (a conditional update: <code>UPDATE stock SET reserved = reserved + q WHERE sku = ? AND on_hand - reserved &gt;= q</code>). If any line fails, the others are released and the shopper sees which item ran out.</p>
 
-    <h3 id="v1-expire">8.3 Abandoned checkouts</h3>
+    <h3 id="v1-expire">9.3 Abandoned checkouts</h3>
     <p>A sweeper releases reservations past their expiry. The paying step re-checks expiry, so a slow payment after the timeout is rejected cleanly or re-reserves if stock is still free.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>the right hold time (9.1) · a step fails halfway (9.2) · retries and double orders (9.3) · availability for millions of page views (9.4) · carts that must always accept writes (9.5) · multi-warehouse allocation (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>the right hold time (10.1) · a step fails halfway (10.2) · retries and double orders (10.3) · availability for millions of page views (10.4) · carts that must always accept writes (10.5) · multi-warehouse allocation (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-res">9.1 When to hold stock, and for how long <span class="tgt">never oversell</span></h3>
+    <h3 id="dd-res">10.1 When to hold stock, and for how long <span class="tgt">never oversell</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Reserve stock when checkout starts, with an update that only succeeds if enough is free, so two buyers can't both get the last one. The hold lasts a little longer than paying usually takes, then expires. Too short and paying customers lose their item; too long and abandoned checkouts hide stock from others.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3712,7 +3812,8 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
     </table>
     <p>Rows are sharded by SKU, so contention is per SKU. A very hot SKU becomes the flash-sale problem: see <a href="24-flash-sale.html">D24</a> for queues and pre-split stock.</p>
 
-    <h3 id="dd-saga">9.2 Checkout as a saga <span class="tgt">exactly once</span></h3>
+    <h3 id="dd-saga">10.2 Checkout as a saga <span class="tgt">exactly once</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One transaction across stock, payment and orders isn't possible. Instead, a <em>saga</em> runs the steps in order (reserve, authorise payment, create the order, take the money), and each step has an undo (release, cancel the authorisation, cancel the order). A durable workflow remembers where it got to, so a crash resumes at the right step.</div>
     <div id="sc-saga"></div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3723,10 +3824,12 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
       </tbody>
     </table>
 
-    <h3 id="dd-idem">9.3 Retries and double taps <span class="tgt">exactly once</span></h3>
+    <h3 id="dd-idem">10.3 Retries and double taps <span class="tgt">exactly once</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A phone times out after “Pay” and the shopper taps again. The <em>idempotency key</em> maps the second request to the same checkout, and an order can exist only once per checkout, so the shopper gets the first result. The same key is passed to payments, so there's no second charge.</div>
     <p>The phone times out after "Pay" and the shopper taps again. The idempotency key on the request maps to the same checkout, and <code>checkout_id</code> is unique on orders, so the second request returns the first result. Calls to the payment service carry the same key, so a retried authorisation isn't a second charge. Inventory commits are keyed by reservation id and are no-ops the second time.</p>
 
-    <h3 id="dd-avail">9.4 Availability for 60,000 page views a second <span class="tgt">product pages</span></h3>
+    <h3 id="dd-avail">10.4 Availability for 60,000 page views a second <span class="tgt">product pages</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Product pages never read the stock database. Every stock change publishes an event; a separate process keeps a simple status per SKU (“in stock”, “only 3 left”, “out”) in a cache. It's a few seconds behind, which is fine because checkout does the real check.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3736,17 +3839,21 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
       </tbody>
     </table>
 
-    <h3 id="dd-cart">9.5 Carts that always accept writes <span class="tgt">cart writes</span></h3>
+    <h3 id="dd-cart">10.5 Carts that always accept writes <span class="tgt">cart writes</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Carts are small, belong to one person, and rarely clash: a key-value store fits. Amazon's Dynamo paper chose to always accept cart writes, even during failures, merging copies later. Today a store with strong consistency per key is usually enough.</div>
     <p>Carts are per user, small, and rarely contended: a partitioned, replicated key-value store fits. Amazon's Dynamo paper describes choosing availability for the cart: accept the write even during failures, and merge divergent versions later (union of lines), occasionally resurrecting a deleted item. Today, a store with single-key strong consistency per partition plus a cache usually suffices; mention the trade-off either way. Expire guest carts after a period; keep logged-in carts longer.</p>
 
-    <h3 id="dd-wh">9.6 Many warehouses <span class="tgt">never oversell · cost</span></h3>
+    <h3 id="dd-wh">10.6 Many warehouses <span class="tgt">never oversell · cost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The page shows stock summed over warehouses that can deliver to the shopper. At checkout, an allocation step picks the nearest warehouse with everything (or splits the order) and reserves there. If the real shelf count turns out wrong, the order is moved or the line cancelled.</div>
     <p>Availability on the page is the sum across warehouses that can ship to the shopper's region. At checkout, an allocation step chooses warehouses (nearest that has every item, else split shipments with a cost rule) and reserves there. If a warehouse's count turns out wrong (a damaged item), the order is re-allocated or the line cancelled, which is why physical counts and the system are reconciled daily.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One checkout through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>An item's price changes while it's in someone's cart.</summary><p class="ans">The cart stores ids, not prices, so it always shows the current price. Checkout snapshots prices and honours them until the checkout expires; the order stores the snapshot.</p></details>
       <details><summary>Payment succeeds but the order service is down.</summary><p class="ans">That's why we authorise first and capture last: the durable workflow retries order creation; if it can't complete within the authorisation window, it voids the authorisation and releases stock. No money moves without an order.</p></details>
@@ -3758,7 +3865,8 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what shoppers see, how it's detected, and what limits the damage. Every checkout crash point has a defined way to recover or undo.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3772,7 +3880,8 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Reserve at checkout, not at add-to-cart, with a timeout we tune.</li>
@@ -3790,7 +3899,7 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
           <tr><td>10–15</td><td>Nouns, API, checkout data flow</td></tr>
           <tr><td>15–25</td><td>First version: cart, checkout, expiry</td></tr>
-          <tr><td>25–50</td><td>Deep dives: reservations (9.1), saga (9.2), idempotency (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: reservations (10.1), saga (10.2), idempotency (10.3)</td></tr>
           <tr><td>50–60</td><td>Read model, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
@@ -3799,7 +3908,7 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
           <tr><td>15–22</td><td>Nouns, API, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: price changes, failures mid-payment, hot SKUs</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3823,7 +3932,8 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, change the reservation timeout and watch the balance between paying customers losing their hold and abandoned checkouts hiding stock. Then test yourself with the quiz.</div>
     <p><strong>Reservation timeout tuner.</strong> 60 units, 300 shoppers starting checkout over 60 minutes (more than the stock can serve). Some abandon; payers take 4 minutes to pay. Set the hold time and the abandonment rate, and see sales, shoppers turned away while stock was only held, and payers whose hold expired.</p>
     <div class="card widget" id="inv">
       <div class="inv-ctl">
@@ -3867,6 +3977,72 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
         <tr><td><a href="https://martinfowler.com/bliki/CQRS.html" target="_blank" rel="noopener">CQRS</a> (Martin Fowler)</td><td>Separate read models, and when not to use them.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-inventory">15.1 Inventory reservation strategies: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Strategy</th><th>When stock is held</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Decrement at payment</strong></td><td data-l="When">Only when paid.</td><td data-l="Strengths">Simplest; no holds.</td><td data-l="Weaknesses">“Sorry, it's gone” after filling in the form.</td></tr>
+        <tr><td><strong>Reserve at checkout</strong> with timeout</td><td data-l="When">From checkout start for minutes.</td><td data-l="Strengths">Early certainty, no oversell.</td><td data-l="Weaknesses">Tuning the timeout.</td></tr>
+        <tr><td><strong>Reserve at add-to-cart</strong></td><td data-l="When">From adding.</td><td data-l="Strengths">Certainty for event tickets.</td><td data-l="Weaknesses">Hides stock behind abandoned carts.</td></tr>
+        <tr><td><strong>Allow oversell, reconcile</strong></td><td data-l="When">Never strictly.</td><td data-l="Strengths">Fastest, most available.</td><td data-l="Weaknesses">Cancellations and apologies.</td></tr>
+        <tr><td><strong>Pre-split stock buckets</strong></td><td data-l="When">Stock divided into shards.</td><td data-l="Strengths">Hot items scale.</td><td data-l="Weaknesses">A bucket can be empty while others aren't.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-sagas">15.2 Sagas and the outbox</h3>
+    <ul>
+      <li>The <strong>saga</strong> idea comes from Garcia-Molina and Salem's 1987 paper: a long transaction as a sequence of local transactions, each with a compensating action.</li>
+      <li><strong>Orchestration</strong> (one coordinator calls each step) is easier to follow; <strong>choreography</strong> (services react to each other's events) has no central point but is harder to trace.</li>
+      <li>The <strong>transactional outbox</strong> writes the event in the same database transaction as the change, and a relay publishes it, so a state change and its event can't disagree.</li>
+      <li>Workflow engines such as Temporal keep each saga's progress durably and retry steps.</li>
+    </ul>
+
+    <h3 id="deeper-idempotency">15.3 Idempotency in practice</h3>
+    <ul>
+      <li><strong>Stripe</strong> accepts an <code>Idempotency-Key</code> header and returns the saved result for repeats of the same request.</li>
+      <li>Brandur Leach's write-up shows a Postgres design: store the key with a recovery point, so a request can resume after a crash at the right step.</li>
+      <li>Amazon's Builders' Library describes returning the same response for retried requests and rejecting a reused key with different parameters.</li>
+    </ul>
+
+    <h3 id="deeper-dynamo">15.4 What Dynamo taught about carts</h3>
+    <ul>
+      <li>Amazon's 2007 Dynamo paper chose “always writeable”: during partitions, cart writes go to whichever replicas are reachable, versions are tracked with vector clocks, and conflicting carts are merged by union.</li>
+      <li>The trade-off it accepted: a deleted item can reappear after a merge.</li>
+      <li>DynamoDB, the later managed service, differs: it offers strongly consistent reads and transactions per table, and its 2022 USENIX paper describes the design.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>SKU</td><td data-l="Means">Stock keeping unit: one sellable variant.</td></tr>
+        <tr><td>Reservation / hold</td><td data-l="Means">Stock set aside for a checkout for a limited time.</td></tr>
+        <tr><td>Saga</td><td data-l="Means">A sequence of local transactions with compensating undo steps.</td></tr>
+        <tr><td>Compensation</td><td data-l="Means">The action that undoes a completed step.</td></tr>
+        <tr><td>Transactional outbox</td><td data-l="Means">Events written in the same transaction as the data change.</td></tr>
+        <tr><td>CQRS</td><td data-l="Means">Separate models for writing and for reading.</td></tr>
+        <tr><td>Authorise / capture</td><td data-l="Means">Hold money on a card, then actually take it.</td></tr>
+        <tr><td>Idempotency key</td><td data-l="Means">A client-chosen id that makes retries return the first result.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf" target="_blank" rel="noopener">Dynamo</a> (SOSP 2007) and <a href="https://www.usenix.org/conference/atc22/presentation/elhemali" target="_blank" rel="noopener">Amazon DynamoDB</a> (USENIX ATC 2022)</td><td>The cart's availability choice, then and now.</td></tr>
+        <tr><td><a href="https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf" target="_blank" rel="noopener">Sagas</a> (Garcia-Molina and Salem, 1987)</td><td>The original idea.</td></tr>
+        <tr><td><a href="https://microservices.io/patterns/data/saga.html" target="_blank" rel="noopener">Saga pattern</a> and <a href="https://microservices.io/patterns/data/transactional-outbox.html" target="_blank" rel="noopener">transactional outbox</a></td><td>Both patterns, with diagrams.</td></tr>
+        <tr><td><a href="https://stripe.com/blog/idempotency" target="_blank" rel="noopener">Designing robust APIs with idempotency</a> (Stripe) and <a href="https://brandur.org/idempotency-keys" target="_blank" rel="noopener">Implementing idempotency keys in Postgres</a></td><td>Idempotency in code.</td></tr>
+        <tr><td><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/" target="_blank" rel="noopener">Making retries safe with idempotent APIs</a> and <a href="https://shopify.engineering/building-resilient-payment-systems" target="_blank" rel="noopener">Building resilient payment systems</a> (Shopify)</td><td>How large stores do it.</td></tr>
+        <tr><td><a href="https://martinfowler.com/bliki/CQRS.html" target="_blank" rel="noopener">CQRS</a> (Martin Fowler)</td><td>Read models, and when not to use them.</td></tr>
+        <tr><td><a href="https://baymard.com/lists/cart-abandonment-rate" target="_blank" rel="noopener">Cart abandonment rate statistics</a> (Baymard Institute)</td><td>Where the 70% comes from.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="35-object-storage.html"><small>Previous design</small>← D35 · Object storage</a>
       <a class="next" href="../index.html#designs"><small>Back to</small>All worked designs →</a>
@@ -3885,7 +4061,7 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-co", {
-    title: "8.2 · Starting checkout", sub: "<b>Blue</b> = requests, <b>teal</b> = state changes, <b>green</b> = success.",
+    title: "9.2 · Starting checkout", sub: "<b>Blue</b> = requests, <b>teal</b> = state changes, <b>green</b> = success.",
     nodes: [{ id: "u", x: 70, y: 120, w: 100, label: "Shopper" }, { id: "co", x: 230, y: 120, w: 130, label: "Checkout", sub: "workflow" },
       { id: "cart", x: 230, y: 230, w: 130, label: "Cart store" }, { id: "cat", x: 430, y: 40, w: 140, label: "Catalogue", sub: "prices" },
       { id: "inv", x: 430, y: 160, w: 140, label: "Inventory", sub: "mug: 12 free" }],
@@ -3899,7 +4075,7 @@ POST   /v1/checkouts/{id}/pay  {payment_method}   Idempotency-Key: …
     ],
   });
   Viz.scene("#sc-saga", {
-    title: "9.2 · The checkout saga, with a failure", sub: "Each step has a compensation; the workflow is durable.",
+    title: "10.2 · The checkout saga, with a failure", sub: "Each step has a compensation; the workflow is durable.",
     nodes: [{ id: "wf", x: 80, y: 130, w: 120, label: "Workflow" }, { id: "inv", x: 300, y: 40, w: 140, label: "Inventory" }, { id: "pay", x: 300, y: 130, w: 140, label: "Payments" },
       { id: "ord", x: 300, y: 220, w: 140, label: "Orders + outbox" }, { id: "ev", x: 520, y: 220, w: 130, label: "Events" }],
     edges: [["wf", "inv"], ["wf", "pay"], ["wf", "ord"], ["ord", "ev"]],
