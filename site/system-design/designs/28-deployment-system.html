@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #dp-svg { width: 100%; height: auto; display: block; background: var(--surface-2); border-radius: 10px; }
   #dp-svg .gl { stroke: var(--line); stroke-width: 1; }
   #dp-svg .tx { font: 600 11px var(--sans); fill: var(--ink-3); }
@@ -3536,13 +3537,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3598,6 +3601,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The company's internal tool for putting new versions of its services live on thousands of machines. It has to be fast, safe, and able to undo a bad release on its own. Three hard parts: moving fast and moving safely pull in opposite directions; a machine has to decide from noisy graphs that a release is bad; and the deploy tool itself can cause an outage.</div>
     <p><em>"Design the internal system that deploys new versions of services across the company's fleet, safely and quickly, with automatic rollback of bad releases."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3608,6 +3612,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how big the fleet is, how often people deploy, Kubernetes or virtual machines, how fast a normal change and an emergency fix must go out, whether configuration counts as a deploy, database changes, and audit. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How big is the fleet?</summary><p class="ans">About 2,000 services on 50,000 machines (or containers) in 6 regions, 3 zones each.</p><p class="why">Rollouts must be split by region and zone: those are the failure domains a bad release must not cross at once.</p></details>
       <details><summary>How often do people deploy?</summary><p class="ans">About 5,000 deployments a day.</p><p class="why">That's under one a second: the challenge is long-running, careful workflows, not request throughput.</p></details>
@@ -3621,6 +3626,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: deploy a release (a fixed, built package plus its settings) to a service; roll it out in steps, watching health and undoing it automatically if something's wrong; and show what's running where, with full history. Building the package and database changes belong to other systems.</div>
     <ol>
       <li><strong>An engineer can deploy a release</strong> (an immutable artifact plus its configuration) to a service.</li>
       <li><strong>The system rolls it out in waves</strong>, watches health, and stops and rolls back automatically when something's wrong.</li>
@@ -3630,6 +3636,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A bad release is stopped before it leaves one zone of one region; any service can go back to its last good version in 5 minutes; normal changes reach everywhere within a working day; running services keep working if the deploy tool is down; and every machine ends up on exactly the intended version, with an audit trail. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3643,18 +3650,45 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that this isn't a high-traffic system: 5,000 deploys a day is less than one every 10 seconds. The hard parts are copying a terabyte of images per big rollout, never taking too many machines out at once, and waiting long enough to see whether a release is bad.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Deployments</td><td>5,000 a day ≈ 0.06 a second</td><td>Throughput is trivial <strong>→ so the design is about durable, long-running workflows and safety, not scale</strong></td></tr>
-        <tr><td>Artifact traffic</td><td>A 500 MB image to 2,000 machines of one big service = 1 TB per rollout</td><td>One registry would saturate <strong>→ so we use regional mirrors, layer caching and peer-to-peer distribution</strong></td></tr>
-        <tr><td>Capacity during a wave</td><td>Replace at most a third of a region's machines at a time</td><td>At least two thirds stay healthy <strong>→ so a bad wave never removes too much capacity</strong></td></tr>
-        <tr><td>Detection</td><td>Metrics arrive every 10–60 s; a meaningful comparison needs several minutes of traffic</td><td><strong>→ so each wave bakes for minutes (canary) to hours (later waves) before the next starts</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many deployments?</strong></td><td data-l="Working"><ol>
+          <li>5,000 a day ÷ 86,400 seconds ≈ <strong>0.06 a second</strong>.</li></ol></td>
+          <td data-l="So we">Tiny. <strong>→ so the design is about long-running, safe workflows</strong>, not handling heavy traffic.</td></tr>
+        <tr><td data-l="Question"><strong>How much data moves in one rollout?</strong></td><td data-l="Working"><ol>
+          <li>One big service: a 500 MB image × 2,000 machines.</li>
+          <li>= 1,000,000 MB = <strong>1 TB</strong> per rollout.</li></ol></td>
+          <td data-l="So we"><strong>→ so regional copies, layer caching and peer-to-peer sharing</strong>, not one registry.</td></tr>
+        <tr><td data-l="Question"><strong>How many machines can we take out at once?</strong></td><td data-l="Working"><ol>
+          <li>At most a third of a region's machines at a time.</li>
+          <li>So at least two thirds keep serving even if the new version is broken.</li></ol></td>
+          <td data-l="So we"><strong>→ so a bad wave never removes too much capacity.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How long before we can tell a release is bad?</strong></td><td data-l="Working"><ol>
+          <li>Metrics arrive every 10–60 seconds.</li>
+          <li>A fair comparison needs several minutes of traffic.</li></ol></td>
+          <td data-l="So we"><strong>→ so each wave bakes</strong> for minutes (canary) to hours (later waves) before the next starts.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> API traffic. A few thousand deploys and status checks a day don't affect the design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>service</em> and the places it runs; a <em>release</em> (a built package identified by a fingerprint of its contents, plus a settings version); a <em>deployment</em> (a plan of <em>waves</em>, each a group of places to update and a waiting time); the <em>desired</em> version per place and the <em>actual</em> version each machine reports; and the audit log.</div>
     <ul>
       <li><strong>Service</strong> and its <strong>targets</strong> (clusters, zones, regions).</li>
       <li><strong>Release</strong>: an immutable artifact (by content digest) plus a configuration version.</li>
@@ -3662,15 +3696,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Desired state</strong> per target, and the <strong>actual state</strong> agents report.</li>
       <li><strong>Audit event</strong>.</li>
     </ul>
-    <pre class="schema">releases      release_id, service, artifact_digest, config_version, created_by, created_at
-deployments   deployment_id, service, release_id, strategy, status, current_wave, started_by
-waves         deployment_id, n, targets, bake_minutes, gates, status (pending | rolling | baking | done | rolled_back)
-desired       target_id → release_id, generation                      (written by the control plane)
-actual        host_id → release_id, generation, healthy, reported_at  (written by agents)
-audit         event_id, who, what, where, when                        (append-only)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Start a deployment and get an id back immediately; it runs for hours. Engineers can pause, resume or roll it back and see which version runs where. Agents on each machine ask “what should I be running?” and report what they are running: the control plane never pushes commands into machines.</div>
     <pre><code>POST /v1/services/{svc}/deployments  {release_id, strategy: "staged" | "fast"}   Idempotency-Key: …
      → 202 {deployment_id}
 GET  /v1/deployments/{id}            → {status, waves: [{n, targets, status, gates}]}
@@ -3680,27 +3710,102 @@ agent: GET /v1/targets/{target}/desired?since_generation=…   (long poll) → {
 agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></pre>
     <p><strong>Data flow:</strong> release → deployment plan → wave n: set desired state for its targets → agents pull and switch → health gates over the bake time → next wave, or rollback → audit at every step.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Releases, deployments, waves and desired state are rows in a strongly consistent database; machines' reports go to a separate table that's overwritten often; the audit log is append-only. The rollout itself runs as a durable workflow that records its progress.</div>
+    <p><strong>Which stores?</strong> A strongly consistent relational database (PostgreSQL or Spanner) for releases, deployments, waves and desired state, per region with a global copy. A durable workflow engine (Temporal-style) runs each rollout. An append-only audit log. Images in a content-addressed registry with regional mirrors.</p>
+    <pre><code>CREATE TABLE releases (
+  release_id       UUID        PRIMARY KEY,
+  service          VARCHAR(100) NOT NULL,
+  artifact_digest  CHAR(71)    NOT NULL,   -- sha256:… of the image
+  config_version   INTEGER     NOT NULL,
+  created_by       VARCHAR(100) NOT NULL,
+  created_at       TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE deployments (
+  deployment_id  UUID        PRIMARY KEY,
+  service        VARCHAR(100) NOT NULL,
+  release_id     UUID        NOT NULL,
+  strategy       SMALLINT    NOT NULL,     -- 1 staged, 2 fast
+  status         SMALLINT    NOT NULL,     -- 1 running, 2 paused, 3 done, 4 rolled back
+  current_wave   SMALLINT    NOT NULL,
+  started_by     VARCHAR(100) NOT NULL,
+  started_at     TIMESTAMPTZ NOT NULL
+);
+-- at most one active deployment per service
+CREATE UNIQUE INDEX one_active ON deployments (service) WHERE status IN (1, 2);
+
+CREATE TABLE waves (
+  deployment_id  UUID     NOT NULL,
+  n              SMALLINT NOT NULL,
+  targets        TEXT[]   NOT NULL,        -- e.g. {'eu-west-1a/cell-3'}
+  bake_minutes   INTEGER  NOT NULL,
+  status         SMALLINT NOT NULL,        -- pending, rolling, baking, done, rolled back
+  PRIMARY KEY (deployment_id, n)
+);
+
+CREATE TABLE desired (
+  target_id   VARCHAR(100) PRIMARY KEY,    -- a cluster, zone or host group
+  service     VARCHAR(100) NOT NULL,
+  release_id  UUID        NOT NULL,
+  generation  BIGINT      NOT NULL         -- increases on every change
+);
+
+CREATE TABLE actual (
+  host_id      VARCHAR(100) PRIMARY KEY,
+  release_id   UUID        NOT NULL,
+  generation   BIGINT      NOT NULL,
+  healthy      BOOLEAN     NOT NULL,
+  reported_at  TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE audit (                       -- append-only
+  event_id  BIGINT      PRIMARY KEY,
+  who       VARCHAR(100) NOT NULL,
+  what      TEXT        NOT NULL,
+  target    VARCHAR(100),
+  at        TIMESTAMPTZ NOT NULL
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST …/deployments</code></td><td data-l="What">Check approvals; insert the deployment and its waves; start a workflow keyed by <code>deployment_id</code></td><td data-l="Uses"><code>one_active</code> refuses a second active deployment</td></tr>
+        <tr><td>Wave starts</td><td data-l="What"><code>UPDATE desired SET release_id = ?, generation = generation + 1 WHERE target_id = ANY(?)</code>; audit row</td><td data-l="Uses">Primary key</td></tr>
+        <tr><td>Agent long poll</td><td data-l="What"><code>SELECT release_id, generation FROM desired WHERE target_id = ? AND generation > :since</code></td><td data-l="Uses">Primary key; agents ignore older generations</td></tr>
+        <tr><td>Agent report</td><td data-l="What">Upsert <code>actual</code> for the host</td><td data-l="Uses">Primary key; overwritten often</td></tr>
+        <tr><td>Bake gate</td><td data-l="What">Workflow timer; canary analysis compares the new and old versions' metrics; pass → next wave, fail → rollback</td><td data-l="Uses">Metrics system; the workflow's history</td></tr>
+        <tr><td>Rollback</td><td data-l="What">Set <code>desired</code> back to the last good release for every target touched</td><td data-l="Uses">Previous image is still cached on hosts</td></tr>
+        <tr><td><code>GET …/versions</code></td><td data-l="What">Join <code>desired</code> and <code>actual</code> by service: versions, stragglers, unhealthy hosts</td><td data-l="Uses">Index on <code>actual</code> by service, if needed</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 50,000 hosts reporting every 30 seconds is ~1,700 small updates a second to <code>actual</code>: fine for one database, or split per region.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: a deploy API, a workflow that goes through the waves, a store of desired versions, an agent on every machine, and an image registry. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A deployment API, a workflow that walks the waves, a desired-state store, an agent on every host, and an artifact registry.</p>
 
-    <h3 id="v1-start">8.1 Starting a deployment</h3>
+    <h3 id="v1-start">9.1 Starting a deployment</h3>
     <div id="sc-start"></div>
     <p>The API checks permissions and approvals, records the release and the plan, and starts a workflow for this deployment. Only one active deployment per service at a time (a lease, Module 21), so two engineers can't fight over the same fleet.</p>
 
-    <h3 id="v1-converge">8.2 Hosts converge</h3>
+    <h3 id="v1-converge">9.2 Hosts converge</h3>
     <div id="sc-converge"></div>
     <p>The control plane never pushes commands into hosts. It writes desired state; each host's agent (or the cluster's own controller in Kubernetes) watches it, pulls the artifact, drains, switches and reports. Repeating that is harmless: it's reconciliation, not a script.</p>
 
-    <h3 id="v1-see">8.3 What's running where</h3>
+    <h3 id="v1-see">9.3 What's running where</h3>
     <p>Agents report actual state; the API joins desired and actual per service so anyone can see versions, stragglers and failures.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>every target at once (9.1) · how we know a release is bad (9.2) · what if the deploy system is down (9.3) · a terabyte of images per rollout (9.4) · configuration pushes (9.5) · a crash mid-rollout (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>every target at once (10.1) · how we know a release is bad (10.2) · what if the deploy system is down (10.3) · a terabyte of images per rollout (10.4) · configuration pushes (10.5) · a crash mid-rollout (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-waves">9.1 Waves and blast radius <span class="tgt">blast radius</span></h3>
+    <h3 id="dd-waves">10.1 Waves and blast radius <span class="tgt">blast radius</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Roll out in waves that follow the boundaries outages follow: one test machine (the <em>canary</em>), then one zone, then the rest of one region, then a few regions, then everywhere. Wait (<em>bake</em>) between waves and never replace more than a third of a region at once. A bad release is caught while it's small.</div>
     <div id="sc-waves"></div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3711,7 +3816,8 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
       </tbody>
     </table>
 
-    <h3 id="dd-detect">9.2 Knowing a release is bad <span class="tgt">blast radius · rollback in 5 minutes</span></h3>
+    <h3 id="dd-detect">10.2 Knowing a release is bad <span class="tgt">blast radius · rollback in 5 minutes</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A person watching dashboards misses things, and fleet-wide alarms miss a bug on 1% of machines. So compare the new version's machines with old-version machines handling the same traffic at the same time, and use a statistical test to decide. Roll back automatically if they clearly differ. Rolling back is just setting the desired version back.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3722,14 +3828,16 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
     </table>
     <p>Rollback means setting desired state back to the last good release: agents converge exactly as they do for a deploy, and the previous artifact is still cached on every host, so it takes minutes.</p>
 
-    <h3 id="dd-static">9.3 The deploy system can fail; services can't <span class="tgt">static stability</span></h3>
+    <h3 id="dd-static">10.3 The deploy system can fail; services can't <span class="tgt">static stability</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The deploy system decides; the machines run. If the deploy system is down, machines keep running their current version and services carry on. This is <em>static stability</em>: the control plane is never on the path of user requests.</div>
     <ul>
       <li><strong>Control plane vs data plane:</strong> the deployment system decides; hosts and clusters run. If the control plane is down, agents keep the last desired state and services carry on (AWS calls this static stability).</li>
       <li>Agents cache desired state and the current and previous artifacts locally.</li>
       <li>Regional control planes, so a fault in one region's deploy tooling doesn't affect others.</li>
     </ul>
 
-    <h3 id="dd-artifacts">9.4 Getting a terabyte of images to the fleet <span class="tgt">rollout speed</span></h3>
+    <h3 id="dd-artifacts">10.4 Getting a terabyte of images to the fleet <span class="tgt">rollout speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A big rollout could pull a terabyte of images from one place. So images are split into layers and machines download only the layers they lack, from regional copies, sharing pieces with each other (peer-to-peer), and starting while the previous wave is baking.</div>
     <ul>
       <li><strong>Content-addressed layers:</strong> hosts download only layers they don't have, so a small code change moves a small layer.</li>
       <li><strong>Regional registry mirrors</strong> and a cache per cluster.</li>
@@ -3737,17 +3845,21 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
       <li><strong>Pre-fetch</strong> the next wave's artifact during the current wave's bake.</li>
     </ul>
 
-    <h3 id="dd-config">9.5 Configuration is a deployment too <span class="tgt">blast radius</span></h3>
+    <h3 id="dd-config">10.5 Configuration is a deployment too <span class="tgt">blast radius</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Settings and feature flags can break everything as fast as code, and they're often pushed everywhere in seconds. Send them through the same waves, check them before the first wave, and keep an emergency path that's faster but still staged.</div>
     <p>Flags, limits, firewall rules and routing tables can break everything as fast as code, and they're often pushed globally in seconds. Send them through the same staged waves, validate them before the first wave (schema, limits, a dry run), and keep an emergency path that is still staged, just faster. Cloudflare's 2019 outage and CrowdStrike's 2024 outage were both global pushes of content rather than code (Modules 24 and 27). Feature flags then separate <em>deploying</em> code from <em>releasing</em> behaviour to users.</p>
 
-    <h3 id="dd-durable">9.6 A rollout that survives crashes <span class="tgt">exact</span></h3>
+    <h3 id="dd-durable">10.6 A rollout that survives crashes <span class="tgt">exact</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A rollout lasts hours, and the program running it will restart at some point. Run it as a durable workflow that records each wave's progress, so a restart carries on at the right wave. Desired state has a version number so machines ignore outdated instructions.</div>
     <p>A rollout lasts hours and touches thousands of hosts; the orchestrator will restart in the middle of some of them. Run each deployment as a <strong>durable workflow</strong> (Module 22): every wave's progress is recorded, so a restart resumes at the right wave instead of starting over or skipping one. Desired state carries a <strong>generation</strong> number so agents ignore stale instructions.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One release through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Rolling back isn't safe: the new version changed the database.</summary><p class="ans">That's why schema changes go expand-and-contract in separate releases: the new code works with the old schema and vice versa, so rollback stays safe. When a change truly can't be undone, roll forward with a fix through the fast path.</p></details>
       <details><summary>How do you deploy the deployment system?</summary><p class="ans">With a separate, simpler pipeline (or an older stable version of itself), staged by region, and with the data plane unaffected if it breaks. Never let it be the only way to fix itself.</p></details>
@@ -3760,7 +3872,8 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what engineers and users see, how it's detected, and what limits the damage. The rule throughout is that a failing deploy system freezes deploys but never stops services.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3774,7 +3887,8 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Slower, staged rollouts with bakes, in exchange for small blast radius.</li>
@@ -3790,18 +3904,18 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
         <table><tbody>
           <tr><td>0–5</td><td>Frame: fleet, deploy rate, rollback, config</td></tr>
           <tr><td>5–10</td><td>Must do, how well, the artifact and detection numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>15–25</td><td>First version: deploy → desired state → agents converge</td></tr>
-          <tr><td>25–50</td><td>Deep dives: waves (9.1), detection (9.2), static stability (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: waves (10.1), detection (10.2), static stability (10.3)</td></tr>
           <tr><td>50–60</td><td>Config or artifacts, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including approvals and stateful services</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: unsafe rollbacks, deploying the deployer, mobile</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3825,7 +3939,8 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Push a bad release in the lab, once to everywhere and once in waves with canary analysis, and compare how many users it reached. Then test yourself with the quiz.</div>
     <p><strong>Blast-radius simulator.</strong> One region's rollout. Pick a strategy and a bug, and watch the share of the fleet running the new version (green) and the errors users get (red). Detection needs a few minutes of data; rolling back takes 5 minutes.</p>
     <div class="card widget" id="dp">
       <div class="ctl"><label>Strategy</label><span class="seg" id="dp-s"></span></div>
@@ -3868,6 +3983,75 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
         <tr><td><a href="https://kubernetes.io/docs/concepts/workloads/controllers/deployment/" target="_blank" rel="noopener">Kubernetes Deployments</a></td><td>Desired state and rolling updates inside a cluster.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-strategies">15.1 Release strategies: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Strategy</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Recreate</strong></td><td data-l="How">Stop old, start new.</td><td data-l="Strengths">Simple.</td><td data-l="Weaknesses">Downtime.</td></tr>
+        <tr><td><strong>Rolling update</strong></td><td data-l="How">Replace a few instances at a time (Kubernetes' default).</td><td data-l="Strengths">No downtime, no extra capacity.</td><td data-l="Weaknesses">Old and new run together; slow rollback.</td></tr>
+        <tr><td><strong>Blue/green</strong></td><td data-l="How">Start a full new copy, switch traffic at once.</td><td data-l="Strengths">Instant switch and rollback.</td><td data-l="Weaknesses">Double capacity; the switch exposes everyone at once.</td></tr>
+        <tr><td><strong>Canary</strong></td><td data-l="How">Send a small share of traffic to the new version, compare, grow.</td><td data-l="Strengths">Small blast radius; measurable.</td><td data-l="Weaknesses">Needs good metrics and analysis.</td></tr>
+        <tr><td><strong>Staged waves</strong> (cells, zones, regions)</td><td data-l="How">Canary, then one failure domain at a time.</td><td data-l="Strengths">Matches how systems fail.</td><td data-l="Weaknesses">A day to reach everywhere.</td></tr>
+        <tr><td><strong>Feature flags / dark launch</strong></td><td data-l="How">Ship code turned off; enable for some users.</td><td data-l="Strengths">Separates deploy from release.</td><td data-l="Weaknesses">Flags are config: they need staging too.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-companies">15.2 How companies deploy</h3>
+    <ul>
+      <li><strong>Amazon</strong> (Builders' Library): one-box, then one zone, then waves of regions, with bake times and automatic rollback on alarms; deployments run only in time windows that exclude nights, holidays and weekends, when on-call engineers take longer to respond.</li>
+      <li><strong>Google</strong> (SRE workbook): canaries compared with a control group, avoiding the trap of comparing against the whole fleet.</li>
+      <li><strong>Netflix and Google</strong> built <strong>Spinnaker</strong> and <strong>Kayenta</strong>, which compares canary and baseline metrics with a statistical test (Mann-Whitney U) and produces a score.</li>
+      <li><strong>Facebook</strong> described moving from pushing its front end three times a day to a quasi-continuous release system for web and mobile.</li>
+      <li><strong>Kubernetes ecosystem:</strong> Argo CD (GitOps: desired state in Git), Argo Rollouts and Flagger (progressive delivery with metric analysis).</li>
+    </ul>
+
+    <h3 id="deeper-incidents">15.3 Lessons from global pushes</h3>
+    <ul>
+      <li><strong>Cloudflare, July 2019:</strong> one new firewall rule with a regular expression that backtracked badly was deployed globally at once and maxed out CPUs on every server; the fix included staged rollouts for rules.</li>
+      <li><strong>CrowdStrike, July 2024:</strong> a content (configuration) update crashed Windows hosts worldwide; the preliminary review committed to a staggered deployment with canaries for that content.</li>
+      <li>The common lesson: anything that changes behaviour, code or data, goes through staged rollout and automatic checks.</li>
+    </ul>
+
+    <h3 id="deeper-supply">15.4 Supply-chain safety</h3>
+    <ul>
+      <li>Deploy by <strong>content digest</strong>, never by a moving tag like <code>latest</code>, so every machine runs exactly the same bytes.</li>
+      <li><strong>SLSA</strong> levels describe build provenance; <strong>Sigstore</strong> signs images, and admission checks refuse unsigned or unverified ones.</li>
+      <li><strong>DORA metrics</strong> (deployment frequency, lead time, change failure rate, time to restore) measure delivery: speed and stability usually improve together.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Canary</td><td data-l="Means">A small first group that gets the new version.</td></tr>
+        <tr><td>Bake time</td><td data-l="Means">How long to watch before the next wave.</td></tr>
+        <tr><td>Blast radius</td><td data-l="Means">How much a bad change can affect before it's stopped.</td></tr>
+        <tr><td>Reconciliation</td><td data-l="Means">Repeatedly moving actual state toward desired state.</td></tr>
+        <tr><td>Static stability</td><td data-l="Means">Keeps working when its control plane is unavailable.</td></tr>
+        <tr><td>GitOps</td><td data-l="Means">Desired state stored in Git and applied automatically.</td></tr>
+        <tr><td>Progressive delivery</td><td data-l="Means">Rollouts that grow only while metrics stay healthy.</td></tr>
+        <tr><td>Content digest</td><td data-l="Means">A hash identifying an image's exact bytes.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://aws.amazon.com/builders-library/automating-safe-hands-off-deployments/" target="_blank" rel="noopener">Automating safe, hands-off deployments</a> and <a href="https://aws.amazon.com/builders-library/going-faster-with-continuous-delivery/" target="_blank" rel="noopener">Going faster with continuous delivery</a> (Amazon)</td><td>Waves and bake times in practice.</td></tr>
+        <tr><td><a href="https://sre.google/workbook/canarying-releases/" target="_blank" rel="noopener">Canarying releases</a> (Google SRE workbook) and <a href="https://github.com/spinnaker/kayenta" target="_blank" rel="noopener">Kayenta</a></td><td>Comparing canary and baseline.</td></tr>
+        <tr><td><a href="https://aws.amazon.com/builders-library/static-stability-using-availability-zones/" target="_blank" rel="noopener">Static stability using Availability Zones</a></td><td>Why the control plane must not be on the request path.</td></tr>
+        <tr><td><a href="https://engineering.fb.com/2017/08/31/web/rapid-release-at-massive-scale/" target="_blank" rel="noopener">Rapid release at massive scale</a> (Facebook, 2017)</td><td>From three pushes a day to continuous.</td></tr>
+        <tr><td><a href="https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/" target="_blank" rel="noopener">Cloudflare outage, July 2019</a> and <a href="https://www.crowdstrike.com/en-us/blog/falcon-content-update-preliminary-post-incident-report/" target="_blank" rel="noopener">CrowdStrike preliminary post-incident review</a></td><td>What global pushes cost.</td></tr>
+        <tr><td><a href="https://argoproj.github.io/rollouts/" target="_blank" rel="noopener">Argo Rollouts</a>, <a href="https://flagger.app/" target="_blank" rel="noopener">Flagger</a> and <a href="https://opengitops.dev/" target="_blank" rel="noopener">OpenGitOps</a></td><td>Progressive delivery on Kubernetes.</td></tr>
+        <tr><td><a href="https://slsa.dev/" target="_blank" rel="noopener">SLSA</a>, <a href="https://www.sigstore.dev/" target="_blank" rel="noopener">Sigstore</a> and <a href="https://dora.dev/guides/dora-metrics-four-keys/" target="_blank" rel="noopener">DORA's four keys</a></td><td>Supply-chain safety and delivery metrics.</td></tr>
+        <tr><td><a href="https://github.com/uber/kraken" target="_blank" rel="noopener">Kraken</a> and <a href="https://d7y.io/" target="_blank" rel="noopener">Dragonfly</a></td><td>Peer-to-peer image distribution.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="27-code-judge.html"><small>Previous design</small>← D27 · Online code judge</a>
       <a class="next" href="29-qa-site.html"><small>Next design</small>D29 · Q&A site →</a>
@@ -3886,7 +4070,7 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-start", {
-    title: "8.1 · Starting a deployment", sub: "<b>Blue</b> = the request, <b>teal</b> = recorded state, <b>green</b> = accepted.",
+    title: "9.1 · Starting a deployment", sub: "<b>Blue</b> = the request, <b>teal</b> = recorded state, <b>green</b> = accepted.",
     nodes: [{ id: "eng", x: 80, y: 120, w: 110, label: "Engineer" }, { id: "api", x: 260, y: 120, w: 130, label: "Deploy API", sub: "auth, approvals" },
       { id: "wf", x: 470, y: 50, w: 150, label: "Workflow", sub: "one per deployment" }, { id: "db", x: 470, y: 190, w: 150, label: "Plans + audit" }],
     edges: [["eng", "api"], ["api", "wf"], ["api", "db"]],
@@ -3899,7 +4083,7 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
     ],
   });
   Viz.scene("#sc-converge", {
-    title: "8.2 · Hosts converge to desired state", sub: "<b>Teal</b> = desired state, <b>blue</b> = downloads, <b>green</b> = reported.",
+    title: "9.2 · Hosts converge to desired state", sub: "<b>Teal</b> = desired state, <b>blue</b> = downloads, <b>green</b> = reported.",
     nodes: [{ id: "wf", x: 80, y: 120, w: 120, label: "Workflow" }, { id: "ds", x: 260, y: 120, w: 130, label: "Desired state", sub: "per target" },
       { id: "ag", x: 450, y: 120, w: 130, label: "Host agents" }, { id: "reg", x: 450, y: 220, w: 130, label: "Registry mirror" }],
     edges: [["wf", "ds"], ["ag", "ds"], ["ag", "reg"]],
@@ -3914,7 +4098,7 @@ agent: POST /v1/hosts/{host}/actual  {release_id, generation, healthy}</code></p
     ],
   });
   Viz.scene("#sc-waves", {
-    title: "9.1 · Staged waves catch a bad release early", sub: "<b>Blue</b> = the new release, <b>red</b> = trouble, <b>green</b> = healthy, <b>teal</b> = rollback.",
+    title: "10.1 · Staged waves catch a bad release early", sub: "<b>Blue</b> = the new release, <b>red</b> = trouble, <b>green</b> = healthy, <b>teal</b> = rollback.",
     nodes: [{ id: "wf", x: 80, y: 140, w: 120, label: "Workflow" }, { id: "c", x: 300, y: 50, w: 160, label: "Canary", sub: "1 host per zone" },
       { id: "z", x: 300, y: 140, w: 160, label: "Zone A", sub: "one third of region" }, { id: "r", x: 300, y: 230, w: 160, label: "Rest of region" },
       { id: "ca", x: 530, y: 50, w: 150, label: "Canary analysis", sub: "new vs old hosts" }],

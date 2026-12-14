@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #qa-lab ol { margin: 10px 0 0; padding-left: 22px; }
   #qa-lab li { margin: 8px 0; }
   #qa-lab .meta { font: .8rem var(--mono); color: var(--ink-3); margin-left: 6px; }
@@ -3534,13 +3535,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3596,6 +3599,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A question-and-answer site like Stack Overflow or Quora: people ask questions, others answer and vote, and the best answers appear first. Three hard parts: ranking answers fairly when some have only a handful of votes; the same question asked in a hundred different wordings; and the fact that almost everyone is reading, mostly arriving from search engines.</div>
     <p><em>"Design a Q&amp;A site: users post questions, write answers, vote, and follow topics. Show the best answers first, and help people find existing answers before they ask again."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3606,6 +3610,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many visitors and posts, how many writes, a personal home feed, rich content, stopping duplicates, reputation and moderation, and search. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How big?</summary><p class="ans">300 M monthly visitors, most of them signed out; 50 M questions with 150 M answers stored.</p><p class="why">Signed-out readers of old questions mean pages can be cached at the CDN.</p></details>
       <details><summary>How many writes?</summary><p class="ans">~100 K new questions, ~300 K answers and ~5 M votes a day.</p><p class="why">Votes are the only frequent write; they need cheap counters, not row locks on hot answers.</p></details>
@@ -3618,15 +3623,17 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: ask a question, seeing similar existing ones first; answer and vote, with the best answers shown first; and a feed of followed topics and people, plus search. Private messages and paid answers are out of scope.</div>
     <ol>
       <li><strong>A user can ask a question</strong> and is shown similar existing questions before posting.</li>
       <li><strong>A user can answer and vote</strong>; each question shows its answers best first.</li>
       <li><strong>A user sees a feed</strong> of questions from topics and people they follow, and can search everything.</li>
     </ol>
-    <p><strong>Not now:</strong> private messaging, paid answers, live sessions, AI-written answers (a follow-up in section 10).</p>
+    <p><strong>Not now:</strong> private messaging, paid answers, live sessions, AI-written answers (a follow-up in section 11).</p>
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Question pages load in 300 ms for visitors anywhere; a good new answer isn't buried under an old one, and vote counts update within seconds; similar questions appear while typing; each person's vote counts once and fraud doesn't earn reputation; and reading keeps working when writing has trouble. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3640,32 +3647,54 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show a surprisingly small system: a few hundred page views a second, 60 votes a second and 400 GB of text. Stack Overflow ran on a handful of servers. Caching does most of the work.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Page views</td><td>~1 B a month ≈ 400 a second on average, a few thousand at peak</td><td>Modest for cached pages <strong>→ so signed-out question pages come from the CDN and a page cache</strong></td></tr>
-        <tr><td>Votes</td><td>5 M a day ≈ 60 a second, bursts on viral answers</td><td><strong>→ so one row per (user, post) for uniqueness, plus a counter updated asynchronously</strong></td></tr>
-        <tr><td>Stored text</td><td>200 M posts × ~2 KB ≈ 400 GB</td><td>Fits one database cluster <strong>→ so we start with one relational primary and read replicas; no sharding on day one</strong></td></tr>
-        <tr><td>Reality check</td><td>Stack Overflow served ~66 M page loads a day in 2016 from 9 web servers and 4 SQL servers in 2 clusters</td><td><strong>→ so caching and a well-indexed database go a very long way</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many page views?</strong></td><td data-l="Working"><ol>
+          <li>~1 billion a month ÷ 2.5 million seconds in a month ≈ <strong>400 a second</strong> on average.</li>
+          <li>A few thousand a second at peak.</li></ol></td>
+          <td data-l="So we"><strong>→ so signed-out pages come from the CDN and a page cache.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many votes?</strong></td><td data-l="Working"><ol>
+          <li>5 million a day ÷ 86,400 seconds ≈ <strong>60 a second</strong>, with bursts on viral answers.</li></ol></td>
+          <td data-l="So we"><strong>→ so one row per (person, post)</strong> for uniqueness, and counters updated in the background.</td></tr>
+        <tr><td data-l="Question"><strong>How much text?</strong></td><td data-l="Working"><ol>
+          <li>200 million posts × ~2 KB each = 400,000,000 KB = <strong>400 GB</strong>.</li></ol></td>
+          <td data-l="So we">Fits one database cluster. <strong>→ so one primary with read copies</strong>; no sharding on day one.</td></tr>
+        <tr><td data-l="Question"><strong>Is that realistic?</strong></td><td data-l="Working"><ol>
+          <li>Stack Overflow published that in 2016 it served ~66 million page loads a day from 9 web servers and 4 SQL servers (in 2 clusters).</li></ol></td>
+          <td data-l="So we"><strong>→ so caching and a well-indexed database go a very long way.</strong></td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> image storage. Images go to blob storage behind the CDN and don't change the design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: <em>users</em> (with reputation points), <em>questions</em>, <em>answers</em>, <em>comments</em>, <em>votes</em> (one per person per post), <em>topics</em> and <em>follows</em>, and <em>duplicate links</em> (this question is the same as that one). Section 8 turns them into tables.</div>
     <ul>
       <li><strong>User</strong> (with reputation), <strong>Question</strong>, <strong>Answer</strong>, <strong>Comment</strong>.</li>
       <li><strong>Vote</strong>: one per user per post.</li>
       <li><strong>Topic</strong> and <strong>Follow</strong>.</li>
       <li><strong>Duplicate link</strong>: question A is a duplicate of question B.</li>
     </ul>
-    <pre class="schema">questions   question_id, author_id, title, body, topic_ids[], score, answer_count, accepted_answer_id, duplicate_of, created_at
-answers     answer_id, question_id (index), author_id, body, up, down, rank_score, created_at
-votes       user_id, post_id, value (+1 | -1), created_at     PRIMARY KEY (user_id, post_id)
-follows     user_id, target_type (topic | user), target_id
-reputation  user_id, points                                    (derived from votes, recomputable)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Calls to ask, find similar questions while typing, read a question with its answers best first, answer, vote, read the feed and search. Voting uses PUT with the final value (+1, −1 or 0), so sending it twice changes nothing.</div>
     <pre><code>POST /v1/questions             {title, body, topics}   Idempotency-Key: …   → {question_id, url}
 GET  /v1/questions/similar?title=…                     → [{question_id, title, answer_count}]   (while typing)
 GET  /v1/questions/{id}?answers_sort=best&amp;cursor=…   → {question, answers: [...], next_cursor}
@@ -3674,27 +3703,99 @@ PUT  /v1/posts/{id}/vote       {value: 1 | -1 | 0}     → {up, down}       (PUT
 GET  /v1/feed?cursor=…                                 → [{question summary}]
 GET  /v1/search?q=…&amp;cursor=…                          → [{question summary, matched answer snippet}]</code></pre>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Everything fits in one relational database with read copies: the votes table, with one row per person per post, guarantees each vote counts once. Counts and ranking scores are stored on the answer and updated in the background. A search index and a vector index sit beside it for search and duplicate detection.</div>
+    <p><strong>Which stores?</strong> PostgreSQL (one primary, read replicas) for users, posts, votes and follows. Redis for page fragments, feeds and counters in flight. A search index (Elasticsearch or OpenSearch) and a vector index for similar questions, both fed from change events. Blob storage for images.</p>
+    <pre><code>CREATE TABLE questions (
+  question_id         BIGINT       PRIMARY KEY,
+  author_id           BIGINT       NOT NULL,
+  title               VARCHAR(300) NOT NULL,
+  body                TEXT         NOT NULL,     -- Markdown
+  score               INTEGER      NOT NULL,
+  answer_count        INTEGER      NOT NULL,
+  accepted_answer_id  BIGINT,
+  duplicate_of        BIGINT,                    -- set when merged
+  created_at          TIMESTAMPTZ  NOT NULL,
+  last_activity_at    TIMESTAMPTZ  NOT NULL
+);
+
+CREATE TABLE question_topics (
+  question_id  BIGINT NOT NULL,
+  topic_id     BIGINT NOT NULL,
+  PRIMARY KEY (topic_id, question_id)
+);
+
+CREATE TABLE answers (
+  answer_id    BIGINT      PRIMARY KEY,
+  question_id  BIGINT      NOT NULL,
+  author_id    BIGINT      NOT NULL,
+  body         TEXT        NOT NULL,
+  up           INTEGER     NOT NULL,
+  down         INTEGER     NOT NULL,
+  rank_score   REAL        NOT NULL,           -- Wilson lower bound + boosts
+  created_at   TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX answers_best ON answers (question_id, rank_score DESC);
+
+CREATE TABLE votes (
+  user_id     BIGINT      NOT NULL,
+  post_id     BIGINT      NOT NULL,
+  value       SMALLINT    NOT NULL,            -- +1 or −1
+  created_at  TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (user_id, post_id)
+);
+CREATE INDEX votes_by_post ON votes (post_id);
+
+CREATE TABLE follows (
+  user_id      BIGINT   NOT NULL,
+  target_type  SMALLINT NOT NULL,              -- 1 topic, 2 user
+  target_id    BIGINT   NOT NULL,
+  PRIMARY KEY (user_id, target_type, target_id)
+);
+
+CREATE TABLE reputation (
+  user_id  BIGINT  PRIMARY KEY,
+  points   INTEGER NOT NULL                    -- derived from votes; recomputable
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET …/questions/similar?title=…</code></td><td data-l="What">Keyword search on titles plus nearest neighbours of the title's embedding; re-rank; top 5</td><td data-l="Uses">Search index + vector index</td></tr>
+        <tr><td><code>GET /v1/questions/{id}</code></td><td data-l="What">Signed out: CDN. Otherwise the question by key, then <code>SELECT … FROM answers WHERE question_id = ? ORDER BY rank_score DESC LIMIT 30</code></td><td data-l="Uses"><code>answers_best</code></td></tr>
+        <tr><td><code>PUT …/vote</code></td><td data-l="What"><code>INSERT INTO votes … ON CONFLICT (user_id, post_id) DO UPDATE SET value = ?</code> (or <code>DELETE</code> for 0); emit an event</td><td data-l="Uses">Primary key: one vote each</td></tr>
+        <tr><td>Counter worker</td><td data-l="What">Every second or two, per post: apply the summed changes to <code>up</code>/<code>down</code>, recompute <code>rank_score</code>, update <code>reputation</code></td><td data-l="Uses">Batched writes</td></tr>
+        <tr><td><code>GET /v1/feed</code></td><td data-l="What">For each followed topic, its cached recent/top list (from <code>question_topics</code>); merge, rank, cache a few minutes</td><td data-l="Uses">Primary key on <code>(topic_id, question_id)</code></td></tr>
+        <tr><td>Merge a duplicate</td><td data-l="What"><code>UPDATE questions SET duplicate_of = ?</code>; the page redirects to the original</td><td data-l="Uses">Primary key</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 150 million answers × ~2 KB plus 50 million questions ≈ 400 GB; votes at ~5 million a day × ~30 bytes is ~55 GB a year. One well-provisioned database cluster with replicas handles it.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: web servers, one database with read copies, Redis for caching, a CDN and blob storage for images. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Stateless web servers, one relational database with replicas, Redis for caching, a CDN, and blob storage for images.</p>
 
-    <h3 id="v1-ask">8.1 Asking (with duplicate suggestions)</h3>
+    <h3 id="v1-ask">9.1 Asking (with duplicate suggestions)</h3>
     <div id="sc-ask"></div>
     <p>As the title is typed, the client asks for similar questions (first version: full-text search on titles). On submit, one insert, then an event so search, feeds and notifications update asynchronously.</p>
 
-    <h3 id="v1-read">8.2 Reading a question</h3>
+    <h3 id="v1-read">9.2 Reading a question</h3>
     <div id="sc-read"></div>
     <p>A signed-out visitor gets the whole rendered page from the CDN or the page cache. Signed-in users get the same cached page plus a small personal layer (their votes, follow state) fetched separately.</p>
 
-    <h3 id="v1-vote">8.3 Voting</h3>
+    <h3 id="v1-vote">9.3 Voting</h3>
     <p>Upsert the vote row keyed by (user, post): repeating a vote changes nothing, and switching from up to down is a single update. Counts on the answer are updated from that change.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>ranking answers fairly (9.1) · real duplicate detection (9.2) · hot answers' counters (9.3) · the personalised feed (9.4) · keeping caches fresh after edits and votes (9.5) · spam and vote fraud (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>ranking answers fairly (10.1) · real duplicate detection (10.2) · hot answers' counters (10.3) · the personalised feed (10.4) · keeping caches fresh after edits and votes (10.5) · spam and vote fraud (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-rank">9.1 Ranking answers fairly <span class="tgt">fair ranking</span></h3>
+    <h3 id="dd-rank">10.1 Ranking answers fairly <span class="tgt">fair ranking</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Net votes favour the oldest answer; the upvote share makes one vote out of one look perfect. The fix is the <em>Wilson score</em>: “given these votes, what's the lowest the true approval could reasonably be?” An answer with 3 of 3 gets a cautious score; 90 of 100 gets a confident one. It's computed when votes change and stored, so reading is a simple sort.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3705,7 +3806,8 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
     </table>
     <p>Compute <code>rank_score</code> when votes change (asynchronously) and store it, so reading a question is a simple indexed sort.</p>
 
-    <h3 id="dd-dup">9.2 Finding duplicate questions <span class="tgt">suggestions under 300 ms</span></h3>
+    <h3 id="dd-dup">10.2 Finding duplicate questions <span class="tgt">suggestions under 300 ms</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Searching for the same words misses “reverse a list” vs “flip an array”. Turning each title into an <em>embedding</em> (a list of numbers where similar meanings sit close together) finds those. Combine both, re-rank with a model trained on duplicates people already merged, and show the top five while the person types.</div>
     <ul>
       <li><strong>Keyword search</strong> on titles catches same-word duplicates but misses "How do I reverse a list?" vs "Flip the order of an array".</li>
       <li><strong>Embeddings</strong> (Module 29): turn each question title into a vector; nearby vectors mean similar meaning. A nearest-neighbour index returns candidates as the user types.</li>
@@ -3713,17 +3815,20 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
       <li>When the community closes a question as a duplicate, redirect it to the original and fold its answers in, so search engines and links lead to one complete page.</li>
     </ul>
 
-    <h3 id="dd-votes">9.3 Votes on a hot answer <span class="tgt">votes counted once</span></h3>
+    <h3 id="dd-votes">10.3 Votes on a hot answer <span class="tgt">votes counted once</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The votes table is the record and guarantees one vote per person per post. Counts are worked out from it: a background worker adds up votes every second or two, so a viral answer's thousand votes a minute become a few dozen writes. Reputation is computed the same way and can be recomputed after fraud is removed.</div>
     <ul>
       <li>The <code>votes</code> table, with its primary key on (user, post), is the truth: uniqueness comes from the database.</li>
       <li>Counters are derived: a vote event goes on a queue; a worker batches increments per post every second or two (Module 18) and recomputes <code>rank_score</code>. A viral answer's thousand votes a minute become a few dozen writes.</li>
       <li>Reputation is derived the same way, and can be recomputed from the votes table after fraud is removed.</li>
     </ul>
 
-    <h3 id="dd-feed">9.4 The personalised feed <span class="tgt">reads keep working</span></h3>
+    <h3 id="dd-feed">10.4 The personalised feed <span class="tgt">reads keep working</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Questions stay useful for years and topics have millions of followers, so copying each new question into every follower's feed would waste effort. Instead, build the feed when it's opened from each followed topic's cached list, rank it, and keep it for a few minutes.</div>
     <p>Unlike a social feed, questions stay relevant for years and topics have millions of followers, so fan-out on write is wasteful. Build the feed <strong>on read</strong>: take recent and top questions from the user's followed topics (each topic's list precomputed and cached), merge, rank by a model (topic affinity, answer quality, freshness), and cache the result for a few minutes. Design D06 explains the push vs pull trade-off.</p>
 
-    <h3 id="dd-cache">9.5 Caching pages that change <span class="tgt">question pages under 300 ms</span></h3>
+    <h3 id="dd-cache">10.5 Caching pages that change <span class="tgt">question pages under 300 ms</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Signed-out visitors get whole pages from the CDN, kept for a minute and refreshed in the background. Edits and new answers clear the page's cached copy. Vote counts may be slightly behind on purpose: nobody needs them exact.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3733,14 +3838,17 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
       </tbody>
     </table>
 
-    <h3 id="dd-abuse">9.6 Spam, abuse and vote fraud <span class="tgt">security</span></h3>
+    <h3 id="dd-abuse">10.6 Spam, abuse and vote fraud <span class="tgt">security</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> New accounts' posts go through a spam model and rate limits, and doubtful ones wait for review. Groups of accounts that mostly vote for one person are found offline; their votes are reversed and reputation recalculated. Trusted users get moderation powers, which spreads the work.</div>
     <p>New posts from new accounts go through a spam classifier and rate limits; low-confidence posts wait in a review queue. Vote fraud (sock-puppet accounts, voting rings) is detected offline by looking for accounts that vote mostly for one person, then those votes are reversed and reputation recomputed. Users unlock moderation abilities as reputation grows, which spreads the review work.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A question, an answer and a vote through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Show an AI-generated answer at the top.</summary><p class="ans">Generate it with retrieval over the site's own answers (Module 29), label it clearly, cite the answers it used, and rank human answers by their own scores. Cache it per question; regenerate when answers change. Watch quality and the incentive for humans to keep writing.</p></details>
       <details><summary>A question goes viral from a news story.</summary><p class="ans">The CDN absorbs the reads. Votes and answers burst on one question: batching keeps counter writes small, and rate limits slow sudden waves of new accounts.</p></details>
@@ -3752,7 +3860,8 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what readers and writers see, how it's detected, and what limits the damage. Cached pages mean reading survives almost anything.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3766,7 +3875,8 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Slightly stale counts and pages for huge cache hit rates.</li>
@@ -3781,18 +3891,18 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
         <table><tbody>
           <tr><td>0–5</td><td>Frame: readers vs writers, votes, duplicates</td></tr>
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns, contract</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema</td></tr>
           <tr><td>15–25</td><td>First version: ask, read, vote</td></tr>
-          <tr><td>25–50</td><td>Deep dives: ranking (9.1), duplicates (9.2), caching (9.5)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: ranking (10.1), duplicates (10.2), caching (10.5)</td></tr>
           <tr><td>50–60</td><td>Votes or feed, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including moderation and SEO</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: AI answers, scaling the database</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3815,7 +3925,8 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Rank the same answers by net votes, by share and by Wilson score in the lab, and see which one a new good answer can climb. Then test yourself with the quiz.</div>
     <p><strong>Answer-ranking lab.</strong> Five answers to one question, with their upvotes and downvotes. Switch the ranking and watch the order change. Then give the newest answer a few more upvotes.</p>
     <div class="card widget" id="qa-lab">
       <div class="ctl"><label>Rank by</label><span class="seg" id="qa-m"></span></div>
@@ -3856,6 +3967,71 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
         <tr><td><a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval" target="_blank" rel="noopener">Binomial proportion confidence interval</a></td><td>The maths behind the Wilson score.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-ranking">15.1 Ranking formulas: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Formula</th><th>Idea</th><th>Good for</th><th>Weakness</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Net votes</strong></td><td data-l="Idea">up − down</td><td data-l="Good for">Simple displays.</td><td data-l="Weakness">Old items win forever.</td></tr>
+        <tr><td><strong>Average / ratio</strong></td><td data-l="Idea">up ÷ total</td><td data-l="Good for">Large samples.</td><td data-l="Weakness">1 of 1 beats 95 of 100.</td></tr>
+        <tr><td><strong>Wilson lower bound</strong></td><td data-l="Idea">Pessimistic estimate of the true share.</td><td data-l="Good for">Answers and comments: “best”.</td><td data-l="Weakness">Ignores age.</td></tr>
+        <tr><td><strong>Bayesian average</strong></td><td data-l="Idea">Blend an item's average with a prior (as if it had k average votes).</td><td data-l="Good for">Star ratings.</td><td data-l="Weakness">Choosing the prior.</td></tr>
+        <tr><td><strong>Time-decayed “hot”</strong></td><td data-l="Idea">Votes on a log scale plus a bonus for recency (Reddit's open-source formula).</td><td data-l="Good for">Front pages.</td><td data-l="Weakness">Not for evergreen content.</td></tr>
+        <tr><td><strong>Learned ranking</strong></td><td data-l="Idea">A model using votes, author history, text quality and engagement.</td><td data-l="Good for">Large sites with data.</td><td data-l="Weakness">Harder to explain; needs evaluation.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-dups">15.2 Finding near-duplicates</h3>
+    <ul>
+      <li><strong>MinHash + locality-sensitive hashing</strong> finds pages that share most of their words, fast, at web scale.</li>
+      <li><strong>Sentence embeddings</strong> (Sentence-BERT, 2019) map sentences with the same meaning close together; an approximate nearest-neighbour index (HNSW, as in FAISS or pgvector) searches millions in milliseconds.</li>
+      <li><strong>Supervised re-ranking</strong> on labelled pairs: Quora released a dataset of 400,000+ question pairs marked duplicate or not, which became a Kaggle competition.</li>
+      <li>Thresholds trade precision against recall: suggesting a wrong duplicate annoys, missing a right one splits answers.</li>
+    </ul>
+
+    <h3 id="deeper-so">15.3 How Stack Overflow ran</h3>
+    <ul>
+      <li>Nick Craver's 2016 posts describe a deliberately small footprint: a handful of web servers, SQL Server clusters with lots of memory, Redis, Elasticsearch, and heavy caching at several levels.</li>
+      <li>The lesson: scale up a well-tuned database and cache aggressively before reaching for sharding and microservices.</li>
+      <li>Reputation unlocks privileges (editing, closing, moderating), spreading moderation across the community.</li>
+    </ul>
+
+    <h3 id="deeper-trust">15.4 Trust and safety</h3>
+    <ul>
+      <li><strong>Vote fraud:</strong> serial voting (one person voting many posts by one author) and sock-puppet rings are detected from the vote graph and reversed in scheduled jobs.</li>
+      <li><strong>Spam:</strong> classifiers on new accounts' posts, rate limits, link checks, and review queues.</li>
+      <li><strong>AI-written content</strong> raised new moderation questions; several Q&amp;A communities set policies on it.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Wilson score</td><td data-l="Means">The lower bound of a confidence interval on the upvote share.</td></tr>
+        <tr><td>Bayesian average</td><td data-l="Means">An average pulled toward a prior when there are few ratings.</td></tr>
+        <tr><td>Embedding</td><td data-l="Means">A vector representing meaning; similar texts are close.</td></tr>
+        <tr><td>ANN / HNSW</td><td data-l="Means">Approximate nearest-neighbour search, and a popular graph index for it.</td></tr>
+        <tr><td>MinHash / LSH</td><td data-l="Means">Hashing that makes similar sets likely to collide.</td></tr>
+        <tr><td>Stale-while-revalidate</td><td data-l="Means">Serve the cached copy while fetching a fresh one.</td></tr>
+        <tr><td>Serial voting</td><td data-l="Means">One user voting many posts by the same person.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.evanmiller.org/how-not-to-sort-by-average-rating.html" target="_blank" rel="noopener">How not to sort by average rating</a> (Evan Miller)</td><td>The Wilson score explained.</td></tr>
+        <tr><td><a href="https://nickcraver.com/blog/2016/02/17/stack-overflow-the-architecture-2016-edition/" target="_blank" rel="noopener">Stack Overflow: the architecture, 2016 edition</a></td><td>A big site on few servers.</td></tr>
+        <tr><td><a href="https://github.com/reddit-archive/reddit" target="_blank" rel="noopener">Reddit's archived source code</a></td><td>The “hot” and “best” sorts, in code.</td></tr>
+        <tr><td><a href="https://www.kaggle.com/c/quora-question-pairs" target="_blank" rel="noopener">Quora Question Pairs</a> (Kaggle)</td><td>Duplicate detection as a dataset.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1908.10084" target="_blank" rel="noopener">Sentence-BERT</a> and <a href="https://arxiv.org/abs/1603.09320" target="_blank" rel="noopener">HNSW</a></td><td>Meaning-based similarity and its index.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/MinHash" target="_blank" rel="noopener">MinHash</a> and <a href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval" target="_blank" rel="noopener">binomial confidence intervals</a></td><td>The maths underneath.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="28-deployment-system.html"><small>Previous design</small>← D28 · Deployment system</a>
       <a class="next" href="30-data-platform.html"><small>Next design</small>D30 · Data platform →</a>
@@ -3874,7 +4050,7 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-ask", {
-    title: "8.1 · Asking, with duplicates suggested first", sub: "<b>Blue</b> = requests, <b>green</b> = answers, <b>teal</b> = events.",
+    title: "9.1 · Asking, with duplicates suggested first", sub: "<b>Blue</b> = requests, <b>green</b> = answers, <b>teal</b> = events.",
     nodes: [{ id: "u", x: 70, y: 120, w: 100, label: "Asker" }, { id: "api", x: 240, y: 120, w: 110, label: "API" },
       { id: "sim", x: 440, y: 40, w: 150, label: "Similar search" }, { id: "db", x: 440, y: 130, w: 150, label: "Database" }, { id: "ev", x: 440, y: 215, w: 150, label: "Events", sub: "search, feeds, alerts" }],
     edges: [["u", "api"], ["api", "sim"], ["api", "db"], ["api", "ev"]],
@@ -3887,7 +4063,7 @@ GET  /v1/search?q=…&amp;cursor=…                          → [{question sum
     ],
   });
   Viz.scene("#sc-read", {
-    title: "8.2 · Reading a question", sub: "<b>Blue</b> = requests, <b>green</b> = served from cache.",
+    title: "9.2 · Reading a question", sub: "<b>Blue</b> = requests, <b>green</b> = served from cache.",
     nodes: [{ id: "v", x: 70, y: 110, w: 122, label: "Visitor", sub: "from a search engine" }, { id: "cdn", x: 260, y: 110, w: 120, label: "CDN edge" },
       { id: "web", x: 440, y: 50, w: 130, label: "Web servers" }, { id: "db", x: 440, y: 180, w: 130, label: "DB replicas" }],
     edges: [["v", "cdn"], ["cdn", "web"], ["web", "db"]],
