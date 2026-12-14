@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .cs .row { display: grid; grid-template-columns: minmax(170px, 220px) 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; font-size: .88rem; }
   .cs .row input { width: 100%; }
   .cs .row output { font: .86rem var(--mono); text-align: right; }
@@ -3538,13 +3539,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3600,6 +3603,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A serverless platform like AWS Lambda: customers upload small programs (<em>functions</em>) that run when a request or event arrives, scale up and down by themselves, and cost money only while running. Three hard parts: <em>cold starts</em> (after a quiet spell, the first request waits while a fresh sandbox starts); strangers' code shares the same machines; and millions of functions sit idle until one suddenly needs 1,000 copies.</div>
     <p><em>"Design a serverless compute platform: customers deploy functions that run on requests or events, scale automatically, and pay only while their code runs."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3610,6 +3614,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how much traffic, what a function can be, how it's triggered, how many requests one copy handles at once, and isolation. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How much traffic?</summary><p class="ans">1 million deployed functions, 2 million invocations a second at peak. Median run time 100 ms; maximum 15 minutes.</p><p class="why">By Little's law, 2 M/s × 0.1 s ≈ 200,000 sandboxes busy at any moment, plus idle warm ones.</p></details>
       <details><summary>What can a function be?</summary><p class="ans">Code for a supported runtime (Node.js, Python, Java, Go…), or a container image, with 128 MB to 10 GB of memory.</p><p class="why">CPU is handed out in proportion to memory, so memory is the unit of packing.</p></details>
@@ -3620,6 +3625,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Four jobs: deploy a version of a function; run it, on request or from events, each run in an isolated sandbox; scale from zero to the account's limit and back; and record logs, metrics and billing per millisecond. Long-running services and GPUs are out of scope.</div>
     <ol>
       <li><strong>Deploy</strong> a function version (code, runtime, memory, timeout, environment).</li>
       <li><strong>Invoke</strong> it synchronously or from events, running each invocation in an isolated sandbox.</li>
@@ -3630,6 +3636,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Under 10 ms of platform overhead for a warm call; under 500 ms for the platform's part of a cold start; no data or resources leaking between customers; events never lost (retried, then set aside); and 1,000 more copies of one function within about 10 seconds. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3643,19 +3650,47 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show about 200,000 sandboxes busy at any moment, about 1,000 machines' worth of memory, and that a plain container isolates too weakly while a normal virtual machine starts too slowly. Downloading code is a large part of a cold start, so it's cached on machines.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Busy sandboxes</td><td>2 M/s × 0.1 s ≈ 200,000, average size 512 MB ≈ 100 TB of memory busy; with warm idle sandboxes roughly double</td><td><strong>→ so ~1,000 hosts with 256 GB each, packed by memory</strong></td></tr>
-        <tr><td>Sandbox overhead</td><td>A container on a shared kernel costs little but isolates weakly; a full VM isolates well but takes seconds and hundreds of MB</td><td><strong>→ so lightweight microVMs: Firecracker reports under 125 ms boot and under 5 MiB of overhead per VM</strong></td></tr>
-        <tr><td>Code to fetch on a cold start</td><td>A 50 MB package at ~1 GB/s from object storage ≈ 50 ms; a 2 GB container image ≈ 2 s</td><td><strong>→ so code is cached on hosts, and large images are loaded lazily in chunks</strong></td></tr>
-        <tr><td>Stored code</td><td>1 M functions × several versions × ~50 MB ≈ 100+ TB</td><td><strong>→ so packages live in object storage, content-addressed (shared layers stored once)</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many sandboxes are busy?</strong></td><td data-l="Working"><ol>
+          <li><em>Little's law</em>: things in progress = arrival rate × time each takes.</li>
+          <li>2,000,000 a second × 0.1 seconds = <strong>200,000 busy sandboxes</strong>.</li>
+          <li>× 512 MB average = <strong>100 TB of memory</strong>; with idle warm ones, roughly double.</li></ol></td>
+          <td data-l="So we"><strong>→ so ~1,000 hosts with 256 GB each</strong>, packed by memory.</td></tr>
+        <tr><td data-l="Question"><strong>Container or virtual machine?</strong></td><td data-l="Working"><ol>
+          <li>A container on a shared kernel is cheap but isolates weakly.</li>
+          <li>A full VM isolates well but takes seconds and hundreds of MB.</li>
+          <li>Firecracker reports under 125 ms to boot and under 5 MiB of overhead per microVM.</li></ol></td>
+          <td data-l="So we"><strong>→ so lightweight microVMs.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How long does fetching code take?</strong></td><td data-l="Working"><ol>
+          <li>A 50 MB package at ~1 GB a second = <strong>50 ms</strong>.</li>
+          <li>A 2 GB container image = <strong>2 seconds</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so cache code on hosts</strong>, and load large images in chunks as they're needed.</td></tr>
+        <tr><td data-l="Question"><strong>How much code is stored?</strong></td><td data-l="Working"><ol>
+          <li>1 million functions × several versions × ~50 MB = <strong>100+ TB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so packages live in object storage</strong>, named by content so shared layers are stored once.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers. Firecracker figures are from its project page (checked October 2026).</p>
+    <p><strong>What we skip, and why:</strong> the control plane's request rate. Deploys and configuration changes are rare compared with invocations. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>function version</em> (fixed code and settings) and an <em>alias</em> like “prod” pointing to one; a <em>sandbox</em> (a tiny virtual machine running one function for one customer); a <em>host</em> (a machine with hundreds of sandboxes); an <em>invocation</em> (one run); and <em>account limits</em>.</div>
     <ul>
       <li><strong>Function version</strong>: immutable code + configuration. An <strong>alias</strong> (<code>prod</code>) points at a version.</li>
       <li><strong>Sandbox</strong>: a microVM running one function version for one account; idle, busy, or being created.</li>
@@ -3663,14 +3698,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Invocation</strong>: one run, synchronous or from an event.</li>
       <li><strong>Account limits</strong>: maximum concurrency, burst rate, reserved concurrency per function.</li>
     </ul>
-    <pre class="schema">function_version  (account, name, version) → runtime, memory_mb, timeout_s, code_digest, env (encrypted)
-sandbox           id → host, function_version, state (creating | idle | busy), idle_since       (in the worker manager's memory)
-host              id → zone, free_memory, cached code digests, healthy
-invocation        id → function_version, sandbox, start, duration_ms, status       (stream → logs, billing)
-event_queue       per async function: durable queue, attempts, dead-letter destination</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Deploy code to get a version; point an alias at it; call it and wait for the result (429 if over the limit), or send it an event and get 202 straight away (retried twice, then set aside). Inside the sandbox, the runtime asks a local API for the next event, runs the code and posts the result.</div>
     <pre><code>PUT  /v1/functions/{name}              {runtime, memory_mb, timeout_s, code (zip or image digest)} → version
 POST /v1/functions/{name}/aliases/prod  {version}
 POST /v1/functions/{name}:invoke        body → result     (sync; 429 when over the concurrency limit)
@@ -3678,22 +3710,86 @@ POST /v1/functions/{name}:invoke-async  body → 202        (queued; retried twi
 Triggers: HTTP routes, queue and stream subscriptions, schedules
 Inside the sandbox: the runtime fetches the next event from a local runtime API, runs the handler, posts the result</code></pre>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Function versions and settings are rows in a consistent database; the code itself sits in object storage, named by a fingerprint of its content. Which sandboxes exist and which are idle is fast-changing state kept in the worker manager's memory. Invocations stream out to logs and billing.</div>
+    <p><strong>Which stores?</strong> A strongly consistent database (DynamoDB- or Spanner-style) for functions, versions, aliases and limits. Object storage for code, content-addressed. Sandbox and host state lives in the worker manager's and placement service's memory, rebuilt from host agents' reports after a restart. Async events in a durable queue per function. Invocation records stream to logs and billing.</p>
+    <pre><code>CREATE TABLE function_versions (
+  account_id   BIGINT       NOT NULL,
+  name         VARCHAR(140) NOT NULL,
+  version      INTEGER      NOT NULL,
+  runtime      VARCHAR(32)  NOT NULL,    -- nodejs22, python3.13, image
+  memory_mb    INTEGER      NOT NULL,
+  timeout_s    INTEGER      NOT NULL,
+  code_digest  CHAR(71)     NOT NULL,    -- sha256:… in object storage
+  env_cipher   BYTEA,                    -- encrypted environment variables
+  created_at   TIMESTAMPTZ  NOT NULL,
+  PRIMARY KEY (account_id, name, version)
+);
+
+CREATE TABLE aliases (
+  account_id  BIGINT       NOT NULL,
+  name        VARCHAR(140) NOT NULL,
+  alias       VARCHAR(64)  NOT NULL,     -- prod, staging
+  version     INTEGER      NOT NULL,
+  PRIMARY KEY (account_id, name, alias)
+);
+
+CREATE TABLE limits (
+  account_id             BIGINT  PRIMARY KEY,
+  max_concurrency        INTEGER NOT NULL,
+  burst_per_minute       INTEGER NOT NULL
+);
+
+CREATE TABLE reserved_concurrency (
+  account_id  BIGINT       NOT NULL,
+  name        VARCHAR(140) NOT NULL,
+  reserved    INTEGER      NOT NULL,
+  provisioned INTEGER      NOT NULL,     -- kept warm and billed
+  PRIMARY KEY (account_id, name)
+);</code></pre>
+    <pre><code>-- in memory: worker manager (sharded by function version)
+sandboxes  function_version → [ {sandbox_id, host, state: idle | busy, idle_since} ]
+
+-- in memory: placement service
+hosts      host_id → zone, free_memory_mb, cached_digests (bloom filter), healthy
+
+-- stream
+invocation  id, account, function_version, sandbox, start, duration_ms,
+            billed_ms, memory_mb, status, cold_start</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>:invoke</code> (warm)</td><td data-l="What">Front end resolves the alias (cached), checks the account's concurrency counter; worker manager hands out an idle sandbox; the event is sent to it</td><td data-l="Uses">Caches + in-memory sandbox list</td></tr>
+        <tr><td><code>:invoke</code> (cold)</td><td data-l="What">No idle sandbox: placement picks a host with free memory, preferring one with <code>code_digest</code> cached; the host agent restores a snapshot or boots a microVM, fetches code if needed, runs</td><td data-l="Uses">Placement state; object storage on a miss</td></tr>
+        <tr><td><code>:invoke-async</code></td><td data-l="What">Write the event to the function's durable queue; return 202; pollers invoke; after 2 failed retries, move to the dead-letter destination</td><td data-l="Uses">Durable queue</td></tr>
+        <tr><td><code>PUT /v1/functions/{name}</code></td><td data-l="What">Upload code by digest (skip if already stored); insert <code>function_versions</code></td><td data-l="Uses">Content addressing</td></tr>
+        <tr><td>Idle timeout</td><td data-l="What">Worker manager tells the host to stop sandboxes idle for longer than the keep-alive</td><td data-l="Uses">In-memory <code>idle_since</code></td></tr>
+        <tr><td>Billing</td><td data-l="What">Sum <code>billed_ms × memory_mb</code> per account from the invocation stream</td><td data-l="Uses">Stream → warehouse</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 1 million functions × a few versions is a few million small rows; the busy part of the system is in memory, at 2 million invocations a second.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: a front end that checks callers and limits; a worker manager that knows which sandboxes exist and which are free; a placement service that picks a host for a new sandbox; and on each host, an agent that creates tiny VMs and caches code. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A <strong>front end</strong> authenticates calls and enforces limits. A <strong>worker manager</strong> knows, for each function version, which sandboxes exist and which are idle. A <strong>placement service</strong> chooses a host for a new sandbox. On each host, an <strong>agent</strong> creates microVMs and caches code.</p>
 
-    <h3 id="v1-invoke">8.1 Warm and cold invocations</h3>
+    <h3 id="v1-invoke">9.1 Warm and cold invocations</h3>
     <div id="fig-invoke"></div>
 
-    <h3 id="v1-async">8.2 An event-triggered function</h3>
+    <h3 id="v1-async">9.2 An event-triggered function</h3>
     <div id="sc-async"></div>
 
-    <div class="callout warn"><strong>Parked for later</strong>cold starts (9.1) · isolation (9.2) · packing hosts (9.3) · limits and bursts (9.4) · the database behind the functions (9.5).</div>
+    <div class="callout warn"><strong>Parked for later</strong>cold starts (10.1) · isolation (10.2) · packing hosts (10.3) · limits and bursts (10.4) · the database behind the functions (10.5).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-cold">9.1 Making cold starts rare and short <span class="tgt">speed · cost</span></h3>
+    <h3 id="dd-cold">10.1 Making cold starts rare and short <span class="tgt">speed · cost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Keep a finished sandbox idle for a few minutes so the next request reuses it, and make creating one cheap: tiny VMs that boot fast, code cached on hosts, big images loaded piece by piece as needed, and snapshots of a started runtime that are restored instead of booted. Customers who can't accept any cold start pay to keep copies warm.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3702,12 +3798,14 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
         <tr><td class="great">✓ Great</td><td><strong>Reuse idle sandboxes for a few minutes, and make creating one cheap</strong>: microVMs that boot fast, code cached on hosts (and lazily loaded image chunks), <strong>snapshots</strong> of an initialised runtime restored instead of booted, and paid <strong>provisioned concurrency</strong> for functions that can't tolerate any cold start</td><td>Busy functions almost never see a cold start; rarely used ones pay a short one; customers who need a guarantee pay for warm capacity explicitly.</td></tr>
       </tbody>
     </table>
-    <p>The customer controls the rest: a small package, few dependencies, and work done lazily rather than at start-up. The lab in section 13 shows how the keep-alive time trades cold starts against idle memory.</p>
+    <p>The customer controls the rest: a small package, few dependencies, and work done lazily rather than at start-up. The lab in section 14 shows how the keep-alive time trades cold starts against idle memory.</p>
 
-    <h3 id="dd-iso">9.2 Strangers on one machine <span class="tgt">security</span></h3>
+    <h3 id="dd-iso">10.2 Strangers on one machine <span class="tgt">security</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Containers share the machine's kernel, so a kernel bug could let one customer reach another. Each sandbox is a <em>microVM</em> (Firecracker): a tiny virtual machine with hardware isolation that still boots in about 125 ms. Different customers never share a sandbox, and hosts add further walls around each VM.</div>
     <div id="fig-iso"></div>
 
-    <h3 id="dd-pack">9.3 Packing hosts <span class="tgt">cost · reliability</span></h3>
+    <h3 id="dd-pack">10.3 Packing hosts <span class="tgt">cost · reliability</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Pack machines by memory, since CPU and network are given out in proportion to it. Spread each function over many machines and zones, mix customers so their peaks don't coincide, prefer machines that already have the code, and reclaim memory only from idle sandboxes.</div>
     <ul>
       <li><strong>Memory is the unit.</strong> CPU share and network bandwidth are given in proportion to memory, so packing by memory also bounds the rest.</li>
       <li><strong>Spread each function</strong> across many hosts and zones: a host failure then costs a function a few of its sandboxes, not all of them.</li>
@@ -3716,17 +3814,21 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
       <li><strong>Overcommit carefully</strong>: idle sandboxes can be squeezed (memory reclaimed), busy ones can't.</li>
     </ul>
 
-    <h3 id="dd-limits">9.4 Limits and bursts <span class="tgt">fairness</span></h3>
+    <h3 id="dd-limits">10.4 Limits and bursts <span class="tgt">fairness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each account has a limit on copies running at once and on how fast new ones can be added. This protects the platform from a runaway loop and the customer from a surprise bill. A customer can reserve capacity for one function, which also caps it, which is how they protect their own database.</div>
     <p>Each account has a concurrency limit (say 1,000 sandboxes) and a burst rate (how fast new sandboxes may be added). Limits protect the platform from one customer's runaway loop, and protect the customer from a surprise bill. A function can have <strong>reserved concurrency</strong>: guaranteed capacity, and also a cap, which is how a customer stops a function from overwhelming their database. Over the limit, synchronous calls get <code>429</code>; asynchronous events wait in their queue and are retried.</p>
 
-    <h3 id="dd-db">9.5 The database behind the functions <span class="tgt">reliability</span></h3>
+    <h3 id="dd-db">10.5 The database behind the functions <span class="tgt">reliability</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A spike scales a function to 1,000 copies, each opening a database connection, and the customer's database falls over. So recommend a connection pooler, a cap on the function's copies, or an HTTP data API. Functions keep nothing between runs; anything that must last goes to a database or storage.</div>
     <p>A traffic spike scales the function to 1,000 sandboxes, each opening its own database connection: the platform scaled perfectly and the customer's database fell over. Recommend a connection proxy or pooler in front of the database, reserved concurrency as a cap, and short-lived connections or an HTTP data API. Functions are stateless; anything that must survive goes to a database, object storage or a queue, never to the sandbox's disk.</p>
 
-    <h3 id="dd-final">9.6 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.6 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A cold and a warm invocation through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A host dies with 300 busy sandboxes.</summary><p class="ans">Synchronous callers get an error and may retry; async invocations are still in their queue (deleted only on success), so they run again elsewhere. The worker manager drops the host's sandboxes and new ones are created on other hosts.</p></details>
       <details><summary>The worker manager is a single point of failure.</summary><p class="ans">Partition it by function (consistent hashing), with replicas per partition. Its state (which sandboxes exist) can be rebuilt from host agents' reports, so losing a partition costs a burst of cold starts, not data.</p></details>
@@ -3737,7 +3839,8 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what customers see, how it's detected, and what limits the damage. Hosts fail all the time; spreading each function across many of them keeps it running.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3751,7 +3854,8 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>MicroVMs for isolation, accepting more complexity than containers.</li>
@@ -3767,18 +3871,18 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
         <table><tbody>
           <tr><td>0–5</td><td>Frame: traffic, durations, triggers, isolation</td></tr>
           <tr><td>5–10</td><td>Must do, how well, Little's law</td></tr>
-          <tr><td>10–15</td><td>Nouns and contract</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema</td></tr>
           <tr><td>15–25</td><td>First version: warm and cold paths</td></tr>
-          <tr><td>25–50</td><td>Deep dives: cold starts (9.1), isolation (9.2), limits (9.4)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: cold starts (10.1), isolation (10.2), limits (10.4)</td></tr>
           <tr><td>50–60</td><td>Packing or async, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including the concurrency model</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–35</td><td>First working version, sync and async</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.5 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.5 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: host loss, snapshots, billing</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3801,7 +3905,8 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, change how long idle sandboxes are kept and watch the trade-off between cold starts and idle memory. Then test yourself with the quiz.</div>
     <p><strong>The keep-alive lab.</strong> A function gets requests at random. Choose how often, how long each runs and how long the platform keeps an idle sandbox, and see the cold start rate and the memory held idle.</p>
     <div class="card widget cs" id="cs">
       <div class="row"><span>Requests per minute</span><input type="range" id="cs-r" min="0" max="6" step="1" value="2" aria-label="Requests per minute"><output id="cs-ro"></output></div>
@@ -3842,6 +3947,66 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
         <tr><td><a href="https://gvisor.dev/docs/" target="_blank" rel="noopener">gVisor</a></td><td>A different isolation approach: a user-space kernel in front of the host.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-isolation">15.1 Isolation and runtimes: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Approach</th><th>Used by</th><th>Start time</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Containers</strong> (namespaces + cgroups)</td><td data-l="Used by">Knative, OpenFaaS, Cloud Run (with gVisor)</td><td data-l="Start">Hundreds of ms to seconds</td><td data-l="Trade-off">Shared kernel; add gVisor or VMs for strangers.</td></tr>
+        <tr><td><strong>gVisor</strong></td><td data-l="Used by">Google Cloud Run (first generation), App Engine</td><td data-l="Start">Similar to containers</td><td data-l="Trade-off">User-space kernel; system-call overhead.</td></tr>
+        <tr><td><strong>Firecracker microVMs</strong></td><td data-l="Used by">AWS Lambda, Fargate</td><td data-l="Start">~125 ms boot</td><td data-l="Trade-off">Hardware isolation; small memory overhead.</td></tr>
+        <tr><td><strong>V8 isolates</strong></td><td data-l="Used by">Cloudflare Workers</td><td data-l="Start">~5 ms (Cloudflare)</td><td data-l="Trade-off">JavaScript/Wasm only; many tenants in one process with extra defences.</td></tr>
+        <tr><td><strong>WebAssembly runtimes</strong></td><td data-l="Used by">Fastly Compute, wasmtime-based platforms</td><td data-l="Start">Microseconds to ms</td><td data-l="Trade-off">Languages must compile to Wasm.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-coldstart">15.2 Attacking cold starts</h3>
+    <ul>
+      <li><strong>Snapshots</strong>: Lambda SnapStart restores a snapshot of an initialised runtime instead of starting it, cutting start-up for languages with slow initialisation such as Java.</li>
+      <li><strong>Lazy image loading</strong>: AWS's 2023 paper on on-demand container loading describes chunked, deduplicated images (up to 10 GiB) with caches, supporting up to 15,000 new containers a second for a single customer and start-up as low as 50 ms.</li>
+      <li><strong>Prediction</strong>: “Serverless in the wild” (Azure Functions, 2020) found most functions are invoked rarely, with an 8-order-of-magnitude range of rates, and proposed keep-alive policies that learn each function's pattern.</li>
+      <li><strong>Provisioned concurrency</strong>: the customer pays to keep copies warm, trading money for no cold starts.</li>
+    </ul>
+
+    <h3 id="deeper-economics">15.3 The economics</h3>
+    <ul>
+      <li>The Berkeley view on serverless (2019) argued it would become the default cloud programming model, and listed its limits: state, communication between functions, and cold starts.</li>
+      <li>Billing per millisecond × memory makes idle time the provider's cost, so packing and keep-alive decisions decide margins.</li>
+      <li>At steady high load, always-on containers are often cheaper; serverless wins for spiky or low traffic.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.4 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>FaaS</td><td data-l="Means">Function as a service.</td></tr>
+        <tr><td>Cold / warm start</td><td data-l="Means">A run that needs a new sandbox vs one that reuses an idle one.</td></tr>
+        <tr><td>microVM</td><td data-l="Means">A minimal virtual machine built for fast start and small overhead.</td></tr>
+        <tr><td>Keep-alive</td><td data-l="Means">How long an idle sandbox is kept for reuse.</td></tr>
+        <tr><td>Provisioned concurrency</td><td data-l="Means">Copies kept warm in advance, for a fee.</td></tr>
+        <tr><td>Little's law</td><td data-l="Means">Items in a system = arrival rate × time each spends there.</td></tr>
+        <tr><td>Dead-letter queue</td><td data-l="Means">Where events go after retries fail, for inspection.</td></tr>
+        <tr><td>Bin packing</td><td data-l="Means">Fitting items of different sizes onto as few machines as possible.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.5 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener">Firecracker</a> (NSDI 2020)</td><td>Why Lambda uses microVMs.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/atc23/presentation/brooker" target="_blank" rel="noopener">On-demand container loading in AWS Lambda</a> (USENIX ATC 2023)</td><td>Big images, fast starts.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/atc20/presentation/shahrad" target="_blank" rel="noopener">Serverless in the wild</a> (USENIX ATC 2020)</td><td>What real function workloads look like.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1902.03383" target="_blank" rel="noopener">Cloud programming simplified: a Berkeley view on serverless computing</a></td><td>Promise and limits.</td></tr>
+        <tr><td><a href="https://blog.cloudflare.com/cloud-computing-without-containers/" target="_blank" rel="noopener">Cloud computing without containers</a> (Cloudflare)</td><td>V8 isolates instead of VMs.</td></tr>
+        <tr><td><a href="https://docs.aws.amazon.com/lambda/latest/dg/snapstart.html" target="_blank" rel="noopener">Lambda SnapStart</a>, <a href="https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html" target="_blank" rel="noopener">concurrency</a> and <a href="https://docs.aws.amazon.com/lambda/latest/dg/invocation-async.html" target="_blank" rel="noopener">asynchronous invocation</a></td><td>How a product exposes these ideas.</td></tr>
+        <tr><td><a href="https://knative.dev/docs/" target="_blank" rel="noopener">Knative</a> and <a href="https://github.com/openfaas/faas" target="_blank" rel="noopener">OpenFaaS</a></td><td>Open-source serverless on Kubernetes.</td></tr>
+        <tr><td><a href="https://gvisor.dev/docs/" target="_blank" rel="noopener">gVisor</a> and <a href="https://wasmtime.dev/" target="_blank" rel="noopener">Wasmtime</a></td><td>Other isolation approaches.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="41-ad-serving.html"><small>Previous design</small>← D41 · Ad serving</a>
       <a class="next" href="43-calendar.html"><small>Next design</small>D43 · Calendar →</a>
@@ -3884,7 +4049,7 @@ Inside the sandbox: the runtime fetches the next event from a local runtime API,
   }, { label: "Invocation path" });
 
   Viz.scene("#sc-async", {
-    title: "8.2 · A photo upload triggers resize-image", sub: "Asynchronous: the uploader doesn't wait, and the event must not be lost.",
+    title: "9.2 · A photo upload triggers resize-image", sub: "Asynchronous: the uploader doesn't wait, and the event must not be lost.",
     nodes: [{ id: "src", x: 80, y: 130, w: 130, label: "Object store", sub: "photo uploaded", kind: "store" }, { id: "q", x: 270, y: 130, w: 130, label: "Event queue", sub: "per function", kind: "queue" },
       { id: "p", x: 450, y: 130, w: 130, label: "Poller", sub: "invokes", kind: "service" }, { id: "fn", x: 640, y: 130, w: 140, label: "resize-image", sub: "sandboxes", kind: "service" },
       { id: "dlq", x: 450, y: 260, w: 130, label: "Dead letters", sub: "after 3 tries", kind: "queue" }],
