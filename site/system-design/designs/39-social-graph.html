@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .mf .row { display: grid; grid-template-columns: minmax(130px, 170px) 1fr 70px; gap: 10px; align-items: center; margin: 6px 0; font-size: .88rem; }
   .mf .row input { width: 100%; }
   .mf .row output { font: .86rem var(--mono); text-align: right; }
@@ -3536,13 +3537,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3598,6 +3601,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The “who follows whom” part of a social app: people follow each other, see their followers and who they follow, and other services keep asking questions like “does Asha follow Ben?”. Three hard parts: reads outnumber writes about 1,000 to 1; each follow belongs to two people whose data lives on different machines; and a few accounts have over 100 million followers while most have a few hundred.</div>
     <p><em>"Design the follow graph for a social app: users follow each other, see their followers and who they follow, and other services ask the graph questions."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3608,6 +3612,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: one-way follows or two-way friendships, how big, which questions callers ask, read and write volume, how fresh reads must be, and blocks and private accounts. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Follow (one-way) or friend (two-way)?</summary><p class="ans">One-way follows, like most public social apps. A friendship is two follows that must both exist.</p><p class="why">One-way edges are simpler to store; mutual relationships become a query (both edges exist).</p></details>
       <details><summary>How big?</summary><p class="ans">2 billion users, 400 million daily actives. An average of 200 following each, so about 400 billion edges.</p><p class="why">Far too many for one machine: the graph must be sharded.</p></details>
@@ -3619,6 +3624,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Four jobs: follow and unfollow (with requests for private accounts, and blocks); answer quick questions (does A follow B, how many followers); list someone's followers or following, newest first, a page at a time; and find mutual follows. Friend suggestions and the feed are separate designs.</div>
     <ol>
       <li><strong>Follow and unfollow</strong>, including follow requests for private accounts and blocks.</li>
       <li><strong>Answer point questions fast</strong>: does A follow B, and how many followers and followings does someone have.</li>
@@ -3629,6 +3635,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Quick answers in 5 ms and list pages in 20 ms; you see your own follow immediately and others see it within seconds; both people's lists always end up agreeing; and 99.99% availability for reads. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3641,33 +3648,54 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show 400 billion follows, stored twice, about 32 TB, so the graph is split across hundreds of machines. With 2 million reads a second, a cache answers almost everything. And counting a celebrity's 150 million followers on each view is impossible, so counts are stored.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Edges</td><td>2 B users × 200 ≈ 400 B edges; stored twice (both directions) ≈ 800 B rows × ~40 bytes ≈ 32 TB, before replicas and indexes</td><td><strong>→ so we shard by user ID across a few hundred database machines</strong></td></tr>
-        <tr><td>Reads</td><td>2 M/s, highly skewed toward popular accounts and active users</td><td><strong>→ so a cache tier answers almost all reads; the databases see only misses and writes</strong></td></tr>
-        <tr><td>Counts</td><td>Counting 150 M rows per profile view is impossible</td><td><strong>→ so counts are stored and updated on each follow, never computed on read</strong></td></tr>
-        <tr><td>The largest account</td><td>150 M followers ≈ 6 GB of follower rows on one shard</td><td>One shard holds a celebrity's whole follower list <strong>→ so lists are always paginated by cursor, and the hottest accounts' counters are split</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many follows?</strong></td><td data-l="Working"><ol>
+          <li>2 billion users × 200 follows each = <strong>400 billion edges</strong>.</li>
+          <li>Stored twice (both directions) = 800 billion rows × ~40 bytes = <strong>32 TB</strong>, before copies and indexes.</li></ol></td>
+          <td data-l="So we"><strong>→ so shard by user id</strong> across a few hundred database machines.</td></tr>
+        <tr><td data-l="Question"><strong>How many reads?</strong></td><td data-l="Working"><ol>
+          <li><strong>2 million a second</strong> at peak, heavily skewed toward popular accounts and active users.</li></ol></td>
+          <td data-l="So we"><strong>→ so a cache answers almost all reads</strong>; databases see only misses and writes.</td></tr>
+        <tr><td data-l="Question"><strong>Can we count followers when needed?</strong></td><td data-l="Working"><ol>
+          <li>A celebrity has 150 million follower rows; counting them on every profile view is impossible.</li></ol></td>
+          <td data-l="So we"><strong>→ so counts are stored</strong> and updated on each follow.</td></tr>
+        <tr><td data-l="Question"><strong>How big is the largest account?</strong></td><td data-l="Working"><ol>
+          <li>150 million followers × ~40 bytes = <strong>6 GB</strong> of follower rows, all on one shard.</li></ol></td>
+          <td data-l="So we"><strong>→ so lists are always read a page at a time</strong>, and the hottest counters are split.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers.</p>
+    <p><strong>What we skip, and why:</strong> write volume. About 2,000 follows a second is light; reads shape the design. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>user</em> (a point in the graph); an <em>edge</em> (a one-way link with a type and time: follows, requested, blocks); the <em>inverse edge</em> (the same link stored again on the other person's machine, so each person's lists are in one place); and stored <em>counts</em>.</div>
     <ul>
       <li><strong>User</strong> (a node), with a visibility setting.</li>
       <li><strong>Edge</strong>: a typed, directed link with a time: <code>follows</code>, <code>requested</code>, <code>blocks</code>.</li>
       <li><strong>Inverse edge</strong>: the same link stored on the other user's shard, so each user's lists are local to them.</li>
       <li><strong>Counts</strong> per user and edge type.</li>
     </ul>
-    <pre class="schema">edge_out   (src_id, type, created_at DESC, dst_id) → state   sharded by src_id   "who does src follow?"
-edge_in    (dst_id, type, created_at DESC, src_id) → state   sharded by dst_id   "who follows dst?"
-           plus a unique index (src_id, type, dst_id) for "does A follow B?"
-counts     (user_id, type) → following, followers           sharded by user_id (split for the largest accounts)
-outbox     (shard-local) pending inverse writes and count changes</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Follow is a PUT and unfollow a DELETE, so tapping twice can't create two follows. Lists come a page at a time with a cursor. Other services can ask about up to 500 people in one call (“which of these authors does this person follow?”) instead of 500 separate calls.</div>
     <pre><code>PUT    /v1/users/{me}/following/{target}        → 200 {state: following | requested}
 DELETE /v1/users/{me}/following/{target}        → 204
 GET    /v1/users/{id}/following?cursor=…&amp;limit=50   → {users[], next_cursor}
@@ -3679,23 +3707,78 @@ Internal (other services)
   Mutual(viewer, target, k)   → up to k people the viewer follows who also follow the target</code></pre>
     <p>Follow and unfollow are idempotent (PUT and DELETE), so a retried tap can't create two edges. Batched checks matter: building a feed of 50 posts asks "do I follow each author?" in one call, not 50.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Each follow is stored twice: once in the follower's “out” list, on their shard, and once in the followed person's “in” list, on theirs. Counts are their own rows. An outbox on each shard makes sure the second copy and the count change always happen.</div>
+    <p><strong>Which stores?</strong> Sharded MySQL or PostgreSQL (or a wide-column store) keyed by user id, with a large cache tier (Memcached- or Redis-style, TAO-like) in front. Each shard has a local outbox table. Replicas in every region.</p>
+    <pre><code>CREATE TABLE edge_out (                 -- on the shard of src_id
+  src_id      BIGINT      NOT NULL,
+  type        SMALLINT    NOT NULL,     -- 1 follows, 2 requested, 3 blocks
+  created_at  TIMESTAMPTZ NOT NULL,
+  dst_id      BIGINT      NOT NULL,
+  PRIMARY KEY (src_id, type, created_at, dst_id)
+);
+CREATE UNIQUE INDEX edge_out_pair ON edge_out (src_id, type, dst_id);   -- "does A follow B?"
+
+CREATE TABLE edge_in (                  -- on the shard of dst_id
+  dst_id      BIGINT      NOT NULL,
+  type        SMALLINT    NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL,
+  src_id      BIGINT      NOT NULL,
+  PRIMARY KEY (dst_id, type, created_at, src_id)
+);
+CREATE UNIQUE INDEX edge_in_pair ON edge_in (dst_id, type, src_id);
+
+CREATE TABLE counts (
+  user_id    BIGINT   NOT NULL,
+  type       SMALLINT NOT NULL,
+  slot       SMALLINT NOT NULL,         -- 0 normally; 0–63 for the largest accounts
+  following  BIGINT   NOT NULL,
+  followers  BIGINT   NOT NULL,
+  PRIMARY KEY (user_id, type, slot)
+);
+
+CREATE TABLE outbox (                   -- per shard
+  id          BIGINT      PRIMARY KEY,
+  op          SMALLINT    NOT NULL,     -- add_inverse, remove_inverse, count_delta
+  payload     JSONB       NOT NULL,     -- src, dst, type, created_at, version
+  created_at  TIMESTAMPTZ NOT NULL,
+  done_at     TIMESTAMPTZ
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>PUT …/following/{ben}</code></td><td data-l="What">On Asha's shard, one transaction: check no block; <code>INSERT INTO edge_out … ON CONFLICT DO NOTHING</code>; outbox rows for the inverse edge and counts. Relay then upserts <code>edge_in</code> on Ben's shard and adds to <code>counts</code></td><td data-l="Uses"><code>edge_out_pair</code> makes repeats harmless</td></tr>
+        <tr><td>Does A follow B?</td><td data-l="What">Cache, else <code>SELECT 1 FROM edge_out WHERE src_id = A AND type = 1 AND dst_id = B</code></td><td data-l="Uses"><code>edge_out_pair</code></td></tr>
+        <tr><td>Followers page</td><td data-l="What"><code>SELECT src_id, created_at FROM edge_in WHERE dst_id = ? AND type = 1 AND (created_at, src_id) &lt; (:cursor) ORDER BY created_at DESC, src_id DESC LIMIT 50</code></td><td data-l="Uses">Primary key order; 50 rows however big the list</td></tr>
+        <tr><td>Counts</td><td data-l="What"><code>SELECT sum(followers), sum(following) FROM counts WHERE user_id = ? AND type = 1</code>, cached</td><td data-l="Uses">1 or 64 rows</td></tr>
+        <tr><td><code>CheckEdges(src, [dst…])</code></td><td data-l="What">One query: <code>… WHERE src_id = ? AND type = 1 AND dst_id = ANY(:ids)</code></td><td data-l="Uses"><code>edge_out_pair</code>; one shard</td></tr>
+        <tr><td><code>Mutual(viewer, target, k)</code></td><td data-l="What">Page through the viewer's <code>edge_out</code>; for each batch, check <code>edge_out_pair</code> on each person's shard for <code>dst = target</code>; stop at k</td><td data-l="Uses">Batched point lookups; cached result</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 32 TB over ~300 shards is ~110 GB each before replicas, comfortably within one database machine; the cache holds the hot part, a few TB across the cache fleet.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: a graph service in front of a sharded store, with a cache for reads; every follow is written twice, once for each person. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A graph service in front of a sharded edge store, with a cache tier for reads. Every edge is written twice, once on each user's shard.</p>
 
-    <h3 id="v1-follow">8.1 Asha follows Ben</h3>
+    <h3 id="v1-follow">9.1 Asha follows Ben</h3>
     <div id="fig-follow"></div>
 
-    <h3 id="v1-read">8.2 Reading through the cache</h3>
+    <h3 id="v1-read">9.2 Reading through the cache</h3>
     <div id="sc-read"></div>
     <p>Cache entries are whole small lists and point answers keyed by user (<code>out:asha:follows</code>, <code>count:ben</code>). A write updates the database and then deletes or updates the affected cache entries, so the next read refills them (Module 09).</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>keeping both directions in step (9.1) · where edges live (9.2) · celebrities (9.3) · mutual follows (9.4) · regions and read-your-writes (9.5) · graph databases (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>keeping both directions in step (10.1) · where edges live (10.2) · celebrities (10.3) · mutual follows (10.4) · regions and read-your-writes (10.5) · graph databases (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-twoway">9.1 Keeping both directions in step <span class="tgt">correctness</span></h3>
+    <h3 id="dd-twoway">10.1 Keeping both directions in step <span class="tgt">correctness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Write Asha's side and a note in an <em>outbox</em> in one local transaction. A background relay reads the note and writes Ben's side and the count changes, retrying until they succeed. Writing the same edge twice does nothing extra. The follow is quick, the other side follows within a second, and a checker repairs any mismatch.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3706,10 +3789,12 @@ Internal (other services)
     </table>
     <p>Unfollow uses the same path with a delete. If a follow and an unfollow race, compare their timestamps (or a version per edge) and keep the later one on both sides.</p>
 
-    <h3 id="dd-where">9.2 Where does an edge live? <span class="tgt">speed</span></h3>
+    <h3 id="dd-where">10.2 Where does an edge live? <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Store each person's outgoing follows on their own shard, and their incoming follows on their own shard too (the inverse copy). Then “who do I follow?” and “who follows me?” each read one shard, in order, and “does A follow B?” is one lookup on A's shard.</div>
     <div id="fig-shard"></div>
 
-    <h3 id="dd-celeb">9.3 An account with 150 million followers <span class="tgt">hot spots</span></h3>
+    <h3 id="dd-celeb">10.3 An account with 150 million followers <span class="tgt">hot spots</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Lists are always read a page at a time, so even a 150-million-follower list costs 50 rows a request. A celebrity's follower count is split into many sub-counters added together on read, so thousands of new followers a second don't fight over one row. Their hottest data is copied to many caches.</div>
     <ul>
       <li><strong>Lists</strong> are only ever read a page at a time, with a cursor of <code>(created_at, src_id)</code>, so a request touches 50 rows however big the list is. Nobody scrolls to follower 80 million; cap deep paging.</li>
       <li><strong>Counts</strong>: 5,000 new followers a second during a live event would make one counter row the hottest thing in the system. Split it into, say, 64 sub-counters updated at random and summed on read (and cached), or batch increments in the relay before writing.</li>
@@ -3717,7 +3802,8 @@ Internal (other services)
       <li><strong>Fan-out isn't the graph's job.</strong> Delivering one post to 150 M followers is the feed's problem (<a href="06-news-feed.html">D06</a>); the graph just lets it page through the follower list.</li>
     </ul>
 
-    <h3 id="dd-mutual">9.4 Mutual follows <span class="tgt">speed</span></h3>
+    <h3 id="dd-mutual">10.4 Mutual follows <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> “Which people I follow also follow this account?” Start from the smaller list (my few hundred follows) and check each against the larger one, in batches. Stop after a few matches, since the profile only says “Chen and 12 others”, and cache the answer for a few hours.</div>
     <p>"Which of the people I follow also follow this account?" is the intersection of my following list (hundreds) with the target's followers list (possibly millions).</p>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3729,17 +3815,21 @@ Internal (other services)
     </table>
     <p>Compare the costs in the lab in section 13.</p>
 
-    <h3 id="dd-region">9.5 Regions and reading your own follow <span class="tgt">consistency</span></h3>
+    <h3 id="dd-region">10.5 Regions and reading your own follow <span class="tgt">consistency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each shard has one region that takes its writes and copies in every region for reading. Right after you follow someone, your own reads go to the writing region (or your local cache is updated), so you see it immediately; everyone else catches up through replication.</div>
     <p>Each shard has one leader region for writes and replicas (database and cache) in every region. Reads are served locally. After Asha follows Ben, her own reads for the next few seconds are routed to the leader (or her region's cache is updated as part of the write), so her button and lists change at once, while other users' views catch up through replication. This is the approach Meta described for TAO: a write-through cache in the leader region, and caches elsewhere refreshed as replication arrives.</p>
 
-    <h3 id="dd-graphdb">9.6 Why not a graph database? <span class="tgt">architecture</span></h3>
+    <h3 id="dd-graphdb">10.6 Why not a graph database? <span class="tgt">architecture</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Graph databases shine at questions that hop many steps across a graph. A social app's busy path is one hop, at huge volume, with very uneven popularity, and data that can't be split neatly. So big networks store lists of edges in sharded databases with a cache, and run multi-hop questions offline.</div>
     <p>Graph databases (Neo4j, Neptune and others) are excellent at multi-hop questions over a graph that fits a cluster with good locality. A social graph's hot path is different: one hop, enormous volume, uneven degrees, and data that doesn't partition cleanly (any user can follow any other). Large social networks have instead stored adjacency lists in sharded relational or key-value stores with a cache tier in front: Twitter's FlockDB and Meta's TAO both took this shape. Multi-hop work ("friends of friends" for suggestions) runs offline over a snapshot, in a batch or graph-processing system.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A follow and a profile view through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Asha blocks Ben.</summary><p class="ans">One write creates the block edge and, through the same outbox, removes follows in both directions and fixes both users' counts. Follow requests check for a block in either direction on the target's shard before creating an edge.</p></details>
       <details><summary>A bot follows 50,000 accounts an hour.</summary><p class="ans">Rate limits per user on follow writes (with stricter limits for new accounts), and abuse signals that can hide or remove the edges in bulk. Counts shown to users can exclude edges flagged as spam.</p></details>
@@ -3750,7 +3840,8 @@ Internal (other services)
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. The outbox and checker make sure a failure delays one side of a follow but never loses it.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3763,7 +3854,8 @@ Internal (other services)
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Every edge stored twice, so each user's lists are on their own shard.</li>
@@ -3781,16 +3873,16 @@ Internal (other services)
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
           <tr><td>10–15</td><td>Nouns: two edge tables, counts; the contract</td></tr>
           <tr><td>15–25</td><td>First version: the follow write and cached reads</td></tr>
-          <tr><td>25–50</td><td>Deep dives: two directions (9.1), sharding (9.2), celebrities (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: two directions (10.1), sharding (10.2), celebrities (10.3)</td></tr>
           <tr><td>50–60</td><td>Mutual follows or regions, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including blocks and private accounts</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: blocks, bots, deletion</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3813,7 +3905,8 @@ Internal (other services)
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, compare the cost of finding mutual follows by reading both lists, probing from the smaller side, and stopping early. Then test yourself with the quiz.</div>
     <p><strong>The mutual follows lab.</strong> Set the sizes of the two lists and how many names the profile shows, and compare the ways to find mutual follows.</p>
     <div class="card widget mf" id="mf">
       <div class="row"><span>I follow</span><input type="range" id="mf-a" min="0" max="4" step="1" value="2" aria-label="How many people I follow"><output id="mf-ao"></output></div>
@@ -3853,6 +3946,72 @@ Internal (other services)
         <tr><td><a href="https://github.com/twitter-archive/flockdb" target="_blank" rel="noopener">FlockDB</a> (Twitter, archived)</td><td>Adjacency lists in sharded MySQL, built for huge, shallow graphs.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-storage">15.1 Ways to store a social graph: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Approach</th><th>Example</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Adjacency lists in sharded SQL + cache</strong></td><td data-l="Example">Facebook TAO, Twitter FlockDB.</td><td data-l="Strengths">Proven at billions of users; simple one-hop queries.</td><td data-l="Weaknesses">Multi-hop needs many round trips.</td></tr>
+        <tr><td><strong>Wide-column store</strong></td><td data-l="Example">Cassandra or HBase rows per user.</td><td data-l="Strengths">Huge write throughput; wide rows for lists.</td><td data-l="Weaknesses">Secondary access paths must be stored twice.</td></tr>
+        <tr><td><strong>Native graph database</strong></td><td data-l="Example">Neo4j, Amazon Neptune.</td><td data-l="Strengths">Expressive multi-hop queries (Cypher, Gremlin).</td><td data-l="Weaknesses">Hard to shard power-law graphs at this scale.</td></tr>
+        <tr><td><strong>In-memory graph index</strong></td><td data-l="Example">Facebook Unicorn (search over the graph), LinkedIn's in-memory graph services.</td><td data-l="Strengths">Fast multi-hop and set queries.</td><td data-l="Weaknesses">Memory cost; specialised.</td></tr>
+        <tr><td><strong>Offline graph processing</strong></td><td data-l="Example">Pregel, Spark GraphX.</td><td data-l="Strengths">Whole-graph algorithms (PageRank, suggestions).</td><td data-l="Weaknesses">Batch, not per request.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-tao">15.2 How Facebook's TAO works</h3>
+    <ul>
+      <li>Two concepts: <strong>objects</strong> (users, posts) and <strong>associations</strong> (typed edges with a time), with <strong>inverse associations</strong> kept automatically.</li>
+      <li>A two-tier cache in every region (followers and leaders) in front of sharded MySQL; writes go through the leader tier to the master region.</li>
+      <li>Reads are eventually consistent across regions; <strong>FlightTracker</strong> (OSDI 2020) added read-your-writes by tracking a user's recent writes and making reads wait for or bypass stale replicas.</li>
+    </ul>
+
+    <h3 id="deeper-shape">15.3 The shape of social graphs</h3>
+    <ul>
+      <li>Degrees follow a <strong>power law</strong>: most people have few connections, a few have enormous numbers.</li>
+      <li>Facebook's 2011 study (“Four degrees of separation”) found an average distance of about 4.7 hops; its 2016 recalculation reported 3.57 degrees across 1.55 billion people.</li>
+      <li>Short paths mean a two-hop neighbourhood can already be millions of people, which is why “friends of friends” is computed offline or with sampling.</li>
+      <li><strong>Graph partitioning</strong> (placing connected users on the same shard) can cut cross-shard traffic, but follow graphs partition poorly; hashing by user is the common default.</li>
+    </ul>
+
+    <h3 id="deeper-counters">15.4 Counting at scale</h3>
+    <ul>
+      <li><strong>Sharded counters</strong> spread writes over N rows and sum on read.</li>
+      <li><strong>Batched increments</strong> in the relay turn thousands of +1s into one +1000.</li>
+      <li>Displayed counts are approximate for large accounts (“150M”), so slight lag is invisible; reconcile with a periodic exact recount.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Adjacency list</td><td data-l="Means">For each node, the list of its neighbours.</td></tr>
+        <tr><td>Degree / fan-in / fan-out</td><td data-l="Means">Number of connections; incoming; outgoing.</td></tr>
+        <tr><td>Inverse edge</td><td data-l="Means">The same relationship stored from the other end.</td></tr>
+        <tr><td>Power-law distribution</td><td data-l="Means">A few items have most of the connections.</td></tr>
+        <tr><td>Read-your-writes</td><td data-l="Means">A user always sees their own changes.</td></tr>
+        <tr><td>Transactional outbox</td><td data-l="Means">Follow-up work recorded in the same transaction as the change.</td></tr>
+        <tr><td>Cursor pagination</td><td data-l="Means">Pages continue from the last item seen, not an offset.</td></tr>
+        <tr><td>Multi-hop query</td><td data-l="Means">A question that follows several edges in a row.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.usenix.org/conference/atc13/technical-sessions/presentation/bronson" target="_blank" rel="noopener">TAO</a> (USENIX ATC 2013) and <a href="https://engineering.fb.com/2013/06/25/core-infra/tao-the-power-of-the-graph/" target="_blank" rel="noopener">TAO: the power of the graph</a></td><td>The social graph store at Facebook.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/osdi20/presentation/shi" target="_blank" rel="noopener">FlightTracker</a> (OSDI 2020)</td><td>Read-your-writes on top of TAO.</td></tr>
+        <tr><td><a href="https://github.com/twitter-archive/flockdb" target="_blank" rel="noopener">FlockDB</a> (Twitter, archived)</td><td>Adjacency lists in sharded MySQL.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1111.4570" target="_blank" rel="noopener">Four degrees of separation</a> and <a href="https://research.facebook.com/blog/2016/2/three-and-a-half-degrees-of-separation/" target="_blank" rel="noopener">three and a half degrees</a></td><td>How connected social graphs are.</td></tr>
+        <tr><td><a href="https://research.facebook.com/publications/the-anatomy-of-the-facebook-social-graph/" target="_blank" rel="noopener">The anatomy of the Facebook social graph</a></td><td>Degree distributions and structure.</td></tr>
+        <tr><td>“Unicorn: a system for searching the social graph” (Facebook, VLDB 2013)</td><td>Fast set and multi-hop queries in memory.</td></tr>
+        <tr><td><a href="https://neo4j.com/" target="_blank" rel="noopener">Neo4j</a></td><td>A native graph database, for contrast.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="38-api-gateway.html"><small>Previous design</small>← D38 · API gateway</a>
       <a class="next" href="40-friend-suggestions.html"><small>Next design</small>D40 · Friend suggestions →</a>
@@ -3871,7 +4030,7 @@ Internal (other services)
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.figure("#fig-follow", {
-    title: "8.1 · Asha taps Follow on Ben's profile", sub: "Asha's edges live on shard 12, Ben's on shard 87. Point at a step to light its arrows.",
+    title: "9.1 · Asha taps Follow on Ben's profile", sub: "Asha's edges live on shard 12, Ben's on shard 87. Point at a step to light its arrows.",
     nodes: [{ id: "app", x: 80, y: 160, w: 120, label: "Asha's app", sub: "taps Follow", kind: "client" }, { id: "gs", x: 310, y: 160, w: 140, label: "Graph service", sub: "stateless", kind: "service" },
       { id: "s12", x: 540, y: 55, w: 160, label: "Shard 12 (Asha)", sub: "edge_out + outbox", kind: "db" }, { id: "rel", x: 540, y: 275, w: 160, label: "Outbox relay", sub: "retries until done", kind: "queue" },
       { id: "s87", x: 780, y: 160, w: 160, label: "Shard 87 (Ben)", sub: "edge_in + counts", kind: "db" }],
@@ -3888,7 +4047,7 @@ Internal (other services)
   });
 
   Viz.scene("#sc-read", {
-    title: "8.2 · Does Asha follow these 50 authors?", sub: "The feed service asks one batched question. Box text shows what each tier has.",
+    title: "9.2 · Does Asha follow these 50 authors?", sub: "The feed service asks one batched question. Box text shows what each tier has.",
     nodes: [{ id: "f", x: 80, y: 130, w: 120, label: "Feed service", sub: "50 authors", kind: "service" }, { id: "gs", x: 260, y: 130, w: 130, label: "Graph service", sub: " ", kind: "service" },
       { id: "c", x: 460, y: 130, w: 150, label: "Graph cache", sub: "out:asha:follows", kind: "cache" }, { id: "db", x: 650, y: 130, w: 130, label: "Shard 12", sub: "Asha's edges", kind: "db" }],
     edges: [["f", "gs"], ["gs", "c"], ["c", "db"]],

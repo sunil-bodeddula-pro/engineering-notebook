@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .bud { display: grid; gap: 8px; margin: 10px 0; }
   .bud .row { display: grid; grid-template-columns: minmax(120px, 160px) 1fr; gap: 10px; align-items: center; }
   .bud .row > span { font-size: .86rem; font-weight: 600; }
@@ -3540,13 +3541,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3602,6 +3605,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> An API gateway: the single front door that every request from outside passes through before reaching one of the company's few hundred services. Three hard parts: if the gateway is down, everything is down; every millisecond it adds is paid by every request; and hundreds of teams change its settings, so one bad change mustn't break all of them.</div>
     <p><em>"Our company runs a few hundred microservices. Design the API gateway that all external traffic goes through."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3612,6 +3616,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how much traffic, who calls it, what it must and mustn't do, buy or build, how much delay it may add, and how often settings change. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How much traffic?</summary><p class="ans">About 1.5 million requests a second at the daily peak, across three regions.</p><p class="why">This sets the size of the gateway fleet, and rules out any shared component that every request must call.</p></details>
       <details><summary>Who calls it?</summary><p class="ans">Our web and mobile apps (users logged in with tokens), and about 20,000 partner integrations using API keys, each on a plan with a quota.</p><p class="why">Two kinds of identity, and per-partner limits that are part of a contract.</p></details>
@@ -3623,16 +3628,18 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Four jobs: send each request to the right service; check who is calling, reject what isn't allowed, and enforce usage limits; let teams change their own routes, live everywhere within seconds; and record every request. Developer portals, DDoS protection and internal service-to-service traffic are other systems' jobs.</div>
     <ol>
       <li><strong>Send each request to the right service</strong> (and the right version of it), based on host, path, method and headers.</li>
       <li><strong>Check who is calling</strong> (a user token or a partner API key), reject what isn't allowed, and enforce rate limits and quotas per caller.</li>
       <li><strong>Let service teams change their routes and policies</strong> themselves, applied everywhere within seconds.</li>
       <li><strong>Record every request</strong>: a request ID, a trace, metrics and an access log.</li>
     </ol>
-    <p><strong>Not now:</strong> a developer portal and partner billing, GraphQL federation, bot and DDoS protection (a CDN or edge security layer sits in front of us), service-to-service traffic inside the company (a service mesh's job, see 9.5).</p>
+    <p><strong>Not now:</strong> a developer portal and partner billing, GraphQL federation, bot and DDoS protection (a CDN or edge security layer sits in front of us), service-to-service traffic inside the company (a service mesh's job, see 10.5).</p>
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> At most 5 ms added for 99% of requests; 99.99% availability or better; settings changes live within 30 seconds, with a bad change caught while it affects only a small slice; and no partner or slow service able to starve the others. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3645,19 +3652,46 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show about 135 gateway machines across three regions, and that any shared service called on every request would take 1.5 million calls a second. So everything the gateway needs per request must already be in its own memory. Logs alone are 130 TB a day.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Fleet size</td><td>1.5 M req/s ÷ ~20,000 req/s per node (TLS, token checks, proxying) ≈ 75 nodes. Each region must survive another region failing, so size each for half the global peak: 750,000 ÷ 20,000 ≈ 38 nodes, plus headroom</td><td><strong>→ so about 45 stateless nodes per region, ~135 in all, behind layer-4 load balancers</strong></td></tr>
-        <tr><td>Calls on the request path</td><td>A 1 ms network call to a shared store at 1.5 M req/s is 1.5 M calls a second to that store, and 1 ms on every request</td><td><strong>→ so tokens are verified locally, API keys and routes are cached in memory, and rate-limit counters are local with background syncing</strong></td></tr>
-        <tr><td>Route table</td><td>300 services × ~30 routes ≈ 9,000 routes</td><td>Small <strong>→ so the whole table lives in every node's memory, compiled into a prefix tree</strong></td></tr>
-        <tr><td>Access logs</td><td>1.5 M req/s × ~1 KB ≈ 1.5 GB/s ≈ 130 TB a day</td><td><strong>→ so logs are buffered and shipped asynchronously to Kafka, kept hot for 7 days, sampled for long-term storage</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many gateway machines?</strong></td><td data-l="Working"><ol>
+          <li>One machine handles ~20,000 requests a second (with encryption and token checks).</li>
+          <li>1,500,000 ÷ 20,000 = 75 machines worldwide.</li>
+          <li>But each region must cope if another fails, so size each for half the global peak: 750,000 ÷ 20,000 ≈ 38, plus headroom.</li></ol></td>
+          <td data-l="So we"><strong>→ so about 45 machines per region, ~135 in all</strong>, behind simple load balancers.</td></tr>
+        <tr><td data-l="Question"><strong>What if every request called a shared service?</strong></td><td data-l="Working"><ol>
+          <li>That service would get <strong>1.5 million calls a second</strong>.</li>
+          <li>And every request would wait ~1 ms longer.</li></ol></td>
+          <td data-l="So we"><strong>→ so tokens are checked locally</strong>, keys and routes are kept in memory, and rate-limit counters sync in the background.</td></tr>
+        <tr><td data-l="Question"><strong>How big is the route table?</strong></td><td data-l="Working"><ol>
+          <li>300 services × ~30 routes = <strong>~9,000 routes</strong>.</li></ol></td>
+          <td data-l="So we">Small. <strong>→ so every machine keeps the whole table in memory</strong>, compiled into a prefix tree.</td></tr>
+        <tr><td data-l="Question"><strong>How big are the access logs?</strong></td><td data-l="Working"><ol>
+          <li>1,500,000 requests a second × ~1 KB = <strong>1.5 GB a second</strong>.</li>
+          <li>× 86,400 seconds ≈ <strong>130 TB a day</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so logs are buffered and shipped to Kafka</strong>, kept 7 days hot, sampled for the long term.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers. A real fleet is sized by load-testing one node with your actual mix of TLS, payload sizes and policies.</p>
+    <p><strong>What we skip, and why:</strong> the number of partners and services. They affect the settings size, which is small. All figures are illustrative; a real fleet is sized by load-testing one machine.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>route</em> (which requests match and where they go); an <em>upstream</em> (a service's group of servers); a <em>policy</em> (what to apply: login check, rate limit, timeout); a <em>consumer</em> (a caller with a plan and quota); and a <em>config version</em>, a complete numbered snapshot of all of these.</div>
     <ul>
       <li><strong>Route</strong>: which requests match (host, path pattern, method, headers) and where they go.</li>
       <li><strong>Upstream</strong>: a service's pool of endpoints, with health and load-balancing settings.</li>
@@ -3665,14 +3699,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Consumer</strong>: a caller (a partner app with API keys, or our own apps), with a plan and quota.</li>
       <li><strong>Config version</strong>: a numbered, immutable snapshot of all of the above, which nodes load as a whole.</li>
     </ul>
-    <pre class="schema">route          id, match {host, path_prefix, methods[], headers{}}, upstream_id, policy_ids[], owner_team
-upstream       id, service, discovery (DNS or registry name), lb (least_request), timeout_ms, retry_budget
-policy         id, kind (jwt | api_key | rate_limit | cors | transform), settings{}
-consumer       id, plan (free | pro | enterprise), api_key_hashes[], quota_per_day, rate_per_sec
-config_version n, created_by, created_at, routes+upstreams+policies (whole snapshot), status (canary | live | rolled_back)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> To the internet: any HTTPS request, with errors in one standard shape (401 not logged in, 403 not allowed, 429 over the limit, 503 and 504 service trouble). The gateway adds a request id and the caller's identity, after removing any fake copy sent from outside. For teams: an API to change routes, create API keys and roll back.</div>
     <pre><code>Data plane (the internet sees this)
   Any HTTPS request to api.example.com, app.example.com
   Errors in one shape (RFC 9457 problem+json):
@@ -3687,23 +3718,94 @@ Control plane (service teams and CI use this)
   POST /v1/config/versions/{n}:rollback</code></pre>
     <p>Services trust the gateway's <code>X-Caller</code> header only because the gateway strips any copy that arrives from outside, and services accept traffic only from the gateway (or verify a signed internal token).</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The gateway machines have no database: they load a complete settings snapshot into memory. Routes, upstreams, policies and consumers live in the control plane's relational database as numbered, unchangeable versions. Rate-limit totals sit in Redis, and logs stream to Kafka.</div>
+    <p><strong>Which stores?</strong> The control plane keeps settings in PostgreSQL, versioned and immutable once published, and writes each compiled snapshot to object storage. Gateway machines hold the snapshot in memory (and on local disk for restarts). Redis per region holds shared rate-limit totals and daily quotas. Access logs go to Kafka.</p>
+    <pre><code>CREATE TABLE routes (
+  route_id      VARCHAR(100) PRIMARY KEY,
+  host          VARCHAR(255) NOT NULL,
+  path_prefix   VARCHAR(500) NOT NULL,
+  methods       VARCHAR(10)[] NOT NULL,
+  match_headers JSONB,
+  upstream_id   VARCHAR(100) NOT NULL,
+  policy_ids    VARCHAR(100)[] NOT NULL,
+  owner_team    VARCHAR(100) NOT NULL
+);
+CREATE UNIQUE INDEX one_route_per_match ON routes (host, path_prefix, methods);
+
+CREATE TABLE upstreams (
+  upstream_id   VARCHAR(100) PRIMARY KEY,
+  discovery     TEXT     NOT NULL,     -- DNS name or registry service
+  lb            SMALLINT NOT NULL,     -- 1 least_request, 2 round_robin
+  timeout_ms    INTEGER  NOT NULL,
+  retry_budget  REAL     NOT NULL,     -- e.g. 0.1 = at most 10% extra
+  max_conns     INTEGER  NOT NULL
+);
+
+CREATE TABLE policies (
+  policy_id  VARCHAR(100) PRIMARY KEY,
+  kind       SMALLINT     NOT NULL,    -- jwt, api_key, rate_limit, cors, transform
+  settings   JSONB        NOT NULL
+);
+
+CREATE TABLE consumers (
+  consumer_id    BIGINT   PRIMARY KEY,
+  plan           SMALLINT NOT NULL,    -- free, pro, enterprise
+  rate_per_sec   INTEGER  NOT NULL,
+  quota_per_day  BIGINT   NOT NULL
+);
+
+CREATE TABLE api_keys (
+  key_hash     BYTEA       PRIMARY KEY, -- SHA-256; the key itself is shown once
+  consumer_id  BIGINT      NOT NULL,
+  created_at   TIMESTAMPTZ NOT NULL,
+  revoked_at   TIMESTAMPTZ
+);
+
+CREATE TABLE config_versions (
+  n           BIGINT      PRIMARY KEY,
+  created_by  VARCHAR(100) NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL,
+  snapshot    TEXT        NOT NULL,     -- object storage key of the compiled bundle
+  status      SMALLINT    NOT NULL      -- 1 canary, 2 live, 3 rolled back
+);</code></pre>
+    <pre><code>-- Redis, per region
+rl:{consumer}:{second}   shared request count, incremented in batches every ~100 ms
+quota:{consumer}:{date}  daily count, checked against quota_per_day</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Any API request</td><td data-l="What">Match the route in the in-memory tree; verify the JWT signature or look up <code>SHA-256(key)</code> in the in-memory key map; check local rate counter; proxy over a warm connection; buffer the log line</td><td data-l="Uses">Memory only</td></tr>
+        <tr><td>Every ~100 ms</td><td data-l="What">Each node <code>INCRBY rl:{consumer}:{second}</code> with its local count and reads back the total</td><td data-l="Uses">Redis, off the request path</td></tr>
+        <tr><td><code>PUT /v1/routes/{id}</code></td><td data-l="What">Validate (schema, conflicts with <code>one_route_per_match</code>, test requests); create a new <code>config_versions</code> row; compile the snapshot; roll out canary → region → all</td><td data-l="Uses">Unique index catches clashes</td></tr>
+        <tr><td>Revoke a key</td><td data-l="What">Set <code>revoked_at</code>; push a small update to all nodes within seconds</td><td data-l="Uses">Primary key</td></tr>
+        <tr><td>Rollback</td><td data-l="What">Mark version n rolled back; nodes load n − 1 from their local copy</td><td data-l="Uses">Immutable versions</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 9,000 routes, a few thousand policies and 20,000 partners with a few keys each compile to a few MB: small enough to send every node a whole snapshot.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Two halves, kept apart on purpose: the <em>data plane</em>, identical gateway machines that handle requests, and the <em>control plane</em>, which stores settings, checks changes and sends them out. Requests must keep flowing when the control plane is down. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Two halves, kept apart on purpose. The <strong>data plane</strong> is a fleet of identical, stateless gateway nodes that handle requests. The <strong>control plane</strong> stores configuration, validates changes and sends them to the nodes. The data plane must keep working when the control plane is down.</p>
 
-    <h3 id="v1-path">8.1 One request through the gateway</h3>
+    <h3 id="v1-path">9.1 One request through the gateway</h3>
     <div id="fig-path"></div>
 
-    <h3 id="v1-config">8.2 A team changes a route</h3>
+    <h3 id="v1-config">9.2 A team changes a route</h3>
     <div id="sc-config"></div>
     <p>Nodes receive whole snapshots, not individual edits, so every node is always on one complete, tested version. Envoy's xDS APIs work this way: the control plane streams configuration to each proxy, and the proxy acknowledges or rejects each version.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>keeping added latency low (9.1) · rate limits across 135 nodes (9.2) · a bad config change (9.3) · one slow service (9.4) · gateway, mesh or BFF (9.5) · regions (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>keeping added latency low (10.1) · rate limits across 135 nodes (10.2) · a bad config change (10.3) · one slow service (10.4) · gateway, mesh or BFF (10.5) · regions (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-latency">9.1 Five milliseconds for everything <span class="tgt">speed</span></h3>
+    <h3 id="dd-latency">10.1 Five milliseconds for everything <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Nothing remote while handling a request. Login tokens are checked by verifying their signature locally; API keys (hashed) and routes are pushed to every machine in advance; routes are compiled into a fast lookup tree; connections to services are kept open; logs go to a buffer. The usual path is just CPU and memory.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3714,7 +3816,8 @@ Control plane (service teams and CI use this)
     </table>
     <p>Try the trade-offs in the latency lab in section 13.</p>
 
-    <h3 id="dd-limits">9.2 Rate limits across 135 nodes <span class="tgt">fairness</span></h3>
+    <h3 id="dd-limits">10.2 Rate limits across 135 nodes <span class="tgt">fairness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A partner's requests are spread over 45 machines, so none sees the whole picture. Each machine counts locally and every ~100 ms adds its count to a shared total in Redis and reads back the total. No delay per request; the limit can be exceeded by about 100 ms of traffic, which is fine. If Redis is down, each machine falls back to its own share.</div>
     <p>A partner on the Pro plan may make 1,000 requests a second. Their requests are spread over every node in a region, so no single node sees the whole picture.</p>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3726,15 +3829,18 @@ Control plane (service teams and CI use this)
     </table>
     <p>If Redis is unreachable, nodes fall back to the local share (fail open, with a cap) rather than rejecting everyone. The algorithms themselves (token bucket, sliding window) are in <a href="02-rate-limiter.html">D02</a>.</p>
 
-    <h3 id="dd-config">9.3 A bad change must not take everything down <span class="tgt">safe change</span></h3>
+    <h3 id="dd-config">10.3 A bad change must not take everything down <span class="tgt">safe change</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Settings are code that runs on every request. Treat them like code: check them (schema, conflicts, test requests), roll them out in stages (a few machines, one region, everywhere), watch error rates, and roll back automatically. Each machine loads a complete version or none.</div>
     <p>The gateway's configuration is code that runs on every request for every service. A route with a greedy path pattern, or a policy with a typo, can send all traffic to the wrong place in seconds. Large outages have started exactly this way.</p>
     <div id="fig-rollout"></div>
 
-    <h3 id="dd-bulkhead">9.4 One slow service <span class="tgt">isolation</span></h3>
+    <h3 id="dd-bulkhead">10.4 One slow service <span class="tgt">isolation</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each service gets its own limits: a separate pool of connections, a timeout, a cap on retries (at most 10% extra load), and a <em>circuit breaker</em> that stops sending to a failing service for a while. When the gateway itself is overloaded, it drops the least important traffic first.</div>
     <div id="fig-bulk"></div>
     <p>Also per upstream: a timeout shorter than the client's, <strong>retry budgets</strong> (retries may add at most 10% extra load, so retries can't multiply an outage), <strong>circuit breakers</strong> and <strong>outlier ejection</strong> (stop sending to an endpoint that keeps failing). And when the gateway itself is overloaded, it sheds the least important traffic first (a partner's bulk export before a checkout). Module 24 has the patterns.</p>
 
-    <h3 id="dd-where">9.5 Gateway, service mesh or BFF? <span class="tgt">architecture</span></h3>
+    <h3 id="dd-where">10.5 Gateway, service mesh or BFF? <span class="tgt">architecture</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Three layers, not rivals: the <em>edge gateway</em> handles traffic coming in from outside; a <em>service mesh</em> handles service-to-service traffic inside; a <em>backend for frontend</em> (BFF) combines calls for one app's screens and is owned by that app's team. Business logic stays out of the shared gateway.</div>
     <table>
       <thead><tr><th></th><th>Edge API gateway</th><th>Service mesh</th><th>Backend for frontend (BFF)</th></tr></thead>
       <tbody>
@@ -3746,18 +3852,21 @@ Control plane (service teams and CI use this)
     </table>
     <p>They are layers, not rivals: a request may pass the edge gateway, then a BFF, then mesh proxies between services. Combining many service calls into one response (aggregation) belongs in a BFF, not in the shared gateway.</p>
 
-    <h3 id="dd-region">9.6 Regions and the control plane <span class="tgt">surviving failures</span></h3>
+    <h3 id="dd-region">10.6 Regions and the control plane <span class="tgt">surviving failures</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each region runs on its own, with its own gateways and its own copy of the settings; users go to the nearest healthy one. If the control plane fails, gateways keep the last good settings (<em>static stability</em>): a failure stops changes, not traffic. Changes roll out one region at a time.</div>
     <ul>
       <li><strong>Each region is independent.</strong> GeoDNS or anycast sends users to the nearest healthy region; each region has its own gateway fleet and its own copy of the configuration.</li>
       <li><strong>The data plane doesn't depend on the control plane.</strong> Nodes keep serving with the last good configuration if the control plane is unreachable, and a restarted node loads the last snapshot from local disk or object storage. This is called <strong>static stability</strong>: a failure stops changes, not traffic.</li>
       <li><strong>Configuration rolls out region by region</strong>, so a bad version never reaches all regions at once.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One request and one settings change through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A partner's API key leaks on a public code site.</summary><p class="ans">The partner (or our scanner) revokes it through the control plane; the revocation is pushed to every node as a small update within seconds, without waiting for a full config rollout. Keys are stored only as hashes, and the partner can hold two keys at once so they can rotate without downtime.</p></details>
       <details><summary>How would you route 5% of traffic to a new version of a service?</summary><p class="ans">A weighted route: 95% to the stable upstream, 5% to the canary, sticky by user ID so a user doesn't flip between versions. Promote or roll back by changing the weights.</p></details>
@@ -3768,7 +3877,8 @@ Control plane (service teams and CI use this)
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what callers see, how it's detected, and what limits the damage. The gateway's own failures must be rarer and smaller than any service's.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3782,7 +3892,8 @@ Control plane (service teams and CI use this)
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>A stateless data plane and a separate control plane; traffic keeps flowing when the control plane fails.</li>
@@ -3798,18 +3909,18 @@ Control plane (service teams and CI use this)
         <table><tbody>
           <tr><td>0–5</td><td>Frame: traffic, callers, latency budget, buy vs build</td></tr>
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns and contract, data plane vs control plane</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema, data plane vs control plane</td></tr>
           <tr><td>15–25</td><td>First version: the request path and a config change</td></tr>
-          <tr><td>25–50</td><td>Deep dives: latency (9.1), rate limits (9.2), safe rollout (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: latency (10.1), rate limits (10.2), safe rollout (10.3)</td></tr>
           <tr><td>50–60</td><td>Isolation or regions, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including partner plans and quotas</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract, the two planes</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema, the two planes</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: leaked keys, canaries, uploads</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3833,7 +3944,8 @@ Control plane (service teams and CI use this)
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the latency lab, switch remote token checks, caching and local verification on and off and watch the added milliseconds. Then test yourself with the quiz.</div>
     <p><strong>The latency lab.</strong> Choose how the gateway does each job and see what it adds to every request. The line marks the 5 ms p99 budget.</p>
     <div class="card widget" id="lat">
       <div class="bud" id="lat-rows"></div>
@@ -3874,6 +3986,72 @@ Control plane (service teams and CI use this)
         <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9457" target="_blank" rel="noopener">RFC 9457: Problem Details for HTTP APIs</a></td><td>One error shape for every route.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-products">15.1 Gateway building blocks: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Option</th><th>What it is</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Envoy</strong> (+ a control plane)</td><td data-l="What">C++ proxy configured dynamically via xDS.</td><td data-l="Strengths">Rich load balancing, observability, used by meshes.</td><td data-l="Weaknesses">You build or adopt the control plane.</td></tr>
+        <tr><td><strong>NGINX / OpenResty</strong></td><td data-l="What">Event-driven web server with Lua extensions.</td><td data-l="Strengths">Mature, fast.</td><td data-l="Weaknesses">Configuration reloads; less dynamic.</td></tr>
+        <tr><td><strong>Kong, Apache APISIX</strong></td><td data-l="What">Gateways on NGINX/OpenResty with plugins and admin APIs.</td><td data-l="Strengths">Batteries included.</td><td data-l="Weaknesses">Plugin performance varies.</td></tr>
+        <tr><td><strong>Netflix Zuul 2</strong></td><td data-l="What">Java gateway on Netty, non-blocking.</td><td data-l="Strengths">Programmable filters.</td><td data-l="Weaknesses">JVM tuning.</td></tr>
+        <tr><td><strong>Cloudflare Pingora</strong></td><td data-l="What">Rust proxy framework that replaced NGINX at Cloudflare.</td><td data-l="Strengths">Cloudflare reported ~70% less CPU and 67% less memory for the same traffic.</td><td data-l="Weaknesses">A framework: you write the proxy.</td></tr>
+        <tr><td><strong>Managed</strong> (AWS API Gateway, Apigee)</td><td data-l="What">Hosted gateways with keys, plans, portals.</td><td data-l="Strengths">No operations.</td><td data-l="Weaknesses">Per-request cost and less control.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-patterns">15.2 Patterns around gateways</h3>
+    <ul>
+      <li><strong>Backend for frontend</strong> (Sam Newman): one API layer per client experience, owned by that client's team.</li>
+      <li><strong>Kubernetes Gateway API</strong>: a standard set of resources (Gateway, HTTPRoute) with roles separating platform owners from route owners.</li>
+      <li><strong>Service mesh</strong> (Istio, Linkerd): sidecar or node proxies for internal mTLS, retries and telemetry.</li>
+      <li><strong>Strangler fig</strong>: route paths one at a time from a legacy system to new services through the gateway.</li>
+    </ul>
+
+    <h3 id="deeper-limits">15.3 Rate limiting at scale</h3>
+    <ul>
+      <li>Envoy supports <strong>local</strong> token buckets per node and a <strong>global</strong> rate-limit service (open-source <code>envoyproxy/ratelimit</code> on Redis).</li>
+      <li>The IETF is standardising <code>RateLimit</code> response headers so clients can see their remaining quota.</li>
+      <li>Google's SRE book recommends per-customer limits and <strong>criticality</strong> labels so overload drops the least important requests first, and client-side throttling so rejected clients back off.</li>
+    </ul>
+
+    <h3 id="deeper-incidents">15.4 Configuration as the outage</h3>
+    <ul>
+      <li>Cloudflare's July 2019 outage came from one regular expression in a WAF rule pushed globally at once; it exhausted CPU on the proxies.</li>
+      <li>The lessons generalise to every gateway: validate configs with real traffic samples, stage rollouts, keep a fast global kill switch, and protect the proxy from its own rules (CPU limits per rule).</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Data plane / control plane</td><td data-l="Means">What handles requests vs what configures it.</td></tr>
+        <tr><td>xDS</td><td data-l="Means">Envoy's APIs for streaming configuration to proxies.</td></tr>
+        <tr><td>JWT</td><td data-l="Means">A signed token that can be verified without calling the issuer.</td></tr>
+        <tr><td>JWKS</td><td data-l="Means">The issuer's published public keys for verifying JWTs.</td></tr>
+        <tr><td>Retry budget</td><td data-l="Means">A cap on retries as a share of normal traffic.</td></tr>
+        <tr><td>Outlier ejection</td><td data-l="Means">Temporarily removing a misbehaving endpoint from the pool.</td></tr>
+        <tr><td>Load shedding</td><td data-l="Means">Rejecting some work early to protect the rest.</td></tr>
+        <tr><td>Static stability</td><td data-l="Means">Keeps working on its last state when dependencies fail.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/operations/dynamic_configuration" target="_blank" rel="noopener">Envoy dynamic configuration</a>, <a href="https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting" target="_blank" rel="noopener">global rate limiting</a>, <a href="https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/circuit_breaking" target="_blank" rel="noopener">circuit breaking</a> and <a href="https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/outlier" target="_blank" rel="noopener">outlier detection</a></td><td>The proxy features this design uses.</td></tr>
+        <tr><td><a href="https://aws.amazon.com/builders-library/static-stability-using-availability-zones/" target="_blank" rel="noopener">Static stability</a> (Amazon)</td><td>Why the data plane must not need the control plane.</td></tr>
+        <tr><td><a href="https://sre.google/sre-book/handling-overload/" target="_blank" rel="noopener">Handling overload</a> (Google SRE book)</td><td>Limits, criticality and shedding.</td></tr>
+        <tr><td><a href="https://blog.cloudflare.com/how-we-built-pingora-the-proxy-that-connects-cloudflare-to-the-internet/" target="_blank" rel="noopener">How we built Pingora</a> and <a href="https://blog.cloudflare.com/details-of-the-cloudflare-outage-on-july-2-2019/" target="_blank" rel="noopener">the July 2019 outage</a> (Cloudflare)</td><td>A proxy rewrite, and a config outage.</td></tr>
+        <tr><td><a href="https://samnewman.io/patterns/architectural/bff/" target="_blank" rel="noopener">Backends for frontends</a> (Sam Newman) and <a href="https://gateway-api.sigs.k8s.io/" target="_blank" rel="noopener">Kubernetes Gateway API</a></td><td>Where gateways sit among other layers.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc9457" target="_blank" rel="noopener">RFC 9457 problem details</a>, <a href="https://www.w3.org/TR/trace-context/" target="_blank" rel="noopener">W3C trace context</a> and <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/" target="_blank" rel="noopener">RateLimit headers draft</a></td><td>Standards the gateway speaks.</td></tr>
+        <tr><td><a href="https://github.com/Netflix/zuul" target="_blank" rel="noopener">Netflix Zuul</a>, <a href="https://docs.konghq.com/" target="_blank" rel="noopener">Kong</a> and <a href="https://apisix.apache.org/" target="_blank" rel="noopener">Apache APISIX</a></td><td>Gateways to read and run.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="37-email-service.html"><small>Previous design</small>← D37 · Email service</a>
       <a class="next" href="39-social-graph.html"><small>Next design</small>D39 · Social graph →</a>
@@ -3892,7 +4070,7 @@ Control plane (service teams and CI use this)
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.figure("#fig-path", {
-    title: "8.1 · GET /v2/orders/881 from the mobile app", sub: "Point at a step to light its arrows. Nothing on steps 1–4 leaves the gateway node.",
+    title: "9.1 · GET /v2/orders/881 from the mobile app", sub: "Point at a step to light its arrows. Nothing on steps 1–4 leaves the gateway node.",
     nodes: [{ id: "app", x: 80, y: 150, w: 120, label: "Mobile app", sub: "Bearer token", kind: "client" }, { id: "lb", x: 250, y: 150, w: 120, label: "L4 balancer", sub: "spreads TCP", kind: "lb" },
       { id: "gw", x: 450, y: 150, w: 170, label: "Gateway node", sub: "routes · keys · counters", kind: "lb" }, { id: "ord", x: 690, y: 70, w: 140, label: "Orders service", sub: "pool of 40 pods", kind: "service" },
       { id: "k", x: 690, y: 250, w: 140, label: "Kafka", sub: "logs, metrics", kind: "queue" }],
@@ -3909,7 +4087,7 @@ Control plane (service teams and CI use this)
   });
 
   Viz.scene("#sc-config", {
-    title: "8.2 · The Orders team adds a route", sub: "Box text shows the configuration version each part has.",
+    title: "9.2 · The Orders team adds a route", sub: "Box text shows the configuration version each part has.",
     nodes: [{ id: "ci", x: 80, y: 130, w: 130, label: "Team's CI", sub: "routes in repo", kind: "client" }, { id: "cp", x: 290, y: 130, w: 150, label: "Control plane", sub: "validates, versions", kind: "service" },
       { id: "st", x: 290, y: 260, w: 150, label: "Config store", sub: "v41 live", kind: "db" }, { id: "g1", x: 540, y: 60, w: 150, label: "Canary nodes", sub: "v41", kind: "lb" },
       { id: "g2", x: 540, y: 200, w: 150, label: "All other nodes", sub: "v41", kind: "lb" }],
