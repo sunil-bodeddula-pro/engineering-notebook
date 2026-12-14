@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #cj-svg { width: 100%; height: auto; display: block; background: var(--surface-2); border-radius: 10px; }
   #cj-svg .ax { stroke: var(--ink-3); stroke-width: 1; }
   #cj-svg .gl { stroke: var(--line); stroke-width: 1; }
@@ -3537,13 +3538,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3599,6 +3602,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> An online judge, like LeetCode or Codeforces: people write code in the browser, submit it, and the system runs it against hidden test cases and says whether it's correct. Weekly contests have a live leaderboard. Three hard parts: running strangers' code safely (some will try to break out), timing it fairly (“too slow” must mean the code was slow, not the machine), and surviving contest rushes.</div>
     <p><em>"Design an online judge: users solve programming problems in the browser, submit code in many languages, and get a verdict from hidden test cases. Weekly contests have a live leaderboard."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3609,6 +3613,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many languages, users and submissions, how big contests are, how many tests and what limits, how fast the verdict must come, a quick “Run” button, and what happens when a test turns out to be wrong. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many languages?</summary><p class="ans">About 20: C++, Java, Python, Go, JavaScript and others.</p><p class="why">Each needs its own compiler or runtime image and its own time-limit multiplier.</p></details>
       <details><summary>How many users and submissions?</summary><p class="ans">10 M registered users; about 2 M submissions a day outside contests.</p><p class="why">~25 submissions a second on average: modest. The contest peak is what sizes the system.</p></details>
@@ -3621,6 +3626,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: submit code and get a verdict (accepted, wrong answer, too slow, too much memory, crashed, didn't compile) with how many tests passed; run code on sample or custom input quickly; and rank contest participants live. Forums, payments and AI hints are out of scope.</div>
     <ol>
       <li><strong>A user can submit code</strong> and get a verdict (accepted, wrong answer, time or memory limit, runtime or compile error) with how many tests passed.</li>
       <li><strong>A user can run code</strong> against sample or custom input and see the output quickly.</li>
@@ -3630,6 +3636,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> User code can never reach the network, other submissions, secrets or the machine; verdicts in 5 seconds normally and 15 at contest peak; the same code always gets the same verdict, with run times within 5%; never accept wrong code; and 99.95% availability during contests. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3643,33 +3650,59 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that the website is a small load, but running tests is not: one submission can take 20 seconds of CPU, and the last 15 minutes of a big contest need about 6,000 busy CPU cores, which must be ready before the contest starts.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Work per submission</td><td>Up to 100 tests × ~0.2 s CPU on average ≈ 20 CPU-seconds (less when it fails early)</td><td>Execution, not the API, is the cost <strong>→ so judging runs on a separate worker fleet</strong></td></tr>
-        <tr><td>Contest peak</td><td>100 K people, a surge in the last 15 minutes to ~300 submissions a second</td><td>300 × 20 CPU-s ≈ 6,000 busy cores <strong>→ so we pre-scale before the start; autoscaling would arrive too late</strong></td></tr>
-        <tr><td>Sandbox start-up</td><td>A container takes ~1 s to start; a microVM boots in under 125 ms</td><td>At 300 a second, start-up overhead matters <strong>→ so we keep warm pools of sandboxes</strong></td></tr>
-        <tr><td>Test data</td><td>3,000 problems × 100 tests × ~1 MB ≈ 300 GB</td><td><strong>→ so test sets live in blob storage, versioned, and are cached on worker disks</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much work is one submission?</strong></td><td data-l="Working"><ol>
+          <li>Up to 100 tests × ~0.2 seconds of CPU each.</li>
+          <li>≈ <strong>20 CPU-seconds</strong> (less if it fails early).</li></ol></td>
+          <td data-l="So we"><strong>→ so running tests, not the API, is the cost</strong>: judging gets its own fleet.</td></tr>
+        <tr><td data-l="Question"><strong>How much at the contest peak?</strong></td><td data-l="Working"><ol>
+          <li>100,000 people; in the last 15 minutes, ~300 submissions a second.</li>
+          <li>300 × 20 CPU-seconds = <strong>6,000 cores busy</strong> at once.</li></ol></td>
+          <td data-l="So we"><strong>→ so pre-scale before the start</strong>; autoscaling would arrive too late.</td></tr>
+        <tr><td data-l="Question"><strong>How expensive is starting a sandbox?</strong></td><td data-l="Working"><ol>
+          <li>A container takes about 1 second to start; a Firecracker micro-VM boots in about 125 ms.</li>
+          <li>At 300 submissions a second, start-up alone could cost 300 core-seconds every second.</li></ol></td>
+          <td data-l="So we"><strong>→ so keep warm pools</strong> of ready sandboxes.</td></tr>
+        <tr><td data-l="Question"><strong>How much test data?</strong></td><td data-l="Working"><ol>
+          <li>3,000 problems × 100 tests × ~1 MB = <strong>300 GB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so test sets live in blob storage</strong>, versioned and cached on workers' disks.</td></tr>
+        <tr><td data-l="Question"><strong>What about normal days?</strong></td><td data-l="Working"><ol>
+          <li>2 million submissions a day ÷ 86,400 seconds ≈ <strong>25 a second</strong>.</li></ol></td>
+          <td data-l="So we">Modest: the contest peak sizes the system.</td></tr>
       </tbody>
     </table>
-    <p>Skip estimating problem-page traffic: static content behind a CDN.</p>
+    <p><strong>What we skip, and why:</strong> problem-page traffic. It's static content behind a CDN.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>problem</em> (with limits and a versioned set of tests), a <em>submission</em> (code, language and verdict), a <em>language runtime</em> (a sandbox image per language), and a <em>contest</em> with each participant's score. Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Problem</strong>, with limits and a <strong>versioned test set</strong>.</li>
       <li><strong>Submission</strong>: code, language, status and verdict.</li>
       <li><strong>Language runtime</strong>: a sandbox image per language.</li>
       <li><strong>Contest</strong> and <strong>participant score</strong>.</li>
     </ul>
-    <pre class="schema">problems     problem_id, title, time_limit_ms, memory_mb, test_set_version
-test_sets    problem_id, version, object_key (blob), checker (exact | float | special program)
-submissions  submission_id, user_id, problem_id, contest_id?, language, code_key (blob), test_set_version,
-             status (queued | running | done), verdict, tests_passed, runtime_ms, memory_kb, created_at
-scores       contest_id, user_id, solved, penalty_minutes, last_accepted_at    (source of truth; leaderboard derived)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Submitting returns an id and a place in the queue straight away; the verdict comes later, with live progress (“running test 37 of 100”) over a server-sent event stream. A separate quick “run” call returns output for custom input. The leaderboard is a paged read.</div>
     <pre><code>POST /v1/problems/{id}/submissions  {language, code}   Idempotency-Key: …
      → 202 {submission_id, queue_position}
 GET  /v1/submissions/{id}           → {status, verdict, tests_passed, runtime_ms, memory_kb}
@@ -3678,26 +3711,98 @@ POST /v1/problems/{id}/run  {language, code, input}   → {stdout, stderr, runti
 GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved, penalty}]</code></pre>
     <p><strong>Data flow:</strong> submit → save code and a <code>queued</code> row → queue by lane → a judge worker takes it → sandbox: compile, run each test with limits, compare output → verdict → update the row → notify the browser → contest scorer updates the leaderboard.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Submissions and scores are rows in a relational database; the code itself and the test data are files in blob storage, both versioned so any verdict can be reproduced. The live leaderboard is a Redis sorted set rebuilt from the scores table whenever needed.</div>
+    <p><strong>Which stores?</strong> PostgreSQL for problems, submissions and scores. Blob storage for code and versioned test sets. A queue per lane (practice, contest, rejudge). A Redis sorted set per contest for the live board.</p>
+    <pre><code>CREATE TABLE problems (
+  problem_id        BIGINT       PRIMARY KEY,
+  title             VARCHAR(200) NOT NULL,
+  time_limit_ms     INTEGER      NOT NULL,   -- C++ baseline
+  memory_mb         INTEGER      NOT NULL,
+  test_set_version  INTEGER      NOT NULL    -- current version
+);
+
+CREATE TABLE test_sets (
+  problem_id   BIGINT   NOT NULL,
+  version      INTEGER  NOT NULL,
+  object_key   TEXT     NOT NULL,          -- tests/{problem}/{version}.tar.zst
+  checker      SMALLINT NOT NULL,          -- 1 exact, 2 float tolerance, 3 special program
+  test_count   SMALLINT NOT NULL,
+  PRIMARY KEY (problem_id, version)
+);
+
+CREATE TABLE languages (
+  language_id      VARCHAR(16) PRIMARY KEY,  -- 'cpp20', 'python3.13'
+  image            TEXT        NOT NULL,     -- pinned sandbox image digest
+  time_multiplier  REAL        NOT NULL      -- Python: 3.0, Java: 2.0, C++: 1.0
+);
+
+CREATE TABLE submissions (
+  submission_id     BIGINT      PRIMARY KEY,
+  user_id           BIGINT      NOT NULL,
+  problem_id        BIGINT      NOT NULL,
+  contest_id        BIGINT,
+  language_id       VARCHAR(16) NOT NULL,
+  code_key          TEXT        NOT NULL,   -- code/{submission_id}
+  test_set_version  INTEGER     NOT NULL,   -- judged against this
+  status            SMALLINT    NOT NULL,   -- 1 queued, 2 running, 3 done
+  verdict           SMALLINT,               -- 1 AC, 2 WA, 3 TLE, 4 MLE, 5 RE, 6 CE
+  tests_passed      SMALLINT,
+  runtime_ms        INTEGER,
+  memory_kb         INTEGER,
+  created_at        TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX submissions_by_user ON submissions (user_id, created_at DESC);
+CREATE INDEX submissions_by_problem ON submissions (problem_id, test_set_version);
+
+CREATE TABLE contest_scores (
+  contest_id        BIGINT   NOT NULL,
+  user_id           BIGINT   NOT NULL,
+  solved            SMALLINT NOT NULL,
+  penalty_minutes   INTEGER  NOT NULL,     -- time + 20 per wrong attempt (ICPC style)
+  last_accepted_at  TIMESTAMPTZ,
+  PRIMARY KEY (contest_id, user_id)
+);</code></pre>
+    <pre><code>-- Redis
+board:{contest}   sorted set, member = user_id,
+                  score = solved × 10^6 − penalty_minutes   (higher is better)</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST …/submissions</code></td><td data-l="What">Store the code blob; <code>INSERT INTO submissions … status = 1</code> with the current <code>test_set_version</code>; enqueue the id on the right lane</td><td data-l="Uses">Primary key; the idempotency key prevents duplicates</td></tr>
+        <tr><td>Judge worker</td><td data-l="What">Load code and the cached test set; compile and run in a fresh sandbox; <code>UPDATE submissions SET status = 3, verdict = ? WHERE submission_id = ? AND status = 2</code></td><td data-l="Uses">Conditional update: a retried job can't write a second verdict</td></tr>
+        <tr><td>Accepted in a contest</td><td data-l="What">One transaction updates <code>contest_scores</code>; then <code>ZADD board:{contest}</code></td><td data-l="Uses">The table is the record; the sorted set is a copy</td></tr>
+        <tr><td><code>GET …/leaderboard</code></td><td data-l="What"><code>ZREVRANGE board:{contest} 0 49</code>, cached for a few seconds</td><td data-l="Uses">Sorted set</td></tr>
+        <tr><td>Rejudge after a test fix</td><td data-l="What">New <code>test_sets</code> row; <code>SELECT submission_id FROM submissions WHERE problem_id = ? AND test_set_version = :old</code>; enqueue on the rejudge lane; recompute scores; rebuild the board</td><td data-l="Uses"><code>submissions_by_problem</code></td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 2 million submissions a day × ~300 bytes ≈ 600 MB of rows a day; the code blobs (a few KB each) are ~10 GB a day: small next to the CPU cost.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: an API, a database, blob storage, one queue, and workers that run code in containers. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>An API, a database and blob storage, one queue, and a pool of judge workers that run code inside containers.</p>
 
-    <h3 id="v1-submit">8.1 Submitting and judging</h3>
+    <h3 id="v1-submit">9.1 Submitting and judging</h3>
     <div id="sc-submit"></div>
     <p>The API stores the code, creates the row, and enqueues only the submission ID (Module 23). A worker loads the code and the test set, compiles, runs each test with time and memory limits, compares the output with the expected answer (or a special checker for problems with many correct answers), and stops at the first failure.</p>
 
-    <h3 id="v1-verdict">8.2 Getting the verdict</h3>
+    <h3 id="v1-verdict">9.2 Getting the verdict</h3>
     <p>The browser listens on a server-sent events stream (Module 19) for progress ("running test 37 of 100"), falling back to polling. Verdicts are written once per submission and test-set version, so a retry never produces a second, different verdict.</p>
 
-    <h3 id="v1-contest">8.3 Contest scores</h3>
+    <h3 id="v1-contest">9.3 Contest scores</h3>
     <p>When a contest submission is accepted, the scorer updates the participant's row (problems solved, penalty minutes) in one transaction, then the leaderboard.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>containers alone aren't a strong boundary (9.1) · noisy neighbours make timing unfair (9.2) · the contest surge (9.3) · test data and runtimes on every worker (9.4) · leaderboard at 100 K entries (9.5) · rejudges and cheating (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>containers alone aren't a strong boundary (10.1) · noisy neighbours make timing unfair (10.2) · the contest surge (10.3) · test data and runtimes on every worker (10.4) · leaderboard at 100 K entries (10.5) · rejudges and cheating (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-sandbox">9.1 Running untrusted code safely <span class="tgt">contained</span></h3>
+    <h3 id="dd-sandbox">10.1 Running untrusted code safely <span class="tgt">contained</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A <em>sandbox</em> is a locked box for running code you don't trust. A container with no network, a read-only disk and strict limits stops most abuse, but containers share the machine's operating-system kernel, so a kernel bug could let code escape. The strong answer wraps it in a second wall (gVisor or a Firecracker micro-VM) that's thrown away after each submission, on machines that hold nothing valuable.</div>
     <div id="sc-sandbox"></div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3709,7 +3814,8 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
     </table>
     <p>Also: never show the output of hidden tests, cap stdout size, and limit error messages so failing submissions can't print the test data out.</p>
 
-    <h3 id="dd-fair">9.2 Fair, repeatable timing <span class="tgt">fair</span></h3>
+    <h3 id="dd-fair">10.2 Fair, repeatable timing <span class="tgt">fair</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Time limits measure CPU time, not clock time. Each sandbox gets its own CPU core on identical machines, so neighbours can't slow it down. Slower languages get published multipliers, and a run that's just over the limit is rerun before it's declared too slow.</div>
     <ul>
       <li>Measure <strong>CPU time</strong> of the program, not wall-clock time.</li>
       <li>Run <strong>one sandbox per dedicated core</strong> on identical machine types, so neighbours don't steal cache and memory bandwidth.</li>
@@ -3717,7 +3823,8 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
       <li>If a run lands just over the limit, <strong>rerun it</strong> before declaring "time limit exceeded".</li>
     </ul>
 
-    <h3 id="dd-peak">9.3 Surviving the contest surge <span class="tgt">verdict under 15 s</span></h3>
+    <h3 id="dd-peak">10.3 Surviving the contest surge <span class="tgt">verdict under 15 s</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Contests start at a known time, so machines are added <em>before</em> they start; waiting for autoscaling would be minutes too late. Contests get their own queue and workers, sandboxes are kept warm, each user can have one submission waiting, and everyone sees their place in the queue.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3727,28 +3834,33 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
       </tbody>
     </table>
 
-    <h3 id="dd-data">9.4 Test data and runtimes on every worker <span class="tgt">verdict time</span></h3>
+    <h3 id="dd-data">10.4 Test data and runtimes on every worker <span class="tgt">verdict time</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Test sets never change once published; a fix creates a new version. Workers keep copies on local disk and load a contest's tests before it starts. Each submission records which test version it was judged against, so its verdict can always be reproduced.</div>
     <ul>
       <li>Test sets are immutable, <strong>versioned</strong> objects in blob storage; workers cache them on local disk by version and pre-load the contest's problems before it starts.</li>
       <li>Language images are pre-pulled onto every worker; a new language version is a new image, rolled out gradually and rejudged against a sample of past submissions first.</li>
       <li>Each submission records the test-set version it was judged against, so every verdict can be reproduced.</li>
     </ul>
 
-    <h3 id="dd-board">9.5 A live leaderboard for 100,000 people <span class="tgt">leaderboard within seconds</span></h3>
+    <h3 id="dd-board">10.5 A live leaderboard for 100,000 people <span class="tgt">leaderboard within seconds</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Ranking is by problems solved, then by penalty time. Both are combined into one number and kept in a Redis sorted set (D20), so updates and “what's my rank?” are instant. The scores table stays the record, and the board can be rebuilt from it.</div>
     <ul>
       <li>Rank by problems solved (more is better), then penalty time (less is better). Encode both into one sortable score and keep it in a <strong>sorted set</strong> (Module 09; Design D20): updates and "my rank" are logarithmic.</li>
       <li>The <code>scores</code> table stays the source of truth; the sorted set can be rebuilt from it after a rejudge or a cache failure.</li>
       <li>Serve the top pages from a cache refreshed every few seconds; many contests freeze the public board in the final hour.</li>
     </ul>
 
-    <h3 id="dd-integrity">9.6 Rejudges and cheating <span class="tgt">correct</span></h3>
+    <h3 id="dd-integrity">10.6 Rejudges and cheating <span class="tgt">correct</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If a test was wrong, a new test version is made, affected submissions are judged again at low priority, and scores and the board are rebuilt. After a contest, code is normalised (names and spacing removed) and compared to find copying; matches go to a person to review.</div>
     <p><strong>Rejudge</strong> after fixing a test: create a new test-set version, re-queue affected submissions on a low-priority lane, recompute scores from verdicts, rebuild the leaderboard. <strong>Plagiarism</strong> is checked after the contest by fingerprinting normalised code (stripping names and whitespace) and comparing submissions per problem; matches go to human review.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One contest submission through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Someone escapes the sandbox.</summary><p class="ans">Defence in depth limits it: the microVM is thrown away, the worker holds no credentials and can't reach other networks, and workers are rebuilt from images regularly. Detect it with system-call auditing and alerts on unexpected network attempts; patch and rotate the fleet.</p></details>
       <details><summary>Add an interactive problem (the program talks to a judge program).</summary><p class="ans">Run the interactor in a second sandbox, connected to the user's program by pipes only, with a time limit on the whole exchange. The checker becomes a program too, versioned with the test set.</p></details>
@@ -3761,7 +3873,8 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Judging is repeatable, so most failures end in a rejudge rather than a wrong result.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3775,7 +3888,8 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Strong isolation (microVMs) at some cost in overhead, offset by warm pools.</li>
@@ -3791,18 +3905,18 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
         <table><tbody>
           <tr><td>0–5</td><td>Frame: languages, limits, contest size, verdict time</td></tr>
           <tr><td>5–10</td><td>Must do, how well, CPU-seconds per submission</td></tr>
-          <tr><td>10–15</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>15–25</td><td>First version: submit → queue → worker → verdict</td></tr>
-          <tr><td>25–50</td><td>Deep dives: the sandbox (9.1), fairness (9.2), the surge (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: the sandbox (10.1), fairness (10.2), the surge (10.3)</td></tr>
           <tr><td>50–60</td><td>Leaderboard or rejudges, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including rejudges and fairness</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: escape, interactive problems, cost</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3826,7 +3940,8 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Run a contest's final 15 minutes in the lab with autoscaling, then with pre-scaling and a separate contest queue, and compare verdict times. Then test yourself with the quiz.</div>
     <p><strong>Contest-day simulator.</strong> A 90-minute contest: 60 submissions a second, surging to 300 a second in the last 15 minutes, on top of 25 a second of practice. Each submission needs 20 CPU-seconds, spread over parallel test runs (about 3 s of wall time when there's no queue). Pick how the fleet behaves and watch the wait for a verdict (red) and the fleet size (dashed).</p>
     <div class="card widget" id="cj">
       <div class="ctl"><label>Fleet</label><span class="seg" id="cj-f"></span></div>
@@ -3869,6 +3984,70 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
         <tr><td><a href="https://github.com/judge0/judge0" target="_blank" rel="noopener">Judge0</a></td><td>An open-source code execution system to read and run.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-isolation">15.1 Isolation technologies: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technology</th><th>How it isolates</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Namespaces + cgroups + seccomp</strong> (containers, nsjail, isolate)</td><td data-l="How">Separate views of processes, files and network; resource limits; a system-call allow-list.</td><td data-l="Strengths">Fast, cheap; what most judges have used for years.</td><td data-l="Weaknesses">Shared kernel: a kernel bug can be an escape.</td></tr>
+        <tr><td><strong>Landlock</strong></td><td data-l="How">An unprivileged process restricts its own file access.</td><td data-l="Strengths">Easy extra layer.</td><td data-l="Weaknesses">Covers files (and some network), not everything.</td></tr>
+        <tr><td><strong>gVisor</strong></td><td data-l="How">A user-space kernel answers the program's system calls.</td><td data-l="Strengths">Small attack surface on the host.</td><td data-l="Weaknesses">Overhead on system-call-heavy code.</td></tr>
+        <tr><td><strong>Firecracker microVMs</strong></td><td data-l="How">A minimal virtual machine per job.</td><td data-l="Strengths">Hardware-backed isolation; ~125 ms boot.</td><td data-l="Weaknesses">More memory per sandbox; needs virtualisation support.</td></tr>
+        <tr><td><strong>WebAssembly</strong></td><td data-l="How">Compile to a sandboxed bytecode.</td><td data-l="Strengths">Very fast start; strong memory safety.</td><td data-l="Weaknesses">Not every language or library compiles to it.</td></tr>
+      </tbody>
+    </table>
+    <p>The IOI's <strong>isolate</strong> and Google's <strong>nsjail</strong> are purpose-built jails; DOMjudge (used by ICPC) and DMOJ are complete open-source judges.</p>
+
+    <h3 id="deeper-timing">15.2 Measuring time honestly</h3>
+    <ul>
+      <li><strong>CPU time vs wall time:</strong> CPU time ignores waiting, but a program can sleep forever; enforce both (a wall limit a few times the CPU limit).</li>
+      <li><strong>Noise sources:</strong> CPU frequency scaling, turbo boost, shared caches, hyper-threading siblings, and garbage-collector pauses. Judges pin cores, disable turbo and hyper-threading where possible, and use identical hardware.</li>
+      <li><strong>Counting instructions</strong> instead of time (some judges and teaching tools do) is perfectly repeatable but ignores memory behaviour.</li>
+      <li><strong>Side channels:</strong> timing and cache attacks (Spectre-class) mean even a strong sandbox shouldn't share a core with another user's code.</li>
+    </ul>
+
+    <h3 id="deeper-checkers">15.3 Checking answers</h3>
+    <ul>
+      <li><strong>Exact match</strong> after trimming whitespace; <strong>float tolerance</strong> (absolute or relative error, say 10<sup>−6</sup>); <strong>special checkers</strong> (a program that validates any correct answer, such as any valid path); <strong>interactive problems</strong>, where the judge and solution talk through pipes.</li>
+      <li>Checkers run in the sandbox too: they read untrusted output.</li>
+    </ul>
+
+    <h3 id="deeper-plagiarism">15.4 Detecting copied code</h3>
+    <ul>
+      <li><strong>MOSS</strong> (Stanford) uses <em>winnowing</em>: hash every k-gram of normalised tokens and keep the minimum hash in each window, so matching fingerprints survive renaming and reordering.</li>
+      <li>Abstract-syntax-tree comparison catches deeper rewrites; matches are evidence for human review, never an automatic penalty.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Sandbox</td><td data-l="Means">A restricted environment for running untrusted code.</td></tr>
+        <tr><td>seccomp</td><td data-l="Means">A Linux filter on which system calls a process may make.</td></tr>
+        <tr><td>cgroups</td><td data-l="Means">Linux limits on CPU, memory and process count.</td></tr>
+        <tr><td>Namespaces</td><td data-l="Means">Separate views of processes, files and network for a group of processes.</td></tr>
+        <tr><td>MicroVM</td><td data-l="Means">A minimal virtual machine that boots in milliseconds.</td></tr>
+        <tr><td>Warm pool</td><td data-l="Means">Sandboxes started in advance to skip start-up time.</td></tr>
+        <tr><td>Rejudge</td><td data-l="Means">Re-running submissions against a corrected test set.</td></tr>
+        <tr><td>Winnowing</td><td data-l="Means">Choosing a few fingerprints from code to compare for copying.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener">Firecracker</a> (NSDI 2020) and <a href="https://gvisor.dev/docs/architecture_guide/security/" target="_blank" rel="noopener">gVisor's security model</a></td><td>The two stronger walls.</td></tr>
+        <tr><td><a href="https://github.com/google/nsjail" target="_blank" rel="noopener">nsjail</a> and <a href="https://github.com/ioi/isolate" target="_blank" rel="noopener">isolate</a> (IOI)</td><td>Jails built for exactly this workload.</td></tr>
+        <tr><td><a href="https://man7.org/linux/man-pages/man2/seccomp.2.html" target="_blank" rel="noopener">seccomp(2)</a>, <a href="https://docs.kernel.org/admin-guide/cgroup-v2.html" target="_blank" rel="noopener">cgroup v2</a> and <a href="https://www.kernel.org/doc/html/latest/userspace-api/landlock.html" target="_blank" rel="noopener">Landlock</a></td><td>The Linux building blocks.</td></tr>
+        <tr><td><a href="https://github.com/domjudge/domjudge" target="_blank" rel="noopener">DOMjudge</a>, <a href="https://github.com/DMOJ/judge-server" target="_blank" rel="noopener">DMOJ</a> and <a href="https://github.com/judge0/judge0" target="_blank" rel="noopener">Judge0</a></td><td>Complete judges to read and run.</td></tr>
+        <tr><td><a href="https://theory.stanford.edu/~aiken/publications/papers/sigmod03.pdf" target="_blank" rel="noopener">Winnowing: local algorithms for document fingerprinting</a> (SIGMOD 2003) and <a href="https://theory.stanford.edu/~aiken/moss/" target="_blank" rel="noopener">MOSS</a></td><td>How copied code is found.</td></tr>
+        <tr><td><a href="https://icpc.global/worldfinals/rules" target="_blank" rel="noopener">ICPC World Finals rules</a></td><td>Penalty time and ranking rules contests use.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="26-search-engine.html"><small>Previous design</small>← D26 · Web search engine</a>
       <a class="next" href="28-deployment-system.html"><small>Next design</small>D28 · Deployment system →</a>
@@ -3887,7 +4066,7 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-submit", {
-    title: "8.1 · From Submit to verdict", sub: "<b>Blue</b> = the submission, <b>teal</b> = queue and progress, <b>green</b> = the verdict.",
+    title: "9.1 · From Submit to verdict", sub: "<b>Blue</b> = the submission, <b>teal</b> = queue and progress, <b>green</b> = the verdict.",
     nodes: [{ id: "b", x: 70, y: 125, w: 100, label: "Browser" }, { id: "api", x: 220, y: 125, w: 110, label: "API" },
       { id: "db", x: 220, y: 225, w: 130, label: "DB + blob", sub: "code, row" }, { id: "q", x: 380, y: 125, w: 110, label: "Queue" },
       { id: "w", x: 540, y: 125, w: 130, label: "Judge worker", sub: "sandbox" }],
@@ -3903,7 +4082,7 @@ GET  /v1/contests/{id}/leaderboard?page_token=…       → [{rank, user, solved
     ],
   });
   Viz.scene("#sc-sandbox", {
-    title: "9.1 · Layers around untrusted code", sub: "<b>Red</b> = an attack, <b>green</b> = the layer that stops it.",
+    title: "10.1 · Layers around untrusted code", sub: "<b>Red</b> = an attack, <b>green</b> = the layer that stops it.",
     nodes: [{ id: "u", x: 90, y: 130, w: 130, label: "User program" }, { id: "sc", x: 300, y: 50, w: 162, label: "seccomp + no network" },
       { id: "cg", x: 300, y: 130, w: 150, label: "cgroup limits", sub: "CPU, memory, pids" }, { id: "fs", x: 300, y: 210, w: 150, label: "Read-only files" },
       { id: "vm", x: 520, y: 130, w: 150, label: "microVM", sub: "thrown away after" }],

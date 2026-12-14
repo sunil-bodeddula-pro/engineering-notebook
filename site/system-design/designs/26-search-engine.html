@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #ix .post { font: .82rem var(--mono); background: var(--surface-2); border-radius: 8px; padding: 8px 12px; margin: 6px 0; }
   #ix .post b { color: var(--accent); }
   #ix ol.res { margin: 8px 0 0; padding-left: 22px; }
@@ -3537,13 +3538,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3599,6 +3602,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Web search: type a few words and get the most relevant pages out of billions, in a fraction of a second, including news from minutes ago. Three things make it hard: the index is far too big for one machine, so each query is sent to thousands of machines and the slowest one sets the response time; relevance is the product, and can only be measured, not proved; and the web changes constantly.</div>
     <p><em>"Design web search: given a query, return the most relevant pages from a crawl of the web, fast, with fresh results when news breaks."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3609,6 +3613,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many pages, how many queries, how fast, how fresh, whether crawling is included, personalisation, spelling correction, and how “good results” are measured. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many pages do we search?</summary><p class="ans">About 10 billion indexed pages, from a much larger crawl.</p><p class="why">Billions of documents means sharding the index across thousands of machines; this single number drives the architecture.</p></details>
       <details><summary>How many queries?</summary><p class="ans">Around 100,000 queries a second at peak.</p><p class="why">Every query fans out to every shard unless we're clever, so shard replicas and caching become essential.</p></details>
@@ -3622,6 +3627,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: return the ten most relevant pages for a query, with titles and snippets; index new and changed pages from the crawler, faster for news; and remove a page from results quickly. Crawling, suggestions, ads and image search are separate systems.</div>
     <ol>
       <li><strong>A user can search</strong> with a text query and get the ten most relevant pages, with a title and snippet each, and more pages on request.</li>
       <li><strong>The system can index new and changed pages</strong> from the crawler, with freshness depending on the kind of page.</li>
@@ -3631,6 +3637,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Results within 300 ms; ranking quality measured and never worse after a change; news searchable in 10 minutes; partial results rather than none when machines fail; and removed pages gone within minutes. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3644,19 +3651,50 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show hundreds of terabytes of text, about 1,000 index shards, and 100 million shard lookups a second if every query asks every shard. They also show why slow shards dominate: asking 1,000 machines means one of them is almost always slow.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Text to index</td><td>10 B pages × ~20 KB of text ≈ 200 TB; the compressed index is a sizeable fraction of that</td><td>Far beyond one machine <strong>→ so we shard: ~10 M pages per shard ≈ 1,000 shards</strong></td></tr>
-        <tr><td>Fan-out</td><td>100 K queries/s × 1,000 shards</td><td>100 M shard lookups a second if every query hits every shard <strong>→ so we cache results, add a smaller top tier, and replicate shards</strong></td></tr>
-        <tr><td>Tail</td><td>If each shard is slow 1% of the time, a query touching 1,000 shards is almost always slow (Module 02)</td><td><strong>→ so we hedge requests and accept partial results</strong></td></tr>
-        <tr><td>Query repetition</td><td>Popular queries repeat heavily; a large share of traffic is a small set of queries</td><td><strong>→ so a result cache in front absorbs a big share of load</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much text is there?</strong></td><td data-l="Working"><ol>
+          <li>10 billion pages × ~20 KB of text each = 200,000,000,000 KB = <strong>200 TB</strong>.</li>
+          <li>The compressed index is a sizeable fraction of that.</li></ol></td>
+          <td data-l="So we">Far beyond one machine.</td></tr>
+        <tr><td data-l="Question"><strong>How many shards?</strong></td><td data-l="Working"><ol>
+          <li>Put ~10 million pages in each shard, small enough to search in a few milliseconds.</li>
+          <li>10,000,000,000 ÷ 10,000,000 = <strong>~1,000 shards</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so shard by document.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How much work is the fan-out?</strong></td><td data-l="Working"><ol>
+          <li>100,000 queries a second × 1,000 shards each.</li>
+          <li>= <strong>100 million shard lookups a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so cache results, add a small top tier, and make copies of each shard.</strong></td></tr>
+        <tr><td data-l="Question"><strong>Why is the slowest shard a problem?</strong></td><td data-l="Working"><ol>
+          <li>Suppose each shard is slow 1% of the time.</li>
+          <li>The chance that all 1,000 are fast is 0.99<sup>1000</sup> ≈ 0.00004.</li>
+          <li>So <strong>almost every query</strong> waits for at least one slow shard.</li></ol></td>
+          <td data-l="So we"><strong>→ so hedge requests and accept partial results.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How often do queries repeat?</strong></td><td data-l="Working"><ol>
+          <li>Popular queries repeat heavily: a large share of traffic is a small set of queries.</li></ol></td>
+          <td data-l="So we"><strong>→ so a result cache in front</strong> absorbs a big share of the load.</td></tr>
       </tbody>
     </table>
-    <p>Skip estimating snippet storage: documents live in a separate store and are fetched only for the final ten results.</p>
+    <p><strong>What we skip, and why:</strong> snippet storage. Page text lives in a separate store and is read only for the final ten results.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>document</em> (one web page), a <em>posting list</em> (for one word, the list of documents that contain it: the heart of an <em>inverted index</em>, like the index at the back of a book), an <em>index shard</em> and its copies, a <em>query</em>, and the <em>blocklist</em> of pages that must not be shown. Section 8 shows how they're stored.</div>
     <ul>
       <li><strong>Document</strong>: a page's URL, title, text, language and quality signals.</li>
       <li><strong>Term</strong> and <strong>posting list</strong>: for each word, the documents containing it, with counts and positions.</li>
@@ -3664,13 +3702,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Query</strong> and <strong>result page</strong>.</li>
       <li><strong>Blocklist entry</strong>: a URL that must not be shown.</li>
     </ul>
-    <pre class="schema">documents   doc_id, url, title, text_key (blob), lang, quality, indexed_at        (document store, sharded by doc_id)
-postings    term → [(doc_id, term_freq, positions)]  sorted by doc_id, compressed  (inside each index shard)
-doc_stats   doc_id → length, static_score                                       (per shard, for ranking)
-blocklist   url_hash, reason, added_at                                          (small, replicated to every front end)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> One public call: search for some words, get ten results and a token for the next page. Inside, the query goes to every shard (“give me your top results”) and then to the document store (“give me titles and snippets for these ten”). The indexer reads crawled pages from a queue.</div>
     <pre><code>GET /v1/search?q=hiking+boots&amp;lang=en&amp;page_token=…
     → {results: [{url, title, snippet}], next_page_token, corrected_query?}
 
@@ -3679,24 +3715,66 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
           Indexer consumes crawled pages from a queue; RealtimeIndexer consumes a stream of news pages</code></pre>
     <p><strong>Data flow:</strong> crawled page → parse and clean → tokenise (lower-case, split, stem) → write postings into index segments → publish segments to shards → serve.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Index shards are files built offline: for each word, a compressed list of documents. Each shard also keeps per-document numbers used in ranking. Page text and titles live in a separate document store, read only for the final ten results. The blocklist is tiny and copied to every front end.</div>
+    <p><strong>Which stores?</strong> Index shards as immutable segment files (Lucene-style) on local SSD and in memory, built by batch jobs and a real-time indexer. A sharded document store (Bigtable-style) keyed by <code>doc_id</code>. A result cache. A small blocklist replicated everywhere.</p>
+    <pre><code>-- inside one index shard (files, built offline)
+term dictionary   term → (posting offset, document frequency)      -- an FST or sorted array
+postings          term → [doc_id gaps, varint- or SIMD-encoded],
+                         [term frequency], [positions]               -- for phrases
+skip data         every 128 postings: (doc_id, offset)               -- jump ahead
+doc stats         doc_id → length, static_score (quality, links, spam)
+tier              0 = top tier (best pages), 1 = base</code></pre>
+    <pre><code>-- document store (wide-column, sharded by doc_id)
+documents  doc_id → url, title, lang, text (compressed),
+                    fetched_at, indexed_at, canonical_doc_id
+
+-- relational / replicated
+CREATE TABLE blocklist (
+  url_hash   BYTEA       PRIMARY KEY,   -- SHA-256 of the normalised URL
+  reason     SMALLINT    NOT NULL,      -- 1 legal, 2 malware, 3 gone, 4 spam
+  added_at   TIMESTAMPTZ NOT NULL,
+  ticket     VARCHAR(64)                -- the request that caused it
+);
+
+-- result cache
+cache  (normalised query, lang, country, page) → [doc_id × 10], TTL minutes</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /v1/search?q=hiking+boots</code></td><td data-l="What">Normalise and spell-check; look in the result cache; on a miss, send to the top tier; if too few good results, to all base shards with a deadline</td><td data-l="Uses">Cache; tiers</td></tr>
+        <tr><td>On each shard</td><td data-l="What">Look up “hiking” and “boots” in the term dictionary; intersect posting lists with skips; score with BM25 + <code>static_score</code>; return top 1,000 (doc_id, score)</td><td data-l="Uses">Term dictionary, postings, doc stats</td></tr>
+        <tr><td>Root</td><td data-l="What">Merge shard results; re-rank the best ~1,000 with the learned model; drop anything in the blocklist</td><td data-l="Uses">Blocklist in memory</td></tr>
+        <tr><td>Snippets</td><td data-l="What">For the final 10 <code>doc_id</code>s, read <code>documents</code> and cut a snippet around the query words</td><td data-l="Uses">Document store, by key</td></tr>
+        <tr><td>Fresh page</td><td data-l="What">The real-time indexer adds it to a small in-memory segment, searchable in minutes; queries search it too and prefer newer copies</td><td data-l="Uses">Real-time segment</td></tr>
+        <tr><td>Takedown</td><td data-l="What"><code>INSERT INTO blocklist</code>; pushed to front ends in seconds; affected cache entries filtered on read</td><td data-l="Uses">Blocklist</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> a shard of 10 million pages has an index of a few hundred GB on SSD with the hottest posting lists in memory; 1,000 shards × several copies is why search runs on thousands of machines.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: one machine with an inverted index, a document store and a query service. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>One machine: an indexer, an inverted index, a document store, and a query service.</p>
 
-    <h3 id="v1-index">8.1 Indexing a page</h3>
+    <h3 id="v1-index">9.1 Indexing a page</h3>
     <div id="sc-index"></div>
     <p>The page's text is split into terms; each term's posting list gains this document. Lists are kept sorted by document ID so they compress well and can be intersected quickly.</p>
 
-    <h3 id="v1-query">8.2 Answering a query</h3>
+    <h3 id="v1-query">9.2 Answering a query</h3>
     <div id="sc-query"></div>
     <p>Look up each query term's posting list, intersect them (or union, scoring partial matches lower), score candidates with a text-relevance formula such as BM25 (rare terms count more; a term repeated in a short document counts more), keep the top 10, then fetch titles and snippets.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>10 B pages on one machine (9.1) · long posting lists are slow to scan (9.2) · text relevance alone ranks spam well (9.3) · rebuilding the index for every new page (9.4) · the fan-out's slowest shard (9.5) · takedowns (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>10 B pages on one machine (10.1) · long posting lists are slow to scan (10.2) · text relevance alone ranks spam well (10.3) · rebuilding the index for every new page (10.4) · the fan-out's slowest shard (10.5) · takedowns (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-shard">9.1 Splitting the index <span class="tgt">latency · availability</span></h3>
+    <h3 id="dd-shard">10.1 Splitting the index <span class="tgt">latency · availability</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Split the index by <em>document</em>: each of ~1,000 shards is a complete small search engine for its 10 million pages. A query goes to one copy of every shard, each returns its best results, and a root server merges them. A small top tier of the best pages answers most queries on its own.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3707,14 +3785,16 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
     </table>
     <p>This is Module 12's scatter-gather, at web scale: a root server sends the query to one replica of every shard, each returns its top results, and the root merges them.</p>
 
-    <h3 id="dd-fast">9.2 Fast posting lists <span class="tgt">latency</span></h3>
+    <h3 id="dd-fast">10.2 Fast posting lists <span class="tgt">latency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Posting lists are stored as gaps between sorted document numbers, which are small and compress to a byte or less. Skip pointers let a search jump over long stretches of a common word's list. And the search stops early once it's sure the top 10 can't change.</div>
     <ul>
       <li><strong>Compression:</strong> store gaps between sorted document IDs, not the IDs, with variable-length encoding; small gaps take a byte or less, so more of the index fits in memory.</li>
       <li><strong>Skip pointers</strong> let an intersection jump over long runs of a common word's list.</li>
       <li><strong>Early termination:</strong> order each list so high-impact documents come first, or use bounds on the best possible score (WAND-style), and stop once the top 10 can't change.</li>
     </ul>
 
-    <h3 id="dd-rank">9.3 Ranking in stages <span class="tgt">relevance</span></h3>
+    <h3 id="dd-rank">10.3 Ranking in stages <span class="tgt">relevance</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Ranking happens in stages. A cheap formula (BM25: rare words and short pages count more) picks ~1,000 candidates; a learned model re-orders them using quality, freshness and clicks; an expensive neural model orders the final few dozen. Every change is tested against human ratings, then on real traffic.</div>
     <div id="sc-rank"></div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3725,7 +3805,8 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
       </tbody>
     </table>
 
-    <h3 id="dd-fresh">9.4 Fresh results without rebuilding everything <span class="tgt">freshness</span></h3>
+    <h3 id="dd-fresh">10.4 Fresh results without rebuilding everything <span class="tgt">freshness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The main index is rebuilt in large batches. A small real-time index takes news pages from a stream within minutes. Every query searches both and merges, preferring the newer copy of a page.</div>
     <ul>
       <li>The <strong>main index</strong> is rebuilt in batches (new segments daily, full rebuilds less often), like an LSM tree's large files (Module 12).</li>
       <li>A small <strong>real-time index</strong> takes news and frequently changing pages from a stream within minutes.</li>
@@ -3733,7 +3814,8 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
       <li>New segments are built offline, checked (size, sample queries), then rolled to shard replicas one at a time.</li>
     </ul>
 
-    <h3 id="dd-tail">9.5 Taming the fan-out's tail <span class="tgt">p99 under 300 ms</span></h3>
+    <h3 id="dd-tail">10.5 Taming the fan-out's tail <span class="tgt">p99 under 300 ms</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> With 1,000 shards, one is almost always slow. So: cache answers to repeated queries, ask the top tier first, send a second copy of a request if the first is slow (a <em>hedged request</em>), and return slightly incomplete results if a few low-priority shards miss the deadline.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3743,14 +3825,17 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
       </tbody>
     </table>
 
-    <h3 id="dd-remove">9.6 Removing a page fast <span class="tgt">removals within minutes</span></h3>
+    <h3 id="dd-remove">10.6 Removing a page fast <span class="tgt">removals within minutes</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Rebuilding the index for one page takes far too long. A small blocklist on every front end filters results as they're served; the next index build drops the page for good.</div>
     <p>Rebuilding the index for one URL is far too slow. Keep a small <strong>blocklist</strong> replicated to every front end and filter results at serve time; the next index build drops the page permanently. The result cache is invalidated for affected queries, or simply filtered on the way out.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A query through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Ten times the queries.</summary><p class="ans">Add replicas per shard (queries scale with replicas, not shards) and more front ends; the result cache absorbs repeated queries. The index size is unchanged, so no re-sharding is needed.</p></details>
       <details><summary>Ten times the pages.</summary><p class="ans">More shards, and the fan-out grows, so lean harder on tiering: a top tier answers most queries, and deeper tiers are searched only when it doesn't return enough good results.</p></details>
@@ -3765,7 +3850,8 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what searchers see, how it's detected, and what limits the damage. With thousands of machines, something is always broken, so “slightly incomplete” is the normal fallback.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3779,7 +3865,8 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Document partitioning (every query touches many shards) for independence and easy growth.</li>
@@ -3795,18 +3882,18 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
         <table><tbody>
           <tr><td>0–5</td><td>Frame: corpus, queries, latency, freshness</td></tr>
           <tr><td>5–10</td><td>Must do, how well, the index-size and fan-out numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>15–25</td><td>First version: indexing and querying one machine</td></tr>
-          <tr><td>25–50</td><td>Deep dives: sharding (9.1), ranking (9.3), the tail (9.5)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: sharding (10.1), ranking (10.3), the tail (10.5)</td></tr>
           <tr><td>50–60</td><td>Freshness or removals, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including how relevance is measured</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: semantic search, spam, shipping ranking changes</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3830,8 +3917,9 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
-    <p><strong>Inverted index playground.</strong> Eight tiny "web pages". Type a query and see each term's posting list, the candidate pages, and their BM25 scores. Notice how a rare word counts more than a common one, and how a short page that repeats your word ranks above a long one. The page called "Boots" is keyword stuffing: it scores near the top on text match alone, which is why real ranking adds quality signals (9.3).</p>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Search a small index in the lab and watch posting lists being intersected and scored. Then test yourself with the quiz.</div>
+    <p><strong>Inverted index playground.</strong> Eight tiny "web pages". Type a query and see each term's posting list, the candidate pages, and their BM25 scores. Notice how a rare word counts more than a common one, and how a short page that repeats your word ranks above a long one. The page called "Boots" is keyword stuffing: it scores near the top on text match alone, which is why real ranking adds quality signals (10.3).</p>
     <div class="card widget" id="ix">
       <div class="ctl"><span class="seg" id="ix-pre"></span></div>
       <input id="ix-q" type="search" aria-label="Search query" value="waterproof hiking boots">
@@ -3872,6 +3960,78 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
         <tr><td><a href="https://www.elastic.co/docs/manage-data/data-store/near-real-time-search" target="_blank" rel="noopener">Near real-time search</a> (Elastic docs)</td><td>How new documents become searchable within a second in Lucene-based engines.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-retrieval">15.1 Retrieval models: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Model</th><th>How it scores</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>TF-IDF</strong></td><td data-l="How">Term frequency × inverse document frequency.</td><td data-l="Strengths">Simple, explainable.</td><td data-l="Weaknesses">Long pages and repetition win too easily.</td></tr>
+        <tr><td><strong>BM25</strong></td><td data-l="How">TF-IDF with saturation (the 10th repeat adds little) and length normalisation.</td><td data-l="Strengths">Still the default first stage in Lucene, Elasticsearch, OpenSearch.</td><td data-l="Weaknesses">Matches words, not meaning.</td></tr>
+        <tr><td><strong>Learning to rank</strong> (LambdaMART)</td><td data-l="How">Gradient-boosted trees trained to order results using hundreds of features.</td><td data-l="Strengths">Combines text, quality, freshness and click signals.</td><td data-l="Weaknesses">Needs labelled data and careful evaluation.</td></tr>
+        <tr><td><strong>Neural re-rankers</strong> (BERT cross-encoders, 2019)</td><td data-l="How">Read query and page together.</td><td data-l="Strengths">Understand meaning and word order.</td><td data-l="Weaknesses">Expensive: only for the final few dozen.</td></tr>
+        <tr><td><strong>Dense retrieval</strong> (embeddings + ANN)</td><td data-l="How">Encode query and pages as vectors; find nearest neighbours.</td><td data-l="Strengths">Finds pages with different words for the same idea.</td><td data-l="Weaknesses">Weaker on exact names and rare terms; big vector indexes.</td></tr>
+        <tr><td><strong>Late interaction</strong> (ColBERT)</td><td data-l="How">A vector per token, matched cheaply at query time.</td><td data-l="Strengths">Near cross-encoder quality, much cheaper.</td><td data-l="Weaknesses">Much larger index.</td></tr>
+        <tr><td><strong>Hybrid</strong></td><td data-l="How">BM25 and dense results merged (for example reciprocal rank fusion).</td><td data-l="Strengths">Best of both; common in practice.</td><td data-l="Weaknesses">Two indexes to run.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-index">15.2 Inside the inverted index</h3>
+    <ul>
+      <li><strong>Compression</strong> of document-id gaps: variable-byte, PForDelta and SIMD-friendly codecs decode billions of integers a second; roaring bitmaps suit dense lists.</li>
+      <li><strong>Query evaluation:</strong> document-at-a-time with WAND or Block-Max WAND skips documents that can't reach the current top-k score.</li>
+      <li><strong>Segments and merges:</strong> Lucene writes immutable segments and merges them in the background, like an LSM tree; deletes are marked and removed at merge time.</li>
+      <li><strong>Positions</strong> enable phrase and proximity scoring at the cost of a much larger index.</li>
+    </ul>
+
+    <h3 id="deeper-google">15.3 How Google's search evolved</h3>
+    <ul>
+      <li><strong>1998:</strong> Brin and Page's paper describes crawling, an inverted index sharded into “barrels”, and PageRank.</li>
+      <li><strong>2000s:</strong> Jeff Dean's WSDM 2009 keynote describes moving the index into memory, tiers, compression formats and caching as traffic and size grew.</li>
+      <li><strong>2010, Caffeine and Percolator:</strong> incremental indexing with transactions on Bigtable replaced batch MapReduce rebuilds; the paper reports a 50% reduction in the average age of documents in search results.</li>
+      <li><strong>2019, BERT in Search:</strong> Google said it would affect about 1 in 10 English searches in the US, mainly longer, conversational queries.</li>
+      <li>Google's ranking-systems guide lists the named systems (for example freshness, helpful content, link analysis) that combine into the final ranking.</li>
+    </ul>
+
+    <h3 id="deeper-eval">15.4 Measuring relevance</h3>
+    <ul>
+      <li><strong>Offline:</strong> human raters judge results on sampled queries; metrics such as NDCG@10 (rewarding good results near the top) and precision@k compare ranking versions.</li>
+      <li><strong>Online:</strong> A/B tests on click-through, “long clicks”, reformulations and abandonment. Interleaving (mixing two rankers' results in one list) detects differences with far less traffic.</li>
+      <li><strong>Click bias:</strong> people click the top result because it's on top; learning from clicks needs position-bias correction.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Inverted index</td><td data-l="Means">For each word, the list of documents containing it.</td></tr>
+        <tr><td>Posting list</td><td data-l="Means">One word's list of documents, with counts and positions.</td></tr>
+        <tr><td>BM25</td><td data-l="Means">The standard text-relevance formula.</td></tr>
+        <tr><td>Scatter-gather</td><td data-l="Means">Send to every shard, merge the answers.</td></tr>
+        <tr><td>Tiered index</td><td data-l="Means">A small index of the best pages searched first.</td></tr>
+        <tr><td>Hedged request</td><td data-l="Means">A backup request to another replica if the first is slow.</td></tr>
+        <tr><td>NDCG</td><td data-l="Means">A ranking quality score that rewards relevant results near the top.</td></tr>
+        <tr><td>Dense retrieval</td><td data-l="Means">Search by vector similarity instead of shared words.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="http://infolab.stanford.edu/~backrub/google.html" target="_blank" rel="noopener">The anatomy of a large-scale hypertextual web search engine</a> (Brin and Page, 1998)</td><td>Where it started.</td></tr>
+        <tr><td><a href="https://static.googleusercontent.com/media/research.google.com/en//people/jeff/WSDM09-keynote.pdf" target="_blank" rel="noopener">Challenges in building large-scale information retrieval systems</a> (Jeff Dean, 2009)</td><td>How serving evolved over a decade.</td></tr>
+        <tr><td><a href="https://research.google/pubs/large-scale-incremental-processing-using-distributed-transactions-and-notifications/" target="_blank" rel="noopener">Percolator</a> (Google, OSDI 2010)</td><td>Incremental indexing for freshness.</td></tr>
+        <tr><td><a href="https://research.google/pubs/the-tail-at-scale/" target="_blank" rel="noopener">The tail at scale</a> (Dean and Barroso)</td><td>Hedged requests and fan-out latency.</td></tr>
+        <tr><td><a href="https://nlp.stanford.edu/IR-book/information-retrieval-book.html" target="_blank" rel="noopener">Introduction to Information Retrieval</a> (free online)</td><td>Indexes, compression and scoring.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1401.6399" target="_blank" rel="noopener">SIMD compression and the intersection of sorted integers</a></td><td>How posting lists are decoded fast.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1901.04085" target="_blank" rel="noopener">Passage re-ranking with BERT</a> and <a href="https://arxiv.org/abs/2004.12832" target="_blank" rel="noopener">ColBERT</a></td><td>Neural ranking stages.</td></tr>
+        <tr><td><a href="https://blog.google/products/search/search-language-understanding-bert/" target="_blank" rel="noopener">Understanding searches better than ever before</a> (Google, 2019) and <a href="https://developers.google.com/search/docs/appearance/ranking-systems-guide" target="_blank" rel="noopener">ranking systems guide</a></td><td>What Google says about its ranking.</td></tr>
+        <tr><td><a href="https://lucene.apache.org/" target="_blank" rel="noopener">Apache Lucene</a> and <a href="https://vespa.ai/" target="_blank" rel="noopener">Vespa</a></td><td>Open-source engines to read and run.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="25-maps-navigation.html"><small>Previous design</small>← D25 · Maps and navigation</a>
       <a class="next" href="27-code-judge.html"><small>Next design</small>D27 · Online code judge →</a>
@@ -3890,7 +4050,7 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-index", {
-    title: "8.1 · Indexing a page", sub: "<b>Blue</b> = the page, <b>teal</b> = terms, <b>green</b> = posting lists updated.",
+    title: "9.1 · Indexing a page", sub: "<b>Blue</b> = the page, <b>teal</b> = terms, <b>green</b> = posting lists updated.",
     nodes: [{ id: "cr", x: 80, y: 120, w: 120, label: "Crawled page" }, { id: "tok", x: 280, y: 120, w: 140, label: "Parse + tokenise", sub: "lower-case, stem" },
       { id: "p1", x: 500, y: 45, w: 160, label: "waterproof → 3, 8, 41" }, { id: "p2", x: 500, y: 120, w: 160, label: "hike → 2, 8, 19, 41" }, { id: "p3", x: 500, y: 195, w: 160, label: "boot → 8, 12, 41" }],
     edges: [["cr", "tok"], ["tok", "p1"], ["tok", "p2"], ["tok", "p3"]],
@@ -3903,7 +4063,7 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
     ],
   });
   Viz.scene("#sc-query", {
-    title: "8.2 · Answering a query", sub: "<b>Blue</b> = lookups, <b>teal</b> = candidates, <b>green</b> = the answer.",
+    title: "9.2 · Answering a query", sub: "<b>Blue</b> = lookups, <b>teal</b> = candidates, <b>green</b> = the answer.",
     nodes: [{ id: "u", x: 70, y: 120, w: 100, label: "User" }, { id: "q", x: 240, y: 120, w: 130, label: "Query service" },
       { id: "ix", x: 450, y: 50, w: 150, label: "Inverted index" }, { id: "ds", x: 450, y: 190, w: 150, label: "Document store" }],
     edges: [["u", "q"], ["q", "ix"], ["q", "ds"]],
@@ -3918,7 +4078,7 @@ internal  Shard.Search(query_terms, k, deadline)  → [(doc_id, score)]   (gRPC,
     ],
   });
   Viz.scene("#sc-rank", {
-    title: "9.3 · A ranking cascade", sub: "Each stage sees fewer documents and spends more per document.",
+    title: "10.3 · A ranking cascade", sub: "Each stage sees fewer documents and spends more per document.",
     nodes: [{ id: "a", x: 90, y: 110, w: 140, label: "Retrieval", sub: "BM25 + quality" }, { id: "b", x: 300, y: 110, w: 140, label: "Learned ranker", sub: "many features" },
       { id: "c", x: 510, y: 110, w: 140, label: "Neural re-ranker", sub: "most expensive" }],
     edges: [["a", "b"], ["b", "c"]],
