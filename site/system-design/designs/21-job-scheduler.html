@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
     svg.lag .wait { fill: var(--red); opacity: .25; } svg.lag .wait-l { fill: none; stroke: var(--red); stroke-width: 1.6; }
   svg.lag .st { fill: var(--accent); }
   svg.lag .tgt5 { stroke: var(--green); stroke-dasharray: 5 4; stroke-width: 1.5; }
@@ -3535,13 +3536,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3597,11 +3600,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A job scheduler runs customers' tasks at set times: “at 3 pm tomorrow”, “every hour”, “every weekday at 9:00”. It sounds like a timer and a queue. The hard parts are time (everyone picks round times like 9:00, and clocks change twice a year), duplicates (several schedulers and workers, any of which can die at the worst moment), and many customers sharing the same machines.</div>
     <p><em>"Design a service that lets customers schedule jobs: run this task at 3 pm tomorrow, or every hour, or every weekday at 9:00. We run the jobs for them on our own machines."</em></p>
     <p>It sounds like a timer and a queue. What makes it hard is <strong>time</strong> (everything wants to run at :00, and time zones shift twice a year), <strong>duplicates</strong> (several schedulers and workers, any of which can die at the worst moment) and <strong>many tenants</strong> sharing one fleet. Products in this space include Kubernetes CronJobs, AWS EventBridge Scheduler, Google Cloud Scheduler, and internal platforms such as Dropbox's task scheduler and Slack's job queue.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: one-off or repeating jobs, what a job does, how punctual it must be, how many jobs, whether a run may happen twice, what happens on failure or when runs overlap, dependencies between jobs, and how many customers share the system. Guess each answer before you open it.</div>
     <p>Spend the first five minutes asking questions. Each answer below changes something specific in the design. Try to guess the answer and its consequence before opening it.</p>
     <div class="qa">
       <details><summary>One-off jobs, recurring jobs, or both?</summary><p class="ans">Both: "at 15:00 on 18 Oct" and cron expressions like <code>0 9 * * MON-FRI</code>.</p><p class="why">Recurring jobs mean we must compute the <em>next</em> run after each one, in the job's time zone, and decide what happens when a run is missed.</p></details>
@@ -3617,6 +3622,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: schedule a job once or on a repeating (cron) schedule in a chosen time zone, and pause, change or delete it; run each job when it's due, retrying failures and following its overlap rule; and show every run's status and result. Job dependencies and sub-second timing are out of scope.</div>
     <ol>
       <li><strong>A customer can schedule a job:</strong> once at a time, or on a recurring cron schedule in a chosen time zone. They can pause, change or delete it.</li>
       <li><strong>The system runs each due job on a worker,</strong> retrying failures with backoff and honouring the job's overlap policy.</li>
@@ -3632,6 +3638,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> 99% of runs start within 5 seconds of their time, even at 9:00 sharp; no accepted job or due run is ever lost; a run never executes twice at the same time; losing a machine delays runs by seconds; and one customer's burst can't delay the others. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3645,20 +3652,51 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that the average is tiny (about 230 runs a second), but that at the top of the hour around 200,000 runs fall due in the same second. That single number decides the dispatch design: the work must be prepared before 9:00, not found at 9:00.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Average dispatch rate</td><td>20M runs ÷ 86,400 s</td><td>~230 a second: <strong>→ so the average is easy</strong>; it's not what we design for</td></tr>
-        <tr><td>Top-of-the-hour peak</td><td>Say 25% of 20M daily runs are hourly jobs at :00 → 5M ÷ 24 ≈ 200,000 due in the same second</td><td><strong>→ so we must have runs loaded and workers ready <em>before</em> :00</strong>, because nothing can read and dispatch 200,000 rows from a database in 5 s</td></tr>
-        <tr><td>Schedules</td><td>50M × ~1 KB</td><td>~50 GB: <strong>→ so one sharded relational database is plenty</strong>; the job table isn't the hard part</td></tr>
-        <tr><td>Run history</td><td>20M runs a day × ~500 B, kept 90 days</td><td>~900 GB: <strong>→ so we partition runs by day</strong> and drop old partitions instead of deleting rows</td></tr>
-        <tr><td>Concurrent executions</td><td>Average 230/s × ~30 s per job ≈ 7,000; at :00, 200,000 start together</td><td><strong>→ so worker capacity follows the clock</strong>: pre-scale before the hour, and spread jobs that don't need :00 exactly</td></tr>
+        <tr><td data-l="Question"><strong>How many runs a second on average?</strong></td><td data-l="Working"><ol>
+          <li>20 million runs a day.</li>
+          <li>20,000,000 ÷ 86,400 seconds ≈ <strong>230 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so the average is easy</strong>; it's not what we design for.</td></tr>
+        <tr><td data-l="Question"><strong>How many runs at 9:00:00 exactly?</strong></td><td data-l="Working"><ol>
+          <li>Say 25% of the 20 million daily runs are hourly jobs set for “:00”: 5 million a day.</li>
+          <li>Spread over 24 hours: 5,000,000 ÷ 24 ≈ <strong>200,000 runs due in the same second</strong>.</li>
+          <li>If the database can find and dispatch 2,000 runs a second, the last 9:00 job starts at 9:01:40.</li></ol></td>
+          <td data-l="So we"><strong>→ so runs must be loaded and workers ready before :00.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big are the job definitions?</strong></td><td data-l="Working"><ol>
+          <li>50 million schedules × ~1 KB each = <strong>~50 GB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so one sharded relational database is plenty.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big is the run history?</strong></td><td data-l="Working"><ol>
+          <li>20 million runs a day × ~500 bytes = 10 GB a day.</li>
+          <li>Kept 90 days: 10 GB × 90 = <strong>~900 GB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so split runs by day</strong> and drop whole days, instead of deleting rows.</td></tr>
+        <tr><td data-l="Question"><strong>How many jobs run at once?</strong></td><td data-l="Working"><ol>
+          <li><em>Little's law</em>: running at once = starts per second × seconds each lasts.</li>
+          <li>Average: 230 a second × ~30 s ≈ <strong>7,000 running at once</strong>.</li>
+          <li>At :00, 200,000 start together: <strong>~30× the average</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so worker capacity follows the clock</strong>: add workers before the hour, and spread jobs that don't need :00 exactly.</td></tr>
       </tbody>
     </table>
-    <p>Skip estimating API traffic for creating and listing jobs. It is tiny next to dispatch, and the interviewer gains nothing from the arithmetic.</p>
+    <p><strong>What we skip, and why:</strong> traffic for creating and listing jobs. It's tiny next to dispatch, and the arithmetic teaches nothing.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>job</em> (what to run and when), a <em>run</em> (one occurrence of a job at one time, with its attempts), a <em>tenant</em> (the customer and their limits), a <em>worker</em> (a machine that runs jobs) and a <em>lease</em> (a worker's claim on a run that expires unless renewed). Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Job</strong>: what to run and when (the schedule definition).</li>
       <li><strong>Run</strong>: one occurrence of a job at one scheduled time, with its attempts.</li>
@@ -3667,13 +3705,12 @@ html.iks-open { overflow: hidden; }
       <li><strong>Lease</strong>: a time-limited claim of a run by a worker.</li>
     </ul>
     <p>The fields that matter (others, like names and descriptions, are obvious):</p>
-    <pre class="schema">jobs(job_id, tenant_id, schedule {cron | at}, time_zone, task {image, args, timeout},
-     retry {max_attempts, backoff}, overlap_policy, next_run_at, enabled, version)
-runs(run_id, job_id, scheduled_for, status, attempt, lease_owner, lease_expires_at, fence, started_at, finished_at, result)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
     <p>Note <code>next_run_at</code>: storing the next due instant (in UTC) is what makes "what's due now?" a simple indexed query. The cron text and time zone are kept to compute the one after.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Customers use a REST API to create, change and list jobs and runs; creating sends an idempotency key so a retry doesn't make two jobs. Our own workers talk to the dispatcher over gRPC: ask for runs, send heartbeats while running, and report results, each call carrying a <em>fence</em> number that proves they still own the run.</div>
     <p>REST for customers; gRPC between our own workers and the dispatcher, because it's internal, chatty and benefits from streaming and strict schemas. The tenant always comes from the API key or token, never from the request body.</p>
     <pre><code>POST   /v1/jobs                     Idempotency-Key: 5f1c…
        {schedule: {cron: "0 9 * * MON-FRI", time_zone: "Asia/Kolkata"} | {at: "2026-10-18T15:00:00Z"},
@@ -3692,15 +3729,81 @@ Heartbeat(run_id, fence)            → ok | lease_lost
 Complete(run_id, fence, result)     → ok | stale_fence</code></pre>
     <p><strong>Data flow:</strong> (1) a job is saved with its <code>next_run_at</code> → (2) a scanner finds jobs falling due soon → (3) it creates a run and advances <code>next_run_at</code> → (4) at the scheduled time the run is handed to a worker under a lease → (5) the worker executes and heartbeats → (6) it reports the result, or the lease expires and the run is retried.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> One relational database, split into shards by job id. The jobs table stores each job's rule and its next due time, indexed so “what's due now?” is a quick lookup. The runs table records every occurrence and is split by day so old history can be dropped in one go. A fast in-memory queue holds runs due in the next few minutes.</div>
+    <p><strong>Which stores?</strong> PostgreSQL (or MySQL), sharded by <code>job_id</code> into 1,024 logical shards. Runs partitioned by day. Redis sorted sets (or an in-memory timing wheel per shard) as the look-ahead delay queue. etcd or ZooKeeper for shard leases.</p>
+    <pre><code>CREATE TABLE jobs (
+  job_id          BIGINT       PRIMARY KEY,
+  tenant_id       BIGINT       NOT NULL,
+  shard           SMALLINT     NOT NULL,     -- hash(job_id) % 1024
+  cron            VARCHAR(100),              -- '0 9 * * MON-FRI', or NULL
+  run_at          TIMESTAMPTZ,               -- one-off time, or NULL
+  time_zone       VARCHAR(64)  NOT NULL,     -- IANA name: 'Asia/Kolkata'
+  task            JSONB        NOT NULL,     -- image, args, timeout_s
+  max_attempts    SMALLINT     NOT NULL,
+  overlap_policy  SMALLINT     NOT NULL,     -- 1 skip, 2 queue, 3 allow
+  misfire_policy  SMALLINT     NOT NULL,     -- 1 run once, 2 run all, 3 skip
+  next_run_at     TIMESTAMPTZ,               -- UTC; NULL when finished
+  enabled         BOOLEAN      NOT NULL,
+  version         INTEGER      NOT NULL      -- for If-Match updates
+);
+-- "what's due in this shard?" is a range read on this index
+CREATE INDEX jobs_due ON jobs (shard, next_run_at) WHERE enabled;
+
+CREATE TABLE runs (
+  run_id            BIGINT       NOT NULL,
+  job_id            BIGINT       NOT NULL,
+  tenant_id         BIGINT       NOT NULL,
+  scheduled_for     TIMESTAMPTZ  NOT NULL,
+  status            SMALLINT     NOT NULL,   -- 1 queued, 2 running, 3 succeeded,
+                                             -- 4 failed, 5 skipped, 6 retry_wait
+  attempt           SMALLINT     NOT NULL,
+  fence             BIGINT       NOT NULL,   -- bumped on every claim
+  lease_owner       VARCHAR(64),
+  lease_expires_at  TIMESTAMPTZ,
+  started_at        TIMESTAMPTZ,
+  finished_at       TIMESTAMPTZ,
+  result            JSONB,                   -- exit code, error class
+  PRIMARY KEY (run_id, scheduled_for),
+  UNIQUE (job_id, scheduled_for)             -- one run per job per time
+) PARTITION BY RANGE (scheduled_for);
+CREATE INDEX runs_by_job ON runs (job_id, scheduled_for DESC);
+CREATE INDEX runs_leases ON runs (lease_expires_at) WHERE status = 2;
+
+CREATE TABLE tenant_quotas (
+  tenant_id        BIGINT   PRIMARY KEY,
+  max_concurrent   INTEGER  NOT NULL,
+  weight           SMALLINT NOT NULL         -- share during contention
+);</code></pre>
+    <pre><code>-- look-ahead delay queue (Redis), one per shard
+due:{shard}   sorted set, score = scheduled_for (epoch ms), member = run_id
+ready:{tenant}  list of run_ids whose time has come, served round-robin</code></pre>
+    <h3 id="schema-queries">Every step, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Step</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Look ahead (every few seconds, per owned shard)</td><td data-l="Query"><code>SELECT … FROM jobs WHERE shard = ? AND enabled AND next_run_at &lt; now() + interval '5 min' ORDER BY next_run_at LIMIT 1000 FOR UPDATE SKIP LOCKED</code>; insert runs; advance <code>next_run_at</code>; <code>ZADD due:{shard}</code></td><td data-l="Uses"><code>jobs_due</code>; <code>UNIQUE (job_id, scheduled_for)</code> as the safety net</td></tr>
+        <tr><td>Due second</td><td data-l="Query"><code>ZRANGEBYSCORE due:{shard} -inf now</code> → push to <code>ready:{tenant}</code></td><td data-l="Uses">Memory: tens of thousands a second</td></tr>
+        <tr><td>Worker claims</td><td data-l="Query"><code>UPDATE runs SET status = 2, fence = fence + 1, lease_owner = ?, lease_expires_at = now() + 30 s WHERE run_id = ? AND status = 1 RETURNING fence</code></td><td data-l="Uses">Primary key; conditional update</td></tr>
+        <tr><td>Heartbeat / complete</td><td data-l="Query"><code>UPDATE runs SET … WHERE run_id = ? AND fence = :my_fence</code>; zero rows means <code>stale_fence</code></td><td data-l="Uses">Fencing token in the <code>WHERE</code></td></tr>
+        <tr><td>Reaper (every few seconds)</td><td data-l="Query"><code>SELECT run_id FROM runs WHERE status = 2 AND lease_expires_at &lt; now()</code>; set to <code>retry_wait</code> or <code>failed</code></td><td data-l="Uses"><code>runs_leases</code></td></tr>
+        <tr><td><code>GET /v1/jobs/{id}/runs?cursor=</code></td><td data-l="Query"><code>SELECT … FROM runs WHERE job_id = ? AND scheduled_for &lt; :cursor ORDER BY scheduled_for DESC LIMIT 50</code> on a replica</td><td data-l="Uses"><code>runs_by_job</code></td></tr>
+        <tr><td>Old history</td><td data-l="Query"><code>DROP TABLE runs_2026_09_14</code> (one partition)</td><td data-l="Uses">Partition by day: no slow deletes</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 200,000 runs × ~50 bytes in the look-ahead queue ≈ 10 MB: the whole 9:00 spike fits in memory long before 9:00.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: one scheduler process checks the database every second for due jobs, creates runs and puts them on a queue for workers. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Build it one request at a time, with the simplest parts that work: stateless API servers, one relational database, one scheduler process, a queue and a pool of workers. Write down what you'll fix later and keep going.</p>
 
-    <h3 id="v1-create">8.1 Creating a job</h3>
+    <h3 id="v1-create">9.1 Creating a job</h3>
     <div id="sc-create"></div>
     <p>The API validates the cron expression and time zone, computes the first <code>next_run_at</code> in UTC, and inserts the job. The idempotency key makes a retried "create" return the same job instead of creating two.</p>
 
-    <h3 id="v1-due">8.2 Finding due jobs</h3>
+    <h3 id="v1-due">9.2 Finding due jobs</h3>
     <div id="sc-due"></div>
     <p>Once a second, a scheduler runs one transaction: select jobs with <code>next_run_at &lt;= now()</code>, insert a run for each, and move each job's <code>next_run_at</code> forward. Because the run insert and the advance happen together, a crash can't create a run twice or skip one. Run ids then go onto a queue.</p>
     <pre><code>BEGIN;
@@ -3710,15 +3813,15 @@ UPDATE jobs SET next_run_at = next_after(cron, time_zone, next_run_at) WHERE job
 COMMIT;</code></pre>
     <p>The unique key <code>(job_id, scheduled_for)</code> is a second safety net: whatever happens, one job can have only one run per scheduled time.</p>
 
-    <h3 id="v1-run">8.3 Running a job</h3>
+    <h3 id="v1-run">9.3 Running a job</h3>
     <div id="sc-run"></div>
     <p>A worker takes a run id from the queue, marks it running, starts the container with a timeout, and writes the result. A failure schedules attempt 2 after a backoff delay. When the run finishes, the API can show it.</p>
 
-    <h3 id="v1-view">8.4 Viewing runs</h3>
+    <h3 id="v1-view">9.4 Viewing runs</h3>
     <p>Reads go to the runs table, filtered by job and paged with a cursor on <code>(scheduled_for, run_id)</code>. A read replica serves the dashboard, so heavy listing never slows the scheduler.</p>
 
     <div class="parked">
-      <h4>Parked for later (we'll fix each in section 9)</h4>
+      <h4>Parked for later (we'll fix each in section 10)</h4>
       <ol>
         <li>One scheduler is a single point of failure, and two would dispatch the same job twice.</li>
         <li>Polling 1,000 rows a second cannot start 200,000 runs at 09:00:00.</li>
@@ -3730,9 +3833,11 @@ COMMIT;</code></pre>
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-twice">9.1 More schedulers, never a double dispatch <span class="tgt">never twice · surviving failures</span></h3>
+    <h3 id="dd-twice">10.1 More schedulers, never a double dispatch <span class="tgt">never twice · surviving failures</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> We need several schedulers in case one dies, but two schedulers mustn't both start the same job. The jobs are split into 1,024 groups (shards); each scheduler holds a lease on some groups, and claims rows with a database lock that others skip past. Even if two schedulers overlap briefly, the database lets only one claim each job, and a unique key allows one run per job per time.</div>
     <p>We need several scheduler processes for availability and throughput, but each due job must be picked up by exactly one of them.</p>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3744,7 +3849,8 @@ COMMIT;</code></pre>
     </table>
     <p><code>SKIP LOCKED</code> lets each claimer skip rows another transaction has already locked, instead of waiting for them. It turns a table into a safe work queue for many consumers.</p>
 
-    <h3 id="dd-peak">9.2 Being on time at the top of the hour <span class="tgt">on time</span></h3>
+    <h3 id="dd-peak">10.2 Being on time at the top of the hour <span class="tgt">on time</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> 200,000 runs due at 9:00:00 can't be found and started from the database in 5 seconds. So the slow work is done early: every few seconds, runs due in the next 5 minutes are loaded into a fast in-memory queue sorted by time; workers are added a few minutes before each hour; and jobs that don't need an exact time are spread across the minute.</div>
     <p>The numbers said 200,000 runs fall due in one second. A database poll that handles 2,000 rows a second would still be dispatching the 09:00 jobs at 09:01:40. The fix is to do the slow work early.</p>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3756,7 +3862,8 @@ COMMIT;</code></pre>
     </table>
     <p>Try all three in the lab in section 13. Watch how the waiting backlog (red) collapses as you add the look-ahead, then ready workers, then spreading.</p>
 
-    <h3 id="dd-lease">9.3 Workers that die, and zombies that come back <span class="tgt">never lost · never twice</span></h3>
+    <h3 id="dd-lease">10.3 Workers that die, and zombies that come back <span class="tgt">never lost · never twice</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A worker owns a run only for 30 seconds at a time and renews that by sending a heartbeat every 10 seconds. If it dies, the heartbeats stop, the lease runs out, and the run is retried. Each claim gets a new <em>fence</em> number, so a worker that froze and woke up later is told “you're no longer the owner” and can't overwrite the real result.</div>
     <div id="sc-lease"></div>
     <ul>
       <li><strong>Leases, not "running" flags:</strong> a worker owns a run only until <code>lease_expires_at</code> (say 30 s), and renews it with heartbeats every 10 s. If heartbeats stop, a reaper finds the expired lease and puts the run back for attempt 2. Nothing stays stuck.</li>
@@ -3765,7 +3872,8 @@ COMMIT;</code></pre>
       <li><strong>Give the job its identity:</strong> pass <code>run_id</code> and <code>attempt</code> to the customer's code as environment variables, so it can make side effects idempotent (for example, "write report for run 7731" instead of "append a report").</li>
     </ul>
 
-    <h3 id="dd-retry">9.4 Retries, timeouts and overlap <span class="tgt">never lost · fair</span></h3>
+    <h3 id="dd-retry">10.4 Retries, timeouts and overlap <span class="tgt">never lost · fair</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Failed runs are retried after waiting longer each time, plus a random amount, so retries don't all hit at once. Errors that retrying can't fix (a missing image) fail straight away. After the last attempt the run is marked failed and the customer is told. If the previous run is still going, the job's overlap rule decides: skip, queue or allow.</div>
     <ul>
       <li><strong>Backoff with jitter:</strong> attempt <em>n</em> waits about <code>base × 2ⁿ</code> plus a random amount, so a downstream outage doesn't cause synchronised retry storms (Module 24).</li>
       <li><strong>Classify errors:</strong> a non-zero exit or a timeout is retryable; "image not found" or "permission denied" is not. Don't waste three attempts on a typo.</li>
@@ -3774,7 +3882,8 @@ COMMIT;</code></pre>
       <li><strong>Overlap policy:</strong> when a run falls due while the previous run of the same job is active, apply <em>skip</em> (record "skipped"), <em>queue</em> (start when the previous finishes) or <em>allow</em>. Kubernetes CronJobs offer a close cousin: <em>Allow</em>, <em>Forbid</em> (skip the new run) and <em>Replace</em> (cancel the running one and start the new one).</li>
     </ul>
 
-    <h3 id="dd-fair">9.5 Fairness and isolation between tenants <span class="tgt">fair and isolated</span></h3>
+    <h3 id="dd-fair">10.5 Fairness and isolation between tenants <span class="tgt">fair and isolated</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One shared queue lets a customer with a million midnight jobs delay everyone. Instead, each customer has their own ready queue, served in turn (weighted by plan), with limits on how many of their jobs run at once. Each job runs in a sandbox with limits on CPU, memory and network, so customers can't affect each other.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3785,7 +3894,8 @@ COMMIT;</code></pre>
     </table>
     <p>Isolation of code matters as much as fairness of time. Run each job in a sandbox with CPU, memory, disk and network limits: containers for trusted internal jobs, lightweight virtual machines (Firecracker, which backs AWS Lambda, is one example) for untrusted customer code. Give each run short-lived credentials scoped to that tenant.</p>
 
-    <h3 id="dd-time">9.6 Time zones, daylight saving and missed runs <span class="tgt">on time · never lost</span></h3>
+    <h3 id="dd-time">10.6 Time zones, daylight saving and missed runs <span class="tgt">on time · never lost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Jobs store the rule and an IANA time zone (such as “America/New_York”), and the next due time is worked out in that zone and saved in UTC. Daylight saving needs rules: 2:30 doesn't exist on the spring-forward day, and 1:30 happens twice in autumn. If the service was down, each job's “misfire” setting says whether to run missed times, run once, or skip.</div>
     <ul>
       <li><strong>Store the rule, not just the instant:</strong> keep the cron text and an IANA time zone ("Asia/Kolkata", "America/New_York"). Compute <code>next_run_at</code> in that zone, then store it in UTC.</li>
       <li><strong>Daylight saving:</strong> in New York, 02:30 doesn't exist on the spring-forward day and 01:30 happens twice in autumn. Pick and document a rule: run a skipped time at the next valid instant, and run a repeated time once (on its first occurrence).</li>
@@ -3793,12 +3903,14 @@ COMMIT;</code></pre>
       <li><strong>Clocks:</strong> the database's clock decides what is due, not each scheduler's clock; servers run NTP. Small skew only shifts a run by milliseconds.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One 9:00 run through every part of the final design.</div>
     <p>This is the picture to leave on the whiteboard. Follow one 09:00 run through every part: sharded schedulers holding leases, a look-ahead delay queue, fair dispatch, leased and fenced workers, a reaper, and capacity planned from the schedule itself.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <p>These are the "what if" questions you should expect after the main design. Answer each in under a minute: name the problem, give the mechanism, state the cost.</p>
     <div class="qa">
       <details><summary>Traffic grows 10×. What breaks first?</summary><p class="ans">The :00 peak, not the database. Dispatch then needs ~2M runs ready in the same second. Add scheduler shards and delay-queue partitions (both scale out by shard), pre-scale more workers, and push harder on spreading: make "any time in this minute" the default for new hourly jobs. The jobs table grows to ~500 GB and still shards easily by job id.</p></details>
@@ -3815,7 +3927,8 @@ COMMIT;</code></pre>
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what customers see, how it's detected, and what limits the damage. Every failure should turn into a delay or a retry (attempt 2), never a lost or doubled run.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3830,7 +3943,8 @@ COMMIT;</code></pre>
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>At-least-once with fencing, instead of pretending to offer exactly-once.</li>
@@ -3858,18 +3972,18 @@ COMMIT;</code></pre>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem (questions in §2)</td></tr>
           <tr><td>5–10</td><td>Must do, how well, and the :00 number</td></tr>
-          <tr><td>10–15</td><td>Nouns and contract</td></tr>
-          <tr><td>15–30</td><td>First working version, 8.1–8.4, with the parked list</td></tr>
-          <tr><td>30–50</td><td>Deep dives: double dispatch (9.1), the :00 peak (9.2), leases and fencing (9.3)</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema</td></tr>
+          <tr><td>15–30</td><td>First working version, 9.1–9.4, with the parked list</td></tr>
+          <tr><td>30–50</td><td>Deep dives: double dispatch (10.1), the :00 peak (10.2), leases and fencing (10.3)</td></tr>
           <tr><td>50–60</td><td>Follow-ups the interviewer picks; wrap up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame the problem, including tenants and overlap</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>22–40</td><td>First working version</td></tr>
-          <tr><td>40–75</td><td>Deep dives 9.1–9.6, interviewer steering</td></tr>
+          <tr><td>40–75</td><td>Deep dives 10.1–10.6, interviewer steering</td></tr>
           <tr><td>75–85</td><td>Follow-ups: region loss, 10×, exactly-once</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10× plan</td></tr>
         </tbody></table></div>
@@ -3893,7 +4007,8 @@ COMMIT;</code></pre>
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, send a 9:00 spike through plain polling, then add the look-ahead queue, ready workers and spreading, and watch the backlog shrink. Then test yourself with the quiz.</div>
     <p><strong>Top-of-the-hour lab.</strong> A burst of jobs falls due at 09:00:00. Choose how runs reach the workers, how many worker slots are ready, and whether flexible jobs are spread across the minute. Each job runs for 20 s. The red area is runs waiting; teal bars are runs starting each second.</p>
     <div class="card widget" id="sl">
       <div class="ctl"><label>Jobs due at 09:00</label><span class="seg" id="sl-n"></span></div>
@@ -3940,6 +4055,79 @@ COMMIT;</code></pre>
         <tr><td><a href="https://slack.engineering/scaling-slacks-job-queue/" target="_blank" rel="noopener">Scaling Slack's job queue</a> (Slack)</td><td>What breaks in a job system at scale, and how it was fixed.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-timers">15.1 Timer data structures: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Structure</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Indexed table + polling</strong></td><td data-l="How">An index on next due time; poll with <code>SKIP LOCKED</code>.</td><td data-l="Strengths">Durable, simple, transactional.</td><td data-l="Weaknesses">Capped by poll rate; spikes become lateness.</td></tr>
+        <tr><td><strong>Binary heap / priority queue</strong></td><td data-l="How">Pop the earliest timer.</td><td data-l="Strengths">O(log n) insert and pop.</td><td data-l="Weaknesses">In memory; must be rebuilt after a crash.</td></tr>
+        <tr><td><strong>Sorted set</strong> (Redis)</td><td data-l="How">Score by due time; range-read what's due.</td><td data-l="Strengths">Shared by many dispatchers; fast.</td><td data-l="Weaknesses">A copy of the truth: must be refillable from the database.</td></tr>
+        <tr><td><strong>Hierarchical timing wheels</strong> (Varghese and Lauck, 1987)</td><td data-l="How">Arrays of slots like a clock's hands: seconds, minutes, hours; timers cascade to finer wheels as they approach.</td><td data-l="Strengths">O(1) insert and expiry for millions of timers.</td><td data-l="Weaknesses">Granularity is a slot. Used in Kafka's request purgatory and Netty.</td></tr>
+        <tr><td><strong>Delayed message queues</strong></td><td data-l="How">The broker holds a message until its time (SQS delay, RabbitMQ delayed exchange, Pulsar delayed delivery).</td><td data-l="Strengths">No scheduler code.</td><td data-l="Weaknesses">Short maximum delays (SQS: 15 minutes); hard to cancel or edit.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-coord">15.2 Coordination and correctness</h3>
+    <ul>
+      <li><strong>Google's distributed cron</strong> (SRE book) runs replicas that agree on launches through Paxos and records each launch's start and finish, so a new leader knows which launches may have been partly done. It notes that skipping is fine for some jobs (garbage collection) and unacceptable for others (payroll), so the choice belongs to the job.</li>
+      <li><strong>Leases need fencing:</strong> a lease says “you probably still own this”; a fence number checked at every write makes it safe even when the old owner wakes up late.</li>
+      <li><strong>Exactly-once execution is impossible</strong> for arbitrary code: a worker can crash after the side effect and before reporting. The honest guarantee is at-least-once plus a run id for the customer's idempotency.</li>
+      <li><strong>Clock trust:</strong> decide what's due by one clock (the database's or the coordinator's), not by each node's.</li>
+    </ul>
+
+    <h3 id="deeper-products">15.3 How real schedulers compare</h3>
+    <table class="stack-sm">
+      <thead><tr><th>System</th><th>What it is</th><th>Notable choice</th></tr></thead>
+      <tbody>
+        <tr><td>Kubernetes CronJob</td><td data-l="What">Creates a Job object on a cron schedule.</td><td data-l="Choice"><code>concurrencyPolicy</code>, <code>startingDeadlineSeconds</code>, <code>timeZone</code>.</td></tr>
+        <tr><td>AWS EventBridge Scheduler</td><td data-l="What">Managed one-off and recurring schedules that call AWS targets.</td><td data-l="Choice">Flexible time windows to spread load; retries and dead-letter queues.</td></tr>
+        <tr><td>Google Cloud Scheduler</td><td data-l="What">Managed cron that calls HTTP, Pub/Sub or App Engine.</td><td data-l="Choice">At-least-once delivery; targets must be idempotent.</td></tr>
+        <tr><td>Quartz, Sidekiq, River</td><td data-l="What">Libraries in Java, Ruby, Go.</td><td data-l="Choice">Database-backed jobs with row locking (River uses PostgreSQL <code>SKIP LOCKED</code>).</td></tr>
+        <tr><td>Dropbox ATF</td><td data-l="What">An asynchronous task framework.</td><td data-l="Choice">Tasks stored in Edgestore, queued in SQS, at-least-once with heartbeats.</td></tr>
+        <tr><td>Airflow, Temporal</td><td data-l="What">Workflow engines.</td><td data-l="Choice">Dependencies and durable multi-step state: the next product up.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-sandbox">15.4 Running untrusted code</h3>
+    <ul>
+      <li><strong>Containers</strong> share the host kernel: fast to start, but a kernel bug is a path between tenants.</li>
+      <li><strong>gVisor</strong> intercepts system calls in a user-space kernel; <strong>Firecracker</strong> microVMs (NSDI 2020) give each job its own lightweight VM in about 125 ms, which is how AWS Lambda isolates customers.</li>
+      <li>Give each run short-lived credentials scoped to its tenant, no access to the metadata endpoint, and network egress rules.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Cron expression</td><td data-l="Means">Five fields (minute, hour, day, month, weekday) describing a repeating time.</td></tr>
+        <tr><td>Misfire</td><td data-l="Means">A scheduled time that passed while the scheduler couldn't run it.</td></tr>
+        <tr><td>Lease / heartbeat</td><td data-l="Means">A claim that expires / the message that renews it.</td></tr>
+        <tr><td>Fencing token</td><td data-l="Means">An increasing number that lets storage reject a stale owner's writes.</td></tr>
+        <tr><td>SKIP LOCKED</td><td data-l="Means">Skip rows other transactions hold, turning a table into a work queue.</td></tr>
+        <tr><td>Timing wheel</td><td data-l="Means">A circular array of time slots for O(1) timers.</td></tr>
+        <tr><td>Thundering herd</td><td data-l="Means">Many things waking at the same moment.</td></tr>
+        <tr><td>Weighted fair queuing</td><td data-l="Means">Serving several queues in turn, in proportion to their weights.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://sre.google/sre-book/distributed-periodic-scheduling/" target="_blank" rel="noopener">Distributed periodic scheduling with cron</a> (Google SRE book)</td><td>Running cron reliably across a fleet.</td></tr>
+        <tr><td><a href="https://kubernetes.io/docs/concepts/workloads/controllers/cron-jobs/" target="_blank" rel="noopener">CronJob</a> (Kubernetes)</td><td>Concurrency policy, deadlines and time zones.</td></tr>
+        <tr><td><a href="https://dropbox.tech/infrastructure/asynchronous-task-scheduling-at-dropbox" target="_blank" rel="noopener">Asynchronous task scheduling at Dropbox</a> and <a href="https://slack.engineering/scaling-slacks-job-queue/" target="_blank" rel="noopener">Scaling Slack's job queue</a></td><td>Two production job systems.</td></tr>
+        <tr><td><a href="https://www.confluent.io/blog/apache-kafka-purgatory-hierarchical-timing-wheels/" target="_blank" rel="noopener">Apache Kafka, purgatory and hierarchical timing wheels</a> (Confluent)</td><td>Timing wheels in production.</td></tr>
+        <tr><td><a href="https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE" target="_blank" rel="noopener">The locking clause</a> (PostgreSQL) and <a href="https://github.com/riverqueue/river" target="_blank" rel="noopener">River</a></td><td>A table as a safe queue.</td></tr>
+        <tr><td><a href="https://docs.aws.amazon.com/scheduler/latest/UserGuide/what-is-scheduler.html" target="_blank" rel="noopener">EventBridge Scheduler</a> (AWS) and <a href="https://cloud.google.com/scheduler/docs" target="_blank" rel="noopener">Cloud Scheduler</a> (Google)</td><td>Managed schedulers and their guarantees.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/nsdi20/presentation/agache" target="_blank" rel="noopener">Firecracker</a> (NSDI 2020)</td><td>Lightweight VMs for untrusted code.</td></tr>
+        <tr><td><a href="https://www.jenkins.io/doc/book/pipeline/syntax/#cron-syntax" target="_blank" rel="noopener">Cron syntax and the H symbol</a> (Jenkins) and the <a href="https://www.iana.org/time-zones" target="_blank" rel="noopener">IANA time zone database</a></td><td>Spreading load, and the source of time-zone rules.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="20-top-k-leaderboard.html"><small>Previous design</small>← D20 · Top-K and leaderboards</a>
       <a class="next" href="22-live-comments.html"><small>Next design</small>D22 · Live comments →</a>
@@ -3960,7 +4148,7 @@ COMMIT;</code></pre>
 
   /* ---------- 8.1 creating a job ---------- */
   Viz.scene("#sc-create", {
-    title: "8.1 · POST /v1/jobs",
+    title: "9.1 · POST /v1/jobs",
     sub: "<b>Blue</b> = request, <b>green</b> = result.",
     nodes: [
       { id: "c", x: 70, y: 70, w: 110, label: "Customer" },
@@ -3980,7 +4168,7 @@ COMMIT;</code></pre>
 
   /* ---------- 8.2 finding due jobs ---------- */
   Viz.scene("#sc-due", {
-    title: "8.2 · The scheduler's loop",
+    title: "9.2 · The scheduler's loop",
     sub: "One transaction a second: find due jobs, create runs, move <code>next_run_at</code>.",
     nodes: [
       { id: "s", x: 90, y: 70, w: 130, label: "Scheduler" },
@@ -4000,7 +4188,7 @@ COMMIT;</code></pre>
 
   /* ---------- 8.3 running ---------- */
   Viz.scene("#sc-run", {
-    title: "8.3 · A worker runs it",
+    title: "9.3 · A worker runs it",
     sub: "<b>Teal</b> = queue message, <b>blue</b> = writes, <b>green</b> = result.",
     nodes: [
       { id: "q", x: 80, y: 70, w: 110, label: "Run queue" },
@@ -4020,7 +4208,7 @@ COMMIT;</code></pre>
 
   /* ---------- 9.3 leases and fencing ---------- */
   Viz.scene("#sc-lease", {
-    title: "9.3 · A lost worker, a reaper and a zombie",
+    title: "10.3 · A lost worker, a reaper and a zombie",
     sub: "<b>Blue</b> = worker A, <b>green</b> = worker B, <b>red</b> = rejected.",
     nodes: [
       { id: "a", x: 80, y: 60, w: 120, label: "Worker A" },

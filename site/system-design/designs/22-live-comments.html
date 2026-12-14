@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
     .fh { display: grid; grid-template-columns: 220px 1fr; gap: 18px; align-items: start; }
   @media (max-width: 640px) { .fh { grid-template-columns: 1fr; } }
   .phone { width: 210px; height: 330px; margin: 0 auto; border: 8px solid var(--ink); border-radius: 26px; background: var(--surface); position: relative; overflow: hidden; }
@@ -3540,13 +3541,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3602,11 +3605,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Live comments are the chat that scrolls beside a live video, as on YouTube Live, Twitch or Facebook Live. Posting comments is a modest load. The challenge is delivery: one comment may need to reach five million screens within two seconds, over phone connections that drop in every tunnel. A good answer separates storing comments, routing them to the right servers, and choosing what each person can actually read.</div>
     <p><em>"Viewers of a live video can post comments. Everyone watching sees new comments appear in near real time. Design it."</em></p>
     <p>The write side is modest; the read side is a fan-out problem. A comment written once may need to reach millions of screens within two seconds, over connections that drop whenever a phone goes into a tunnel. A good answer separates <strong>storing</strong> comments, <strong>routing</strong> them to the right servers, and <strong>delivering</strong> what a person can read.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how big the biggest stream is, how fast comments must appear, whether every viewer must see every comment (no, on huge streams), ordering, scrollback, reactions, moderation and the kinds of devices. Guess each answer before you open it.</div>
     <p>Ask these in the first five minutes. Each answer changes the design; guess before you open it.</p>
     <div class="qa">
       <details><summary>How big is the biggest stream?</summary><p class="ans">Most streams have a few dozen viewers. The largest events reach about 5M concurrent viewers.</p><p class="why">The design has to cover both a long tail of tiny streams and a few huge ones. The huge ones decide the fan-out design.</p></details>
@@ -3621,6 +3626,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: post a comment on a live stream; see new comments appear without refreshing; and scroll back to earlier comments during and after the stream. Replies, individual reactions, search and translation are out of scope.</div>
     <ol>
       <li><strong>A viewer can post a comment</strong> on a live stream.</li>
       <li><strong>Viewers see new comments as they arrive</strong>, without refreshing.</li>
@@ -3636,6 +3642,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> 99% of viewers see a comment within 2 seconds; 50 million viewers in total and 5 million on one stream; keep showing comments during failures even if a few are late; never lose an accepted comment; banned users never appear and removed comments vanish within 5 seconds; and under 5 KB a second of data per phone. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3650,20 +3657,52 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that sending every comment to every viewer on the biggest stream would mean 2.5 billion messages a second, and that a person can only read about 10 comments a second anyway. That mismatch drives the design: batch, sample, and send each viewer what they can read.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Open connections</td><td>50M viewers; a tuned server holds 50–100K long-lived connections</td><td>~500–1,000 connection servers <strong>→ so delivery is a fleet of stateful servers</strong>, separate from the comment API</td></tr>
-        <tr><td>Naive fan-out on the biggest stream</td><td>5M viewers × 500 comments/s</td><td>2.5 <em>billion</em> deliveries a second for one stream <strong>→ so we must not send every comment to every viewer</strong></td></tr>
-        <tr><td>What a human can read</td><td>Comfortably 5–10 short comments a second</td><td><strong>→ so cap each viewer at ~10 comments/s</strong>, batched once a second: 5M messages/s for the stream, spread over ~100 servers</td></tr>
-        <tr><td>Bandwidth per viewer</td><td>10 comments × ~250 bytes once a second</td><td>~2.5 KB/s: within the phone target</td></tr>
-        <tr><td>Writes</td><td>200,000 comments/s × ~300 bytes</td><td>~60 MB/s, ~5 TB a day <strong>→ so a partitioned log in front of a wide-column store</strong>, partitioned by stream and time bucket</td></tr>
+        <tr><td data-l="Question"><strong>How many delivery servers?</strong></td><td data-l="Working"><ol>
+          <li>50 million viewers, each with one open connection.</li>
+          <li>A tuned server holds 50,000–100,000 mostly quiet connections.</li>
+          <li>50,000,000 ÷ 50,000–100,000 = <strong>500–1,000 servers</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so delivery is its own fleet of servers</strong>, separate from the comment API.</td></tr>
+        <tr><td data-l="Question"><strong>What would sending everything cost?</strong></td><td data-l="Working"><ol>
+          <li>The biggest stream: 5 million viewers × 500 comments a second.</li>
+          <li>= <strong>2.5 billion deliveries a second</strong>, for one stream.</li></ol></td>
+          <td data-l="So we"><strong>→ so we must not send every comment to every viewer.</strong></td></tr>
+        <tr><td data-l="Question"><strong>What can a person read?</strong></td><td data-l="Working"><ol>
+          <li>Comfortably 5–10 short comments a second.</li>
+          <li>Cap each viewer at ~10 comments, sent in one batch a second.</li>
+          <li>5 million viewers × 1 batch a second = <strong>5 million messages a second</strong>, over ~100 servers ≈ 50,000 each.</li></ol></td>
+          <td data-l="So we"><strong>→ so batch and sample</strong>: 500× fewer messages.</td></tr>
+        <tr><td data-l="Question"><strong>How much data per phone?</strong></td><td data-l="Working"><ol>
+          <li>10 comments × ~250 bytes, once a second.</li>
+          <li>= <strong>~2.5 KB a second</strong>.</li></ol></td>
+          <td data-l="So we">Within the 5 KB/s target.</td></tr>
+        <tr><td data-l="Question"><strong>How much is written?</strong></td><td data-l="Working"><ol>
+          <li>200,000 comments a second at peak × ~300 bytes = <strong>60 MB a second</strong>.</li>
+          <li>Over a day at a lower average: roughly <strong>5 TB a day</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so a log in front of a wide-column store</strong>, split by stream and minute.</td></tr>
       </tbody>
     </table>
-    <p>Skip estimating total storage for years or API calls for history. They're ordinary, and nothing in the design depends on them.</p>
+    <p><strong>What we skip, and why:</strong> years of storage and history API calls. They're ordinary, and nothing in the design depends on them.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>stream</em> (the live video), a <em>comment</em>, a <em>user</em> (who may be banned), a <em>connection</em> (one viewer's open session on a delivery server) and a <em>moderation action</em> (a removal or ban). Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Stream</strong>: a live video, with its status (live or ended) and owner.</li>
       <li><strong>Comment</strong>: text by a user on a stream at a moment.</li>
@@ -3671,13 +3710,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Connection</strong>: one open viewer session on a connection server.</li>
       <li><strong>Moderation action</strong>: a removal or a ban.</li>
     </ul>
-    <pre class="schema">comments  partition (stream_id, minute_bucket) · sort comment_id (time-ordered, e.g. Snowflake)
-          user_id, text, video_offset_ms, status (visible | removed), score
-streams   stream_id, owner_id, status, started_at, viewer_count (approximate)
-bans      (stream_id or global, user_id) → until</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Posting is a normal REST call with a client id, so a retried post doesn't create a duplicate. Live delivery uses <em>Server-Sent Events</em>: one long HTTP response the server keeps writing to, about once a second, with an id on each batch. When a phone reconnects, it sends the last id it saw and picks up where it left off.</div>
     <p>Posting is an ordinary REST call. Live delivery is one-way from server to viewer, so <strong>Server-Sent Events</strong> fit: plain HTTP, built-in reconnection, and the browser resends the last event id it saw, so the server can resume. WebSockets work too, and are the choice if the same connection must also carry chat typing indicators or other client-to-server traffic. The user always comes from the session token.</p>
     <pre><code>POST /v1/streams/{stream_id}/comments          {text, client_id: "c-4f1…"}
      → 201 {comment_id, created_at}             (client_id dedupes a retried post)
@@ -3689,23 +3726,83 @@ GET  /v1/streams/{stream_id}/live               Accept: text/event-stream
 DELETE /v1/comments/{comment_id}                (author or moderator)</code></pre>
     <p><strong>Data flow:</strong> (1) a comment is checked and accepted → (2) stored, and appended to the stream's log partition → (3) routed to the connection servers that hold viewers of that stream → (4) each server batches, samples and sends once a second → (5) viewers that reconnect resume from their last event id.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Comments are stored in a wide-column database, grouped by stream and minute so one busy stream's writes spread across many partitions over time. A log (Kafka) sits in front to absorb bursts. Bans, streams and removals are small tables. Connections exist only in the delivery servers' memory.</div>
+    <p><strong>Which stores?</strong> Kafka for the comment log (partitioned by <code>stream_id</code>). Cassandra, ScyllaDB or DynamoDB for stored comments, partitioned by stream and minute (Discord partitions messages by channel and a time bucket the same way). Redis pub/sub for live channels. A relational database for streams and bans.</p>
+    <pre><code>-- wide-column store (CQL)
+CREATE TABLE comments (
+  stream_id        bigint,
+  minute_bucket    int,          -- minutes since epoch
+  comment_id       bigint,       -- Snowflake: time-ordered
+  user_id          bigint,
+  text             text,
+  video_offset_ms  int,          -- for replay with the recording
+  status           tinyint,      -- 1 visible, 2 removed
+  score            float,        -- classifier quality score
+  PRIMARY KEY ((stream_id, minute_bucket), comment_id)
+) WITH CLUSTERING ORDER BY (comment_id DESC);
+
+-- idempotent posting: the client's id, kept a day
+CREATE TABLE comment_dedupe (
+  user_id    bigint,
+  client_id  text,
+  comment_id bigint,
+  PRIMARY KEY ((user_id, client_id))
+) WITH default_time_to_live = 86400;</code></pre>
+    <pre><code>-- relational
+CREATE TABLE streams (
+  stream_id    BIGINT      PRIMARY KEY,
+  owner_id     BIGINT      NOT NULL,
+  status       SMALLINT    NOT NULL,   -- 1 live, 2 ended
+  mode         SMALLINT    NOT NULL,   -- 1 open, 2 slow, 3 followers only
+  started_at   TIMESTAMPTZ NOT NULL,
+  ended_at     TIMESTAMPTZ
+);
+CREATE TABLE bans (
+  scope_id     BIGINT      NOT NULL,   -- stream_id, or 0 for platform-wide
+  user_id      BIGINT      NOT NULL,
+  until        TIMESTAMPTZ,            -- NULL = permanent
+  shadow       BOOLEAN     NOT NULL,   -- user still sees their own comments
+  PRIMARY KEY (scope_id, user_id)
+);
+
+-- live layer (memory)
+channel  live:{stream_id}          Redis pub/sub: comments and removals
+buffer   recent:{stream_id}        last ~2 minutes of batches, for resume
+counter  hearts:{stream_id}:{sec}  per-server counts, summed</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST …/comments</code></td><td data-l="Query">Check <code>bans</code> (cached) and the rate limit; insert into <code>comment_dedupe</code> if not exists; produce to Kafka; publish to <code>live:{stream}</code></td><td data-l="Uses">Dedupe key; the log makes it durable</td></tr>
+        <tr><td>Storage writer</td><td data-l="Query">Consume Kafka in batches; <code>INSERT INTO comments</code> with <code>minute_bucket</code> from the id's time</td><td data-l="Uses">Each minute is a new partition</td></tr>
+        <tr><td><code>GET …/live</code></td><td data-l="Query">Subscribe this server to <code>live:{stream}</code> if it isn't already; each second, batch, sample and write to each connection</td><td data-l="Uses">Memory only</td></tr>
+        <tr><td>Reconnect with <code>Last-Event-ID</code></td><td data-l="Query">Replay batches after that id from <code>recent:{stream}</code>; if it's older than the buffer, read history</td><td data-l="Uses">Short buffer, then the table</td></tr>
+        <tr><td><code>GET …/comments?before=</code></td><td data-l="Query"><code>SELECT … FROM comments WHERE stream_id = ? AND minute_bucket = ? AND comment_id &lt; ? LIMIT 50</code>; step back a minute until 50 are found</td><td data-l="Uses">Partition key plus clustering order</td></tr>
+        <tr><td><code>DELETE /v1/comments/{id}</code></td><td data-l="Query"><code>UPDATE comments SET status = 2 …</code>; publish <code>removed</code> on the stream's channel</td><td data-l="Uses">Same path as comments: gone in ~2 s</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> a minute of the busiest stream at 500 comments a second is 30,000 rows × 300 bytes ≈ 9 MB per partition: comfortably small, which is the point of the minute bucket.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: comments go into a database, and each delivery server asks the database every second for new comments for each of its viewers. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Start with an API service, one database and a few connection servers. Get all three requests working, and note what won't scale.</p>
 
-    <h3 id="v1-post">8.1 Posting a comment</h3>
+    <h3 id="v1-post">9.1 Posting a comment</h3>
     <div id="sc-post"></div>
     <p>The API checks the user isn't banned, rate-limits them (say 1 comment every 2 s per user per stream), assigns a time-ordered id and writes the comment. The <code>client_id</code> makes a retried post (the phone lost the response) return the same comment instead of a duplicate.</p>
 
-    <h3 id="v1-watch">8.2 Watching live (version one)</h3>
+    <h3 id="v1-watch">9.2 Watching live (version one)</h3>
     <div id="sc-watch"></div>
     <p>The viewer opens an SSE connection to a connection server. In this first version, the server asks the database once a second for comments newer than the last one it sent to each viewer, and pushes them.</p>
 
-    <h3 id="v1-history">8.3 Scrolling back</h3>
+    <h3 id="v1-history">9.3 Scrolling back</h3>
     <p>A history request reads the newest partition <code>(stream_id, current minute)</code> backwards from the given id, then moves to earlier minute buckets until it has 50 comments. A CDN can cache history pages of ended streams, because they never change.</p>
 
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Each server polling the database for each of its viewers: 50M queries a second.</li>
         <li>A 5M-viewer stream receiving 500 comments a second would mean billions of deliveries.</li>
@@ -3717,9 +3814,11 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-fanout">9.1 Getting each comment to the right servers <span class="tgt">fresh · scale</span></h3>
+    <h3 id="dd-fanout">10.1 Getting each comment to the right servers <span class="tgt">fresh · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each stream gets its own channel. A delivery server listens to a stream's channel only while it has viewers of that stream, then copies each comment to its own viewers. Viewers of the same stream are sent to the same group of servers, so a comment crosses the network once per server, not once per viewer.</div>
     <div id="sc-fanout"></div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3731,7 +3830,8 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     </table>
     <p>The channel layer can be Redis pub/sub (fast, fire-and-forget) or a log such as Kafka (replayable, with retention). A common split: Kafka partitions hold the durable comment log; a lightweight pub/sub tier does the live fan-out to connection servers; the log is the source for recovery.</p>
 
-    <h3 id="dd-huge">9.2 The five-million-viewer stream <span class="tgt">fresh · light on phones</span></h3>
+    <h3 id="dd-huge">10.2 The five-million-viewer stream <span class="tgt">fresh · light on phones</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A 5-million-viewer stream can get 500 comments a second; nobody can read that. So each server sends each viewer one batch a second, and when there are too many comments it picks about 10: the creator, moderators, friends, good comments, then a random sample. Your own comment always shows on your screen. Hearts and emoji are sent as counts, and the app animates them.</div>
     <p>During a big moment, a top stream can receive 500 or more comments a second. Delivering them all would cost billions of messages a second, and no human could read them anyway. The answer is product and engineering together:</p>
     <ul>
       <li><strong>Batch:</strong> each connection server sends one message per viewer per second containing that second's comments. Messages per second become viewers × 1 instead of viewers × comments.</li>
@@ -3739,9 +3839,10 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
       <li><strong>Personal first:</strong> a viewer always sees their own comment immediately, inserted by their client, even if the sample left it out for others.</li>
       <li><strong>Reactions as counts:</strong> hearts are counted per second per server and summed; viewers receive "9,100 hearts/s" and the client animates floating hearts locally.</li>
     </ul>
-    <p>The lab in section 13 shows the difference on a phone screen.</p>
+    <p>The lab in section 14 shows the difference on a phone screen.</p>
 
-    <h3 id="dd-hot">9.3 Storing comments without a hot partition <span class="tgt">kept · scale</span></h3>
+    <h3 id="dd-hot">10.3 Storing comments without a hot partition <span class="tgt">kept · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If all of a huge stream's comments go to one database partition, that partition overloads. Comments are grouped by stream <em>and</em> minute, so each minute of a busy stream is a new partition. A log in front absorbs bursts after a big moment, and delivery reads from the log straight away while storage catches up.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3751,7 +3852,8 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
       </tbody>
     </table>
 
-    <h3 id="dd-order">9.4 Ordering, reconnects and duplicates <span class="tgt">fresh · kept</span></h3>
+    <h3 id="dd-order">10.4 Ordering, reconnects and duplicates <span class="tgt">fresh · kept</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Comment ids contain the time, so sorting by id sorts by time with no central counter; two comments a second apart may swap, which is allowed. Each batch has an id; a reconnecting phone sends the last one it saw and the server replays what it missed from a short memory buffer. The app ignores comments it has already shown.</div>
     <div id="sc-resume"></div>
     <ul>
       <li><strong>Time-ordered ids:</strong> comment ids embed a timestamp (a Snowflake-style id, Module 20), so sorting by id is sorting by time. No global sequencer is needed, and two comments a second apart may swap, which the requirements allow.</li>
@@ -3760,7 +3862,8 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
       <li><strong>Reconnect politely:</strong> clients retry with exponential backoff and jitter. The server can send an SSE <code>retry:</code> value to spread reconnections after an incident.</li>
     </ul>
 
-    <h3 id="dd-mod">9.5 Moderation that keeps up <span class="tgt">safe</span></h3>
+    <h3 id="dd-mod">10.5 Moderation that keeps up <span class="tgt">safe</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Quick checks happen before a comment is accepted: banned user, too many comments, blocked words. A classifier scores each comment within about a second. On huge streams, comments wait for that score before going out; on small ones they go out at once and are removed if flagged. Removals travel the same path, so they vanish from screens just as fast.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3771,7 +3874,8 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     </table>
     <p>Also give creators their own moderators, slow mode (a longer per-user rate limit), "followers only" mode, and shadow bans (the banned user still sees their own comments, so they don't simply create a new account).</p>
 
-    <h3 id="dd-conn">9.6 Running the connection servers <span class="tgt">scale · surviving failures</span></h3>
+    <h3 id="dd-conn">10.6 Running the connection servers <span class="tgt">scale · surviving failures</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Delivery servers hold open connections and nothing else, so if one dies its viewers simply reconnect elsewhere. They're tuned to hold tens of thousands of quiet connections each. When deploying, connections are closed gradually over minutes, so 50,000 phones don't all reconnect at the same moment.</div>
     <ul>
       <li><strong>Stateful but disposable:</strong> a connection server holds open connections and its channel subscriptions, nothing else. If it dies, its viewers reconnect elsewhere and resume from their last event id.</li>
       <li><strong>Tuning for many connections:</strong> event-driven servers, raised file-descriptor limits, small per-connection buffers, idle heartbeats every 15–30 s so proxies don't drop quiet connections. LinkedIn has written about serving hundreds of thousands of SSE connections per machine this way.</li>
@@ -3779,12 +3883,14 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
       <li><strong>Load balancing:</strong> balance on connection count, not request rate. Route by <code>stream_id</code> so viewers of the same stream share servers, with a group of servers per huge stream.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One comment through every part of the final design.</div>
     <p>Follow one comment through every part: checks, the log, storage, per-stream channels, connection servers that batch and sample, and the viewers' phones.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <p>Expect several of these after the main design. Give the mechanism and its cost in under a minute.</p>
     <div class="qa">
       <details><summary>A World Cup final: 50M viewers on one stream.</summary><p class="ans">Sampling already caps each viewer at ~10 comments a second, so delivery scales with viewers: 50M messages a second over ~1,000 servers. Add a third fan-out level: regional relay servers subscribe once to the stream channel and feed the connection servers in their region, so the channel has dozens of subscribers instead of a thousand. Pre-scale before kick-off; the schedule is known.</p></details>
@@ -3803,7 +3909,8 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what viewers see, how it's detected, and what limits the damage. Most failures mean a few late comments and a reconnect, never a frozen chat or a lost comment.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3817,7 +3924,8 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Sampling instead of "everyone sees everything" on huge streams.</li>
@@ -3846,18 +3954,18 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem: biggest stream, "must everyone see everything?"</td></tr>
           <tr><td>5–10</td><td>Must do, how well, the fan-out numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns and contract (SSE vs WebSockets)</td></tr>
-          <tr><td>15–28</td><td>First working version 8.1–8.3, parked list</td></tr>
-          <tr><td>28–50</td><td>Deep dives: two-level fan-out (9.1), the huge stream (9.2), resume and order (9.4)</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema (SSE vs WebSockets)</td></tr>
+          <tr><td>15–28</td><td>First working version 9.1–9.3, parked list</td></tr>
+          <tr><td>28–50</td><td>Deep dives: two-level fan-out (10.1), the huge stream (10.2), resume and order (10.4)</td></tr>
           <tr><td>50–60</td><td>Moderation or storage, then follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame the problem, including moderation and replay</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>22–38</td><td>First working version</td></tr>
-          <tr><td>38–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>38–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: 50M viewers, region loss, cost</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10× plan</td></tr>
         </tbody></table></div>
@@ -3881,7 +3989,8 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Compare in the lab what a phone screen shows when every comment is sent versus a sampled batch each second. Then test yourself with the quiz.</div>
     <p><strong>The comment firehose.</strong> The phone shows comments arriving at the rate this viewer would actually receive them. The numbers show what the servers must send.</p>
     <div class="card widget" id="fh">
       <div class="ctl"><label>Viewers on this stream</label><span class="seg" id="fh-v"></span></div>
@@ -3923,6 +4032,76 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-live-comments" target="_blank" rel="noopener">Design Facebook live comments</a> (Hello Interview)</td><td>Another walkthrough of the same problem.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-transport">15.1 Getting bytes to browsers and phones: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Transport</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Short polling</strong></td><td data-l="How">Ask every few seconds.</td><td data-l="Strengths">Works everywhere; cacheable.</td><td data-l="Weaknesses">Wasteful; latency up to the poll interval.</td></tr>
+        <tr><td><strong>Long polling</strong></td><td data-l="How">The server holds the request until there's news.</td><td data-l="Strengths">Works through most proxies.</td><td data-l="Weaknesses">A new request after every message.</td></tr>
+        <tr><td><strong>Server-Sent Events</strong></td><td data-l="How">One long HTTP response of text events.</td><td data-l="Strengths">Built-in reconnect and <code>Last-Event-ID</code>; plain HTTP/2.</td><td data-l="Weaknesses">Server-to-client only; text only.</td></tr>
+        <tr><td><strong>WebSocket</strong> (RFC 6455)</td><td data-l="How">A full-duplex connection upgraded from HTTP.</td><td data-l="Strengths">Both directions; binary; low overhead.</td><td data-l="Weaknesses">Resume, heartbeats and backpressure are yours to build.</td></tr>
+        <tr><td><strong>WebTransport / QUIC</strong></td><td data-l="How">Streams and datagrams over HTTP/3.</td><td data-l="Strengths">No head-of-line blocking; survives network changes.</td><td data-l="Weaknesses">Newer; uneven support.</td></tr>
+        <tr><td><strong>Mobile push</strong> (APNs, FCM)</td><td data-l="How">The OS delivers to a sleeping app.</td><td data-l="Strengths">Works when the app is closed.</td><td data-l="Weaknesses">Throttled, not for live streams of messages.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-fanout">15.2 Fan-out at scale: how others do it</h3>
+    <ul>
+      <li><strong>Discord</strong> runs each server (“guild”) as an Erlang process; to send a message to a guild with hundreds of thousands of members it built Manifold, which groups the target processes by node and sends one message per node, which then fans out locally. It's the same two-level fan-out as this page.</li>
+      <li><strong>Discord's storage</strong> partitions messages by channel and a static time bucket, with Snowflake ids, first on Cassandra (177 nodes by early 2022) and then on ScyllaDB.</li>
+      <li><strong>Phoenix Channels</strong> (Elixir) demonstrated 2 million WebSocket connections on one machine, mostly by raising operating-system limits.</li>
+      <li><strong>Facebook Live</strong> described the “thundering herd” when a public figure starts a broadcast, and solved it at the video layer with request coalescing in its caches: many identical requests wait for one fetch.</li>
+      <li><strong>Durable Objects</strong> (Cloudflare) give each chat room a single-threaded object near its users, a managed version of “one owner per stream”.</li>
+    </ul>
+
+    <h3 id="deeper-sampling">15.3 Choosing what people see</h3>
+    <ul>
+      <li><strong>Reservoir sampling</strong> picks a uniform random sample of k items from a stream of unknown length in one pass.</li>
+      <li><strong>Weighted sampling</strong> (by quality score, relationship, verification) keeps the chat relevant; apply the same seed on every server so viewers in the same room see a similar conversation.</li>
+      <li><strong>Slow mode, followers-only mode and “top chat” vs “live chat”</strong> (as on YouTube) are product forms of the same idea: limit or rank when volume is too high to read.</li>
+    </ul>
+
+    <h3 id="deeper-ops">15.4 Running millions of connections</h3>
+    <ul>
+      <li><strong>Each connection costs memory</strong> (kernel socket buffers, TLS state, app state): 10–50 KB per idle connection is typical, so 100,000 connections need a few GB.</li>
+      <li><strong>Heartbeats</strong> every 15–30 s stop proxies and mobile networks from silently dropping idle connections.</li>
+      <li><strong>Thundering herd on reconnect:</strong> exponential backoff with jitter, a server-sent retry hint, and connection draining on deploys.</li>
+      <li><strong>Backpressure:</strong> a slow phone can't keep up; drop or coalesce batches for that connection rather than buffering without limit.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Fan-out</td><td data-l="Means">Copying one message to many recipients.</td></tr>
+        <tr><td>Pub/sub</td><td data-l="Means">Publishers send to a channel; every subscriber of that channel receives it.</td></tr>
+        <tr><td>SSE / Last-Event-ID</td><td data-l="Means">A one-way event stream over HTTP / the header that resumes it.</td></tr>
+        <tr><td>Hot partition</td><td data-l="Means">One partition receiving far more traffic than others.</td></tr>
+        <tr><td>Time bucketing</td><td data-l="Means">Adding a time window to a partition key to spread writes.</td></tr>
+        <tr><td>Backpressure</td><td data-l="Means">Slowing or dropping when a receiver can't keep up.</td></tr>
+        <tr><td>Connection draining</td><td data-l="Means">Closing connections gradually before a server stops.</td></tr>
+        <tr><td>Shadow ban</td><td data-l="Means">The banned user's posts are visible only to themselves.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.linkedin.com/blog/engineering/archive/instant-messaging-at-linkedin-scaling-to-hundreds-of-thousands-" target="_blank" rel="noopener">Instant messaging at LinkedIn</a> (LinkedIn)</td><td>SSE connection servers in production.</td></tr>
+        <tr><td><a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" target="_blank" rel="noopener">Server-sent events</a> (HTML standard) and <a href="https://www.rfc-editor.org/rfc/rfc6455" target="_blank" rel="noopener">RFC 6455: WebSocket</a></td><td>The two transports, from the source.</td></tr>
+        <tr><td><a href="https://discord.com/blog/how-discord-scaled-elixir-to-5-000-000-concurrent-users" target="_blank" rel="noopener">How Discord scaled Elixir to 5,000,000 concurrent users</a> and <a href="https://discord.com/blog/how-discord-stores-trillions-of-messages" target="_blank" rel="noopener">How Discord stores trillions of messages</a></td><td>Fan-out and time-bucketed storage at scale.</td></tr>
+        <tr><td><a href="https://www.phoenixframework.org/blog/the-road-to-2-million-websocket-connections" target="_blank" rel="noopener">The road to 2 million WebSocket connections</a> (Phoenix)</td><td>How many connections one machine can hold, and what to tune.</td></tr>
+        <tr><td><a href="https://engineering.fb.com/2015/12/03/ios/under-the-hood-broadcasting-live-video-to-millions/" target="_blank" rel="noopener">Broadcasting live video to millions</a> (Facebook)</td><td>Live delivery at the video layer.</td></tr>
+        <tr><td><a href="https://redis.io/docs/latest/develop/pubsub/" target="_blank" rel="noopener">Redis pub/sub</a> and <a href="https://developers.cloudflare.com/durable-objects/" target="_blank" rel="noopener">Durable Objects</a> (Cloudflare)</td><td>Two ways to run per-room channels.</td></tr>
+        <tr><td><a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html" target="_blank" rel="noopener">Partition key design</a> (DynamoDB)</td><td>Avoiding hot partitions.</td></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/fb-live-comments" target="_blank" rel="noopener">Design Facebook live comments</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="21-job-scheduler.html"><small>Previous design</small>← D21 · Distributed job scheduler</a>
       <a class="next" href="23-llm-chat-platform.html"><small>Next design</small>D23 · LLM chat platform →</a>
@@ -3942,7 +4121,7 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-post", {
-    title: "8.1 · POST a comment", sub: "<b>Blue</b> = request, <b>green</b> = result, <b>red</b> = rejected.",
+    title: "9.1 · POST a comment", sub: "<b>Blue</b> = request, <b>green</b> = result, <b>red</b> = rejected.",
     nodes: [{ id: "v", x: 70, y: 70, w: 100, label: "Viewer" }, { id: "api", x: 280, y: 70, w: 140, label: "Comments API", sub: "ban + rate checks" }, { id: "db", x: 500, y: 70, w: 140, label: "Comments store" }],
     edges: [["v", "api"], ["api", "db"]], width: 600, height: 140,
     steps: [
@@ -3955,7 +4134,7 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     ],
   });
   Viz.scene("#sc-watch", {
-    title: "8.2 · Watching (first version)", sub: "Works for a demo; we'll replace the polling in 9.1.",
+    title: "9.2 · Watching (first version)", sub: "Works for a demo; we'll replace the polling in 9.1.",
     nodes: [{ id: "v", x: 70, y: 70, w: 100, label: "Viewer" }, { id: "cs", x: 290, y: 70, w: 150, label: "Connection server" }, { id: "db", x: 510, y: 70, w: 140, label: "Comments store" }],
     edges: [["v", "cs", "SSE"], ["cs", "db", "every 1 s"]], width: 620, height: 140,
     steps: [
@@ -3968,7 +4147,7 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     ],
   });
   Viz.scene("#sc-fanout", {
-    title: "9.1 · Two-level fan-out", sub: "The comment crosses the network once per <b>server</b>, then each server fans out to its own viewers.",
+    title: "10.1 · Two-level fan-out", sub: "The comment crosses the network once per <b>server</b>, then each server fans out to its own viewers.",
     nodes: [{ id: "api", x: 80, y: 120, w: 120, label: "Comments API" }, { id: "ps", x: 280, y: 120, w: 130, label: "Channel", sub: "stream 9" },
       { id: "c1", x: 480, y: 50, w: 140, label: "Server A", sub: "48K viewers of 9" }, { id: "c2", x: 480, y: 120, w: 140, label: "Server B", sub: "51K viewers of 9" }, { id: "c3", x: 480, y: 190, w: 140, label: "Server C", sub: "no viewers of 9" },
       { id: "p", x: 650, y: 85, w: 90, label: "Phones" }],
@@ -3983,7 +4162,7 @@ DELETE /v1/comments/{comment_id}                (author or moderator)</code></pr
     ],
   });
   Viz.scene("#sc-resume", {
-    title: "9.4 · A phone drops off and comes back", sub: "Resume is built into Server-Sent Events.",
+    title: "10.4 · A phone drops off and comes back", sub: "Resume is built into Server-Sent Events.",
     nodes: [{ id: "p", x: 80, y: 80, w: 110, label: "Ben's phone" }, { id: "cs", x: 320, y: 80, w: 160, label: "Connection server", sub: "2-min batch buffer" }, { id: "h", x: 560, y: 80, w: 130, label: "History API" }],
     edges: [["p", "cs"], ["cs", "h", "gap too old?"]], width: 640, height: 160,
     steps: [
