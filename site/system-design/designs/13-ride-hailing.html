@@ -3528,13 +3528,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3590,11 +3592,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A ride-hailing app like Uber: a rider asks for a ride, sees a price, is matched with a nearby driver, and watches the car on a map until the trip ends and payment is taken. Two very different jobs meet here: a flood of driver location updates that only need to be roughly right, and a small number of matching decisions that must be exactly right. Saying this split out loud early is the key to the design.</div>
     <p><em>"Design Uber: riders request a ride from where they are to a destination, see a price estimate, get matched with a nearby driver, and track the car on a map until the trip ends and payment is taken."</em></p>
     <p>Two very different workloads meet here: a firehose of location updates that only need to be roughly right, and a small number of matching decisions that must be exactly right. Saying this split out loud early is the key to the design.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many drivers and how often they report, how fast matching must be, whether a driver can ever get two trips, live tracking, whether the quoted price is fixed, pooled rides, and how many cities. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many drivers online, and how often do they report location?</summary><p class="ans">About 1M at peak, every few seconds.</p><p class="why">~250,000 location writes a second: they can't go to a disk database.</p></details>
       <details><summary>How fast must matching be?</summary><p class="ans">A driver accepts within seconds; the rider sees the match within ~10 s.</p><p class="why">Offers go to one driver at a time with a short timeout.</p></details>
@@ -3607,6 +3611,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: a rider gets a price and requests a ride; the system matches them with a nearby driver who accepts or declines; and both track each other live until the trip ends with payment. Ratings, pooled rides and route-finding internals are out of scope.</div>
     <ol>
       <li><strong>A rider can get a fare estimate and request a ride.</strong></li>
       <li><strong>The system matches the request</strong> with a nearby available driver, who accepts or declines.</li>
@@ -3622,6 +3627,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A driver never has two trips and a request never has two drivers; most requests are matched within 10 seconds; driver positions are at most a few seconds old; a million drivers online; and a request survives a server crash. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3635,18 +3641,48 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show the split: 250,000 location updates a second (too many for a disk database, but each only needs the latest value) against about 1,200 ride requests a second at peak (few, but each must be matched correctly).</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Location updates</td><td>1M drivers ÷ an update every 4 s</td><td>250,000 writes a second, each overwriting the last <strong>→ so an in-memory geo index, not a disk database</strong></td></tr>
-        <tr><td>Staleness</td><td>A car at 50 km/h moves ~13.9 m a second</td><td>A 4 s interval means positions are up to ~56 m old: fine for matching</td></tr>
-        <tr><td>Ride requests</td><td>Say 20M trips a day, peaks ~5× average</td><td>~230 a second average, ~1,200 at peak: modest, but each needs a <em>correct</em> match</td></tr>
-        <tr><td>Location history</td><td>250,000 × 100 bytes</td><td>~25 MB a second (~2 TB a day) <strong>→ so a stream for analytics and trip records, off the matching path</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many location updates a second?</strong></td><td data-l="Working"><ol>
+          <li>About 1 million drivers online at peak.</li>
+          <li>Each reports its position every 4 seconds.</li>
+          <li>1,000,000 ÷ 4 = <strong>250,000 updates a second</strong>, each replacing the previous one.</li></ol></td>
+          <td data-l="So we"><strong>→ so an in-memory index of positions</strong>, not a disk database.</td></tr>
+        <tr><td data-l="Question"><strong>How out of date is a position?</strong></td><td data-l="Working"><ol>
+          <li>A car at 50 km/h covers 50,000 m ÷ 3,600 s ≈ <strong>13.9 m a second</strong>.</li>
+          <li>With an update every 4 seconds, a position can be up to 4 × 13.9 ≈ <strong>56 m</strong> old.</li></ol></td>
+          <td data-l="So we"><strong>→ so 4 seconds is fine for matching</strong>; trips in progress can report more often.</td></tr>
+        <tr><td data-l="Question"><strong>How many ride requests a second?</strong></td><td data-l="Working"><ol>
+          <li>Say 20 million trips a day.</li>
+          <li>20,000,000 ÷ 86,400 seconds ≈ <strong>230 a second</strong> on average.</li>
+          <li>Peaks (Friday night, rain, a concert ending) are ~5× average: <strong>~1,200 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so matching is a modest load</strong>, but every match must be correct.</td></tr>
+        <tr><td data-l="Question"><strong>How much location history?</strong></td><td data-l="Working"><ol>
+          <li>250,000 updates a second × ~100 bytes = <strong>25 MB a second</strong>.</li>
+          <li>× 86,400 seconds ≈ <strong>2 TB a day</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so history goes to a stream</strong> for analytics and trip records, off the matching path.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> rider and driver profiles. They're small, ordinary rows that don't change the design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: <em>riders</em>, <em>drivers</em> and their status, each driver's latest <em>location</em>, a <em>fare quote</em>, the <em>ride</em>, and an <em>offer</em> (a proposal to one driver that expires after a few seconds). Section 8 shows where each is stored.</div>
     <ul>
       <li><strong>Rider</strong>.</li>
       <li><strong>Driver</strong>: with a status.</li>
@@ -3655,14 +3691,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Ride</strong>.</li>
       <li><strong>Offer</strong>: a time-limited proposal to one driver.</li>
     </ul>
-    <pre class="schema">drivers     driver_id, status (offline | available | offered | on_trip), city, vehicle
-geo index   city cell → {driver_id: (lat, lng, ts)}     in memory, TTL ~30 s
-fares       fare_id, rider_id, pickup, destination, price, expires_at
-rides       ride_id, fare_id, rider_id, driver_id, status (requested | matched | in_progress | done | cancelled)
-locks       driver:{id} → ride_id   (SET NX with a TTL)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The rider asks for a fare, then requests a ride with it and gets an id while matching happens in the background. Drivers send their position every few seconds and accept or decline offers. Both apps keep a live connection open to the trip for positions and status changes.</div>
     <pre><code>POST  /v1/fares {pickup, destination}         → {fare_id, price, expires_at}
 POST  /v1/rides {fare_id}                      → 202 {ride_id}   (matching starts)
 POST  /v1/drivers/location {lat, lng}          (every few seconds; often over a persistent connection)
@@ -3670,18 +3703,85 @@ PATCH /v1/rides/{id} {action: accept|decline}  (driver)
 WS    /v1/rides/{id}/stream                    → driver position, status changes</code></pre>
     <p>The rider or driver comes from the session token. A driver can only update their own location and respond to offers made to them.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Two kinds of data with opposite needs. Driver positions are in memory only, organised by map cell, and can be thrown away because drivers report again within seconds. Fares, rides and payments are permanent records in a transactional database, where every change of state must be exactly right.</div>
+    <p><strong>Which stores?</strong> Redis (or an in-house in-memory service) for live positions and driver locks, sharded by city. PostgreSQL (or another transactional store) for fares, rides and payments, also partitioned by city. Kafka for the location stream that feeds history, surge and analytics.</p>
+    <pre><code>-- In memory, per city shard (Redis)
+cell:{h3_cell}        → set of available driver_ids   (H3 resolution ~8–9)
+driver:{id}:pos       → {lat, lng, heading, ts}        TTL 30 s
+driver:{id}:lock      → ride_id                        SET NX PX 10000
+-- or simply: GEOADD drivers:{city} lng lat driver_id, then GEOSEARCH … BYRADIUS</code></pre>
+    <pre><code>CREATE TABLE drivers (
+  driver_id    BIGINT      PRIMARY KEY,
+  city_id      INTEGER     NOT NULL,
+  status       SMALLINT    NOT NULL,   -- 1 offline, 2 available,
+                                       -- 3 offered, 4 on_trip
+  vehicle_type SMALLINT    NOT NULL,
+  updated_at   TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE fares (
+  fare_id       BIGINT      PRIMARY KEY,
+  rider_id      BIGINT      NOT NULL,
+  pickup        POINT       NOT NULL,
+  destination   POINT       NOT NULL,
+  price_minor   BIGINT      NOT NULL,  -- in the currency's smallest unit
+  currency      CHAR(3)     NOT NULL,
+  surge_x100    INTEGER     NOT NULL,  -- 150 = 1.5×
+  expires_at    TIMESTAMPTZ NOT NULL
+);
+
+CREATE TABLE rides (
+  ride_id      BIGINT      PRIMARY KEY,
+  fare_id      BIGINT      NOT NULL UNIQUE,  -- one ride per accepted fare
+  rider_id     BIGINT      NOT NULL,
+  driver_id    BIGINT,
+  city_id      INTEGER     NOT NULL,
+  status       SMALLINT    NOT NULL,   -- 1 requested, 2 matched,
+                                       -- 3 in_progress, 4 done, 5 cancelled
+  requested_at TIMESTAMPTZ NOT NULL,
+  matched_at   TIMESTAMPTZ,
+  ended_at     TIMESTAMPTZ
+);
+-- at most one active ride per driver, enforced by the database
+CREATE UNIQUE INDEX one_active_ride
+  ON rides (driver_id) WHERE status IN (2, 3);
+
+CREATE TABLE offers (                  -- the matching workflow's history
+  ride_id     BIGINT      NOT NULL,
+  driver_id   BIGINT      NOT NULL,
+  offered_at  TIMESTAMPTZ NOT NULL,
+  outcome     SMALLINT,                -- 1 accepted, 2 declined, 3 timed out
+  PRIMARY KEY (ride_id, driver_id)
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/drivers/location</code></td><td data-l="Query">Overwrite <code>driver:{id}:pos</code>; if the cell changed, move the id between <code>cell:</code> sets; append to Kafka</td><td data-l="Uses">Memory only; no database write</td></tr>
+        <tr><td><code>POST /v1/fares</code></td><td data-l="Query">ETA and price from routing and surge; <code>INSERT INTO fares … expires_at = now() + 2 min</code></td><td data-l="Uses">Primary key</td></tr>
+        <tr><td><code>POST /v1/rides</code></td><td data-l="Query"><code>INSERT INTO rides … status = 1</code> (fails if the fare is used or expired); start the matching workflow</td><td data-l="Uses"><code>fare_id</code> unique: a retried request can't create two rides</td></tr>
+        <tr><td>Find candidates</td><td data-l="Query">Read <code>cell:</code> sets for the pickup cell and its ring of neighbours; rank by ETA</td><td data-l="Uses">In-memory sets</td></tr>
+        <tr><td>Offer</td><td data-l="Query"><code>SET driver:42:lock ride:9 NX PX 10000</code>; skip the driver if it fails; <code>INSERT INTO offers</code></td><td data-l="Uses">Redis atomic set-if-absent</td></tr>
+        <tr><td><code>PATCH /v1/rides/{id}</code> accept</td><td data-l="Query">Check the lock is still ours; <code>UPDATE rides SET status = 2, driver_id = 42 WHERE ride_id = 9 AND status = 1</code></td><td data-l="Uses"><code>one_active_ride</code> refuses a second active ride, even if a lock expired</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> a million positions × ~100 bytes = 100 MB: the whole world's live positions fit in one server's memory; sharding by city is for write throughput and isolation, not size.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: write each driver's position to a database row, query nearby rows for each request, and have the rider's app ask for the driver's position every few seconds. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A location service writing to a drivers table, a ride service, and a matcher that queries for nearby drivers.</p>
-    <h3 id="v1-loc">8.1 Reporting locations</h3>
+    <h3 id="v1-loc">9.1 Reporting locations</h3>
     <p>Each driver app sends its position every 4 seconds; the location service updates <code>lat</code> and <code>lng</code> on the driver's row.</p>
-    <h3 id="v1-request">8.2 Requesting and matching</h3>
+    <h3 id="v1-request">9.2 Requesting and matching</h3>
     <div id="sc-match"></div>
     <p>The ride service saves the request; the matcher queries drivers within a bounding box of the pickup, picks the nearest by straight-line distance, and sends that driver an offer.</p>
-    <h3 id="v1-track">8.3 Tracking</h3>
+    <h3 id="v1-track">9.3 Tracking</h3>
     <p>The rider's app polls the ride every few seconds for the driver's position.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>250,000 row updates a second on a disk database, and a two-column range query to find drivers.</li>
         <li>Two matchers can offer the same driver to two riders at once.</li>
@@ -3693,9 +3793,11 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-geo">9.1 Storing and querying locations <span class="tgt">fresh locations · scale</span></h3>
+    <h3 id="dd-geo">10.1 Storing and querying locations <span class="tgt">fresh locations · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> 250,000 updates a second would overwhelm a disk database. Instead, the map is divided into small cells (squares or hexagons), and memory holds “which available drivers are in each cell”. An update just overwrites a driver's entry; “who's near me?” means looking at the rider's cell and its neighbours. Drivers who stop reporting simply expire.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3704,9 +3806,10 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
         <tr><td class="great">✓ Great</td><td><strong>An in-memory geospatial index</strong> sharded by region: map each position to a cell (geohash, Google S2 or Uber's H3 hexagons), keep "cell → available drivers" in memory, with a TTL so drivers who stop reporting disappear</td><td>Updates are cheap overwrites; "near me" means look up the rider's cell and its neighbours. Redis GEO commands (<code>GEOADD</code>, <code>GEOSEARCH</code>) do this on a sorted set. Losing the index is fine: drivers report again within seconds.</td></tr>
       </tbody>
     </table>
-    <p>Section 13 shows how the update interval trades write load against staleness. Design D14 explores the index structures (geohash grids vs quadtrees) in depth.</p>
+    <p>Section 14 shows how the update interval trades write load against staleness. Design D14 explores the index structures (geohash grids vs quadtrees) in depth.</p>
 
-    <h3 id="dd-lock">9.2 Matching without double booking <span class="tgt">correct matching · fast matching</span></h3>
+    <h3 id="dd-lock">10.2 Matching without double booking <span class="tgt">correct matching · fast matching</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Matching finds available drivers nearby, ranked by driving time rather than straight-line distance, and offers the ride to one driver at a time for about 10 seconds. Before offering, it <em>locks</em> the driver in one indivisible step, so a second rider's matcher can't offer the same driver. If the driver declines or time runs out, the lock is released and the next driver is tried.</div>
     <div id="sc-lock"></div>
     <ul>
       <li><strong>Find candidates:</strong> available drivers in nearby cells, ranked by estimated time of arrival (from a routing service, not straight-line distance).</li>
@@ -3715,16 +3818,20 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
       <li><strong>Accept:</strong> a transaction moves the ride to <em>matched</em> and the driver to <em>on trip</em>, conditional on the offer still being theirs.</li>
     </ul>
 
-    <h3 id="dd-durable">9.3 Not losing ride requests <span class="tgt">no lost requests</span></h3>
+    <h3 id="dd-durable">10.3 Not losing ride requests <span class="tgt">no lost requests</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Matching can take a minute of offers and timeouts. The request is saved first and matching runs as a <em>durable workflow</em> that records each step, so if a server crashes another one carries on with the same ride instead of the rider waiting for nothing.</div>
     <p>Matching is a multi-step process with timeouts that can last a minute. Run it as a durable workflow (Module 22) or from a queue: the request is written first, and if a matcher crashes, another one resumes the same ride from its saved state. Peaks are local (a concert ends, it starts raining), so partition matchers by region.</p>
 
-    <h3 id="dd-track">9.4 Live tracking <span class="tgt">fresh locations</span></h3>
+    <h3 id="dd-track">10.4 Live tracking <span class="tgt">fresh locations</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Once matched, the rider's app listens on a live connection for the trip. The driver's updates are forwarded to it, and the app smooths the car's movement between updates so it glides rather than jumps.</div>
     <p>Once matched, the rider's app subscribes to the trip's channel over a WebSocket (Module 19). The driver's updates already flow through the location service; for active trips they're also published to the trip channel. Apps smooth the car's movement between updates so it doesn't jump, and drivers report more often during trips than while idle.</p>
 
-    <h3 id="dd-price">9.5 Pricing and trip records <span class="tgt">correct matching</span></h3>
+    <h3 id="dd-price">10.5 Pricing and trip records <span class="tgt">correct matching</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The fare is calculated when the rider asks and saved with an expiry time, so the price they accepted is the price they pay. Surge pricing compares requests with available drivers per area, worked out by a stream job. Trips and payments go in a transactional database.</div>
     <p>The fare estimate is computed when requested and stored with an expiry, so the price the rider accepted is the price charged. Surge pricing compares demand and supply per cell, computed by a stream job over requests and available drivers. Trip records, payments and receipts go in a transactional database; payments follow Design D16 (idempotency keys, a ledger).</p>
 
-    <h3 id="dd-regions">9.6 Cities, regions and failure <span class="tgt">scale · surviving failures</span></h3>
+    <h3 id="dd-regions">10.6 Cities, regions and failure <span class="tgt">scale · surviving failures</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Matching is local, so everything local (positions, matchers, surge) is split by city: a busy city can't slow down another. If a city's position index is lost, it refills from the next round of updates within seconds. Positions may be slightly stale; assignments and payments must be exact.</div>
     <ul>
       <li>Partition everything that's local (geo index, matchers, surge) by city, so a busy city can't slow another.</li>
       <li>Trips near city boundaries and airport queues need explicit rules.</li>
@@ -3732,12 +3839,14 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
       <li>Say the consistency split explicitly: locations can be stale and lossy; assignments and payments must be strongly consistent.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A request matched through the final design.</div>
     <p>A request matched through the final design.</p>
     <div id="viz-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A stadium empties: 20,000 requests in 10 minutes from one area.</summary><p class="ans">Matching for that city scales out (partitioned workers), surge pricing brings in drivers, and requests queue durably. Consider batch matching: collect requests for a few seconds and solve a small assignment problem for better overall pickup times.</p></details>
       <details><summary>Pooled rides.</summary><p class="ans">Matching becomes an optimisation: insert a new rider into an existing trip if the detour is small. Candidates are drivers already on compatible trips; scoring uses the routing service. It's still one claim per seat, made atomically.</p></details>
@@ -3749,7 +3858,8 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Location failures heal themselves within seconds; matching and payment failures must be resumed, never lost.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3762,7 +3872,8 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>An in-memory geo index (fast, lossy) for locations.</li>
@@ -3792,18 +3903,18 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (driver count, updates, double booking)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers (250K writes/s)</td></tr>
-          <tr><td>9–13</td><td>Nouns and contract</td></tr>
+          <tr><td>9–13</td><td>Nouns, API, schema</td></tr>
           <tr><td>13–20</td><td>First working version, parked list</td></tr>
-          <tr><td>20–40</td><td>Deep dives: geo index (9.1), locking (9.2), durable matching (9.3), tracking (9.4)</td></tr>
+          <tr><td>20–40</td><td>Deep dives: geo index (10.1), locking (10.2), durable matching (10.3), tracking (10.4)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–16</td><td>Nouns and contract</td></tr>
+          <tr><td>11–16</td><td>Nouns, API, schema</td></tr>
           <tr><td>16–24</td><td>First working version</td></tr>
-          <tr><td>24–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>24–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: stadium surge, pooling, failover; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3826,7 +3937,8 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Change how often drivers report in the lab and watch the trade-off between how many writes a second you need and how out of date positions get. Then test yourself with the quiz.</div>
     <p>How often should drivers report their location? Try the numbers. Per-node throughputs are illustrative examples, not benchmarks.</p>
     <div class="card widget" id="rh">
       <div class="row2">
@@ -3867,6 +3979,72 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/uber" target="_blank" rel="noopener">Design Uber</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-index">15.1 Spatial indexes: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Index</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Geohash</strong><br><small>Seen at: Redis GEO, Elasticsearch</small></td><td data-l="How">Interleave latitude and longitude bits into a string; shared prefixes mean nearby.</td><td data-l="Strengths">Works in any key-value store; prefix scans.</td><td data-l="Weaknesses">Neighbours across a cell edge can have very different prefixes; cells distort towards the poles.</td></tr>
+        <tr><td><strong>Google S2</strong></td><td data-l="How">Project the sphere onto a cube and number cells along a Hilbert curve.</td><td data-l="Strengths">Little distortion; covers any region with a few cell ranges.</td><td data-l="Weaknesses">More complex; square cells have unequal neighbours.</td></tr>
+        <tr><td><strong>Uber H3</strong></td><td data-l="How">Hexagons at 16 resolutions.</td><td data-l="Strengths">Every neighbour is the same distance away, which makes rings, smoothing and surge areas simpler.</td><td data-l="Weaknesses">Hexagons don't nest exactly into their parents.</td></tr>
+        <tr><td><strong>Quadtree</strong></td><td data-l="How">Split a square into four when it holds too many points.</td><td data-l="Strengths">Adapts to density (cities vs deserts).</td><td data-l="Weaknesses">Rebalancing under constant movement.</td></tr>
+        <tr><td><strong>R-tree</strong><br><small>Seen at: PostGIS</small></td><td data-l="How">Nested bounding boxes.</td><td data-l="Strengths">Great for shapes and areas.</td><td data-l="Weaknesses">Costly to update 250,000 times a second.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-match">15.2 Matching: greedy vs batched</h3>
+    <ul>
+      <li><strong>Greedy</strong> (this page): give each request the best available driver right now. Simple and fast, but one rider's good match can steal the only driver another rider could reach.</li>
+      <li><strong>Batched matching:</strong> collect requests for a second or two and solve the assignment for all of them together (the Hungarian algorithm or a min-cost flow), minimising total pickup time. Ride-hailing and delivery companies describe using batched matching for this reason.</li>
+      <li><strong>Pooling</strong> makes it a vehicle routing problem: does adding this rider to a car keep every passenger's detour under a limit? Solved with heuristics under tight time limits.</li>
+      <li><strong>ETA quality matters more than the algorithm:</strong> ranking by driving time (accounting for one-way streets, rivers and U-turns) beats ranking by distance. Uber has written about predicting ETAs with deep learning (“DeepETA”) on top of its routing engine.</li>
+    </ul>
+
+    <h3 id="deeper-pricing">15.3 Dynamic pricing</h3>
+    <ul>
+      <li><strong>Surge</strong> raises prices where requests outnumber drivers, to reduce demand and draw drivers in.</li>
+      <li><strong>Smoothing</strong> over time and neighbouring hexagons avoids prices flickering, and caps are common in emergencies (and required by law in some places).</li>
+      <li><strong>Upfront pricing</strong> stores the quoted price, as this design does, which moves the risk of a slow route from the rider to the platform.</li>
+    </ul>
+
+    <h3 id="deeper-platform">15.4 How the big platforms are built</h3>
+    <ul>
+      <li><strong>Uber's dispatch</strong> once used a library called Ringpop (consistent hashing and gossip) to shard live state by area across Node.js servers; later the “Fulfillment platform” rewrite moved trip and driver state onto Google Cloud Spanner for transactions across entities.</li>
+      <li><strong>Push to phones:</strong> Uber built its own real-time push platform for trip updates rather than having apps poll.</li>
+      <li><strong>Cell-based architecture:</strong> isolating cities or regions limits the damage of any failure to one area.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Geohash / S2 / H3</td><td data-l="Means">Ways to divide the map into numbered cells.</td></tr>
+        <tr><td>k-ring</td><td data-l="Means">A cell plus all cells within k steps, for “nearby”.</td></tr>
+        <tr><td>ETA</td><td data-l="Means">Estimated time of arrival, from routing.</td></tr>
+        <tr><td>Distributed lock with TTL</td><td data-l="Means">A claim that expires on its own if the holder disappears.</td></tr>
+        <tr><td>Fencing</td><td data-l="Means">Checking a claim is still current at the final write, so an expired lock can't do harm.</td></tr>
+        <tr><td>Bipartite matching</td><td data-l="Means">Pairing riders with drivers to minimise a total cost.</td></tr>
+        <tr><td>Surge multiplier</td><td data-l="Means">The price factor applied where demand outstrips supply.</td></tr>
+        <tr><td>Dead reckoning</td><td data-l="Means">Estimating position between updates from speed and heading.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.uber.com/blog/h3/" target="_blank" rel="noopener">H3: Uber's hexagonal hierarchical spatial index</a> and <a href="https://h3geo.org/" target="_blank" rel="noopener">the H3 documentation</a></td><td>Why hexagons, and how to use them.</td></tr>
+        <tr><td><a href="https://s2geometry.io/" target="_blank" rel="noopener">S2 Geometry</a></td><td>Google's spherical cell system.</td></tr>
+        <tr><td><a href="https://redis.io/docs/latest/develop/data-types/geospatial/" target="_blank" rel="noopener">Redis geospatial</a></td><td>GEOADD and GEOSEARCH for a simple location index.</td></tr>
+        <tr><td>“Building Uber's Fulfillment Platform”, “DeepETA” and “Uber's real-time push platform” (Uber Engineering blog)</td><td>How a real dispatch system stores state, predicts arrival and updates apps.</td></tr>
+        <tr><td><a href="https://www.uber.com/us/en/marketplace/pricing/surge-pricing/" target="_blank" rel="noopener">How surge pricing works</a> (Uber)</td><td>Dynamic pricing as the company explains it.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Hungarian_algorithm" target="_blank" rel="noopener">Hungarian algorithm</a></td><td>The classic assignment solver behind batched matching.</td></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/uber" target="_blank" rel="noopener">Design Uber</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="12-file-sync.html"><small>Previous design</small>← D12 · File storage and sync</a>
       <a class="next" href="14-proximity-search.html"><small>Next design</small>D14 · Nearby places →</a>
@@ -3886,7 +4064,7 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-match", {
-    title: "8.2 · Requesting and matching (version one)", sub: "<b>Blue</b> = requests, <b>gold</b> = the problem.",
+    title: "9.2 · Requesting and matching (version one)", sub: "<b>Blue</b> = requests, <b>gold</b> = the problem.",
     nodes: [{ id: "ri", x: 70, y: 80, w: 100, label: "Rider" }, { id: "rs", x: 260, y: 80, w: 120, label: "Ride service" }, { id: "db", x: 470, y: 30, w: 130, label: "Drivers table", sub: "lat, lng columns" }, { id: "dr", x: 470, y: 140, w: 110, label: "Driver 42" }],
     edges: [["ri", "rs"], ["rs", "db"], ["rs", "dr", "offer"]], width: 620, height: 190,
     steps: [
@@ -3899,7 +4077,7 @@ WS    /v1/rides/{id}/stream                    → driver position, status chang
     ],
   });
   Viz.scene("#sc-lock", {
-    title: "9.2 · Two matchers want the same driver", sub: "<b>Blue</b> = claims, <b>green</b> = won, <b>red</b> = lost.",
+    title: "10.2 · Two matchers want the same driver", sub: "<b>Blue</b> = claims, <b>green</b> = won, <b>red</b> = lost.",
     nodes: [{ id: "m1", x: 90, y: 50, w: 120, label: "Matcher A", sub: "ride 9" }, { id: "m2", x: 90, y: 170, w: 120, label: "Matcher B", sub: "ride 12" }, { id: "lk", x: 340, y: 110, w: 150, label: "Driver locks", sub: "SET NX + TTL" }, { id: "dr", x: 570, y: 110, w: 110, label: "Driver 42" }],
     edges: [["m1", "lk"], ["m2", "lk"], ["m1", "dr", "offer", { bend: -40 }]], width: 700, height: 230,
     steps: [

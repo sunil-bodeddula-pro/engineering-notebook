@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   svg.geo { width: 100%; height: auto; max-width: 420px; display: block; margin: 0 auto; touch-action: manipulation; cursor: crosshair; background: var(--surface-2); border-radius: 10px; }
   svg.geo rect.cell { fill: none; stroke: var(--line); stroke-width: 1; }
   svg.geo rect.cell.hit { fill: var(--warm-soft); stroke: var(--warm); }
@@ -3537,13 +3538,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3599,11 +3602,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> “Nearby places”, as in Yelp or Google Maps: find coffee shops within 2 km of me, rated 4 stars or more, nearest first. Unlike ride hailing (D13), places almost never move: the data changes slowly and is searched constantly. The interview is about how to find “near” quickly (a <em>spatial index</em>), and about serving 50,000 searches a second from an index small enough to copy everywhere.</div>
     <p><em>"Design Yelp, or 'nearby places': users search for businesses near a location, optionally filtered by category and rating, sorted by distance or relevance. Owners add and update listings."</em></p>
     <p>Unlike ride hailing (D13), places barely move: the data changes slowly and is read constantly. The interview is about the spatial index and about serving 50,000 searches a second from something small enough to copy everywhere.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many places and searches, what radius, which filters, how fresh edits must be, whether places move, and how results are ranked. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many places, and how many searches?</summary><p class="ans">About 200M places; 50,000 searches a second at peak.</p><p class="why">The index will fit in memory; reads dominate.</p></details>
       <details><summary>What radius?</summary><p class="ans">From about 500 m in a city to 25 km in the countryside.</p><p class="why">Cell size must adapt to density and radius.</p></details>
@@ -3615,6 +3620,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: search for places within a radius of a point, with filters; view a place's details and reviews; and let owners add or edit places, with changes appearing within minutes. Routing, moving objects and review moderation are separate.</div>
     <ol>
       <li><strong>A user can search for places within a radius</strong> of a point, with filters.</li>
       <li><strong>A user can view a place's details</strong> and reviews.</li>
@@ -3629,6 +3635,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Results in under 200 ms; 50,000 searches a second; listings a few minutes old are fine but errors aren't; and results really are within the radius, nearest first. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3641,47 +3648,122 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that the index needed for “near” is only a few gigabytes, small enough for every search server to hold a full copy in memory, while the full place details are hundreds of gigabytes and edits are rare.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Index size</td><td>200M places × (id 8 B + lat/lng 16 B + cell key 8 B)</td><td>~6.4 GB <strong>→ so the geo index fits in memory on one machine</strong>; replicate it for reads</td></tr>
-        <tr><td>Place details</td><td>200M × ~2 KB</td><td>~400 GB <strong>→ so a sharded store, cached for popular places</strong></td></tr>
-        <tr><td>Search load</td><td>50,000 a second</td><td>A few dozen read replicas or search nodes; caching popular cells helps</td></tr>
-        <tr><td>Edits</td><td>~100,000 new or changed places a day</td><td>~1 a second <strong>→ so index updates can be batched</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big is the geo index?</strong></td><td data-l="Working"><ol>
+          <li>200 million places.</li>
+          <li>Each entry: id 8 bytes + latitude and longitude 8 bytes each + cell key 8 bytes = 32 bytes.</li>
+          <li>200,000,000 × 32 bytes = <strong>6.4 GB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so the whole index fits in memory on one machine</strong>; make copies for more reads.</td></tr>
+        <tr><td data-l="Question"><strong>How big are the place details?</strong></td><td data-l="Working"><ol>
+          <li>200 million places × ~2 KB (name, address, hours, photos' keys) = <strong>~400 GB</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so a sharded store</strong>, with a cache for popular places.</td></tr>
+        <tr><td data-l="Question"><strong>Is 50,000 searches a second a lot?</strong></td><td data-l="Working"><ol>
+          <li>One search server handling ~2,000 searches a second from memory.</li>
+          <li>50,000 ÷ 2,000 = <strong>25 servers</strong>, plus spares: a few dozen.</li></ol></td>
+          <td data-l="So we"><strong>→ so a few dozen copies</strong>, and caching popular areas cuts that further.</td></tr>
+        <tr><td data-l="Question"><strong>How many edits?</strong></td><td data-l="Working"><ol>
+          <li>~100,000 new or changed places a day.</li>
+          <li>100,000 ÷ 86,400 seconds ≈ <strong>1 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so index updates can be batched</strong> every minute or so; 50,000 reads for every write.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> review storage. Reviews are ordinary rows read by place id and don't affect the search design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>place</em> (the business listing), a <em>geo index entry</em> (which map cell a place is in), <em>reviews</em> and <em>owners</em>. Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Place</strong>.</li>
       <li><strong>Geo index entry</strong>: a cell key and a place.</li>
       <li><strong>Review</strong>.</li>
       <li><strong>Owner</strong>.</li>
     </ul>
-    <pre class="schema">places     place_id, name, lat, lng, category, rating, hours, owner_id, updated_at   (source of truth, sharded by place_id)
-geo index  cell_key (geohash / quadtree leaf / S2 cell) → [place_id, lat, lng, category, rating]
-reviews    (place_id, review_id) → author, stars, text</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> One search request: a point, a radius and filters, returning a page of places and a cursor for the next page. Separate calls read one place's details and let owners create or edit a listing. The numbered data flow shows an edit reaching the index and a search using it.</div>
     <pre><code>GET  /v1/search?lat=…&amp;lng=…&amp;radius=2000&amp;category=coffee&amp;cursor=…   → {places: [...], next_cursor}
 GET  /v1/places/{id}       → details
 POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (owner from the session)</code></pre>
     <p><strong>Data flow:</strong> (1) owners write to the places database → (2) a change stream (or a rebuild every few minutes) updates the geo index replicas → (3) a search finds cells overlapping the circle → (4) exact distance check, filter, rank → (5) hydrate details.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The places table is the source of truth, in an ordinary database split by place id. The geo index is a compact copy, cells to places, built from it and held in memory or in a search engine. Reviews are stored per place.</div>
+    <p><strong>Which stores?</strong> PostgreSQL with PostGIS as the source of truth (sharded by <code>place_id</code> if it outgrows one primary). The search index either in the same database's spatial index, in Elasticsearch/OpenSearch with a <code>geo_point</code> field, or as an in-memory copy on each search server. A cache for place details.</p>
+    <pre><code>CREATE TABLE places (
+  place_id     BIGINT        PRIMARY KEY,
+  name         VARCHAR(200)  NOT NULL,
+  location     GEOGRAPHY(POINT, 4326) NOT NULL,  -- PostGIS: lat/lng on the globe
+  cell_s2      BIGINT        NOT NULL,           -- S2 cell id at level ~16
+  category     VARCHAR(32)   NOT NULL,
+  rating_x10   SMALLINT      NOT NULL,           -- 43 = 4.3 stars
+  review_count INTEGER       NOT NULL,
+  hours        JSONB,                            -- opening hours per weekday
+  owner_id     BIGINT        NOT NULL,
+  status       SMALLINT      NOT NULL,           -- 1 open, 2 closed for good
+  updated_at   TIMESTAMPTZ   NOT NULL
+);
+-- an R-tree (via GiST) over the points
+CREATE INDEX places_location ON places USING GIST (location);
+-- or, for a plain B-tree: nearby cells have nearby ids
+CREATE INDEX places_cell ON places (cell_s2);
+
+CREATE TABLE reviews (
+  place_id   BIGINT      NOT NULL,
+  review_id  BIGINT      NOT NULL,           -- time-sortable
+  author_id  BIGINT      NOT NULL,
+  stars      SMALLINT    NOT NULL,
+  body       TEXT        NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (place_id, review_id)
+);</code></pre>
+    <pre><code>-- the in-memory copy on each search server, rebuilt every few minutes
+quadtree leaf (or S2 cell) → [(place_id, lat, lng, category, rating_x10), …]
+                             leaves split when they hold more than ~100 places</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /v1/search?lat&amp;lng&amp;radius=2000&amp;category=coffee</code> (PostGIS)</td><td data-l="Query"><code>SELECT place_id, ST_Distance(location, :pt) AS d FROM places WHERE ST_DWithin(location, :pt, 2000) AND category = 'coffee' AND status = 1 ORDER BY d LIMIT 20</code></td><td data-l="Uses"><code>places_location</code> finds candidates; the exact distance filters and sorts</td></tr>
+        <tr><td>Same search (in memory)</td><td data-l="Query">Find leaves overlapping the circle; check each place's real (haversine) distance; filter; sort</td><td data-l="Uses">The quadtree: no database</td></tr>
+        <tr><td>Next page</td><td data-l="Query">Cursor = (distance, place_id) of the last result; continue after it</td><td data-l="Uses">Stable order even if new places appear</td></tr>
+        <tr><td><code>GET /v1/places/{id}</code></td><td data-l="Query">Cache, else <code>SELECT … WHERE place_id = ?</code> plus <code>SELECT … FROM reviews WHERE place_id = ? ORDER BY review_id DESC LIMIT 10</code></td><td data-l="Uses">Primary keys</td></tr>
+        <tr><td><code>PATCH /v1/places/{id}</code></td><td data-l="Query"><code>UPDATE places … WHERE place_id = ? AND owner_id = :session_user</code>; change data capture updates the index copies</td><td data-l="Uses">Primary key; the owner check is in the query</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> the GiST index for 200 million points is roughly 10–15 GB, still small enough to sit in memory on a read replica; that is why read replicas, not sharding, scale the search.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: a places table with latitude and longitude columns and indexes, queried for a box around the search point. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A places table with lat/lng columns and indexes, and a search service that queries it.</p>
-    <h3 id="v1-search">8.1 Searching</h3>
+    <h3 id="v1-search">9.1 Searching</h3>
     <div id="sc-box"></div>
     <p>Query a bounding box around the point on the indexed columns, then compute exact distances and sort.</p>
-    <h3 id="v1-details">8.2 Viewing a place</h3>
+    <h3 id="v1-details">9.2 Viewing a place</h3>
     <p>Read the place and its first page of reviews by id.</p>
-    <h3 id="v1-edit">8.3 Editing</h3>
+    <h3 id="v1-edit">9.3 Editing</h3>
     <p>Owners update their row; the next search sees it.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>An index on latitude scans a band around the whole planet.</li>
         <li>Two close places can sit on either side of a cell boundary.</li>
@@ -3692,9 +3774,11 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-index">9.1 Why a normal index isn't enough, and what is <span class="tgt">fast</span></h3>
+    <h3 id="dd-index">10.1 Why a normal index isn't enough, and what is <span class="tgt">fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> An ordinary index sorts by one thing. Sorted by latitude, “places near me” becomes “every place in a thin strip of latitude around the whole planet”, then filtered by longitude: far too much. We need a key where nearby on the map means nearby in the index. A <em>geohash</em> does that by mixing latitude and longitude into one string; better still are cells that get smaller where places are dense.</div>
     <p><code>WHERE lat BETWEEN a AND b AND lng BETWEEN c AND d</code> with an index on <code>lat</code> finds every place in a thin band of latitude around the whole planet, then filters by longitude. A composite index on <code>(lat, lng)</code> has the same problem: it is sorted by latitude first. You need a key where <em>nearby on the map</em> means <em>nearby in the index</em>.</p>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3705,32 +3789,39 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
       </tbody>
     </table>
 
-    <h3 id="dd-edges">9.2 Edges: searching neighbours too <span class="tgt">correct distances</span></h3>
+    <h3 id="dd-edges">10.2 Edges: searching neighbours too <span class="tgt">correct distances</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Two cafés across a street can fall into different cells. So a search looks at every cell that overlaps the circle (usually the centre cell and its 8 neighbours), then measures the real distance to each candidate. Cells are only a quick first filter; the distance check gives the exact answer.</div>
     <div id="sc-edge"></div>
     <p>Two cafés across the street can be in different cells with different geohash prefixes. A query must cover every cell that overlaps the search circle (typically the centre cell and its 8 neighbours at a suitable precision), then compute real distances to filter and sort. The cells are a coarse filter; the distance check gives the exact answer.</p>
 
-    <h3 id="dd-where">9.3 Where the index lives <span class="tgt">read-heavy scale</span></h3>
+    <h3 id="dd-where">10.3 Where the index lives <span class="tgt">read-heavy scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest good answer is a database with spatial support (PostgreSQL with PostGIS) or a search engine with a geo field, plus read copies. Because the index is only a few GB, another option is for every search server to hold its own copy in memory, refreshed every few minutes. Copying beats splitting here: split by city and a big city's server would be overloaded.</div>
     <ul>
       <li><strong>Simplest good answer:</strong> PostgreSQL with PostGIS (or Elasticsearch or OpenSearch with a geo field), with read replicas. Category and rating filters combine naturally with the geo filter, and search engines add text relevance.</li>
       <li><strong>Custom in-memory service:</strong> because the index is only a few GB, each search server can hold a full copy (a quadtree or sorted cell keys) built from the database and refreshed every few minutes from a change stream. Reads never touch the database until the details lookup.</li>
       <li><strong>Sharding:</strong> sharding the geo index by region makes hot cities hot shards; with an index this small, replication beats sharding. Shard the place-details store by place id.</li>
     </ul>
 
-    <h3 id="dd-density">9.4 Dense cities and empty countryside <span class="tgt">fast</span></h3>
+    <h3 id="dd-density">10.4 Dense cities and empty countryside <span class="tgt">fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A grid of equal cells fits nowhere well: a city-centre cell holds thousands of places, while a countryside search covers dozens of empty cells. A <em>quadtree</em> splits a square into four only when it has too many places, so cells are small downtown and large in the country.</div>
     <p>A fixed grid is a bad fit for both: in Manhattan one cell holds thousands of places and every query examines most of them; in the countryside a 2 km search needs dozens of empty cells. A quadtree splits a cell only when it holds more than, say, 100 places, so cell size follows density. With S2 or H3, choose the cell level from the radius: small radius, fine cells; large radius, coarse cells.</p>
 
-    <h3 id="dd-rank">9.5 Filtering, ranking and caching <span class="tgt">fast · read-heavy scale</span></h3>
+    <h3 id="dd-rank">10.5 Filtering, ranking and caching <span class="tgt">fast · read-heavy scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Filter first by area and category, then rank the much smaller set by distance, rating and opening hours, and return it a page at a time. City centres are searched constantly, so results are cached per rounded location, radius and category.</div>
     <p>Filter first by geo and category, then rank the candidate set (distance, rating, open now, personalisation) and paginate with a cursor. Round the query point to a cell and cache results per (cell, radius, category) for popular areas; city centres repeat constantly. Place details come from a cache keyed by place id.</p>
 
-    <h3 id="dd-fresh">9.6 Keeping the index fresh <span class="tgt">available</span></h3>
+    <h3 id="dd-fresh">10.6 Keeping the index fresh <span class="tgt">available</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Edits go to the places database, then reach the index copies within minutes, either as a stream of changes or by rebuilding the whole index every few minutes and switching to it in one step. Searches never wait for writes.</div>
     <p>Edits go to the places database, the source of truth. A change stream (change data capture) feeds index updates to every replica within minutes; alternatively, rebuild the whole index every few minutes and swap it atomically. Either way, searches never wait on writes.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A search, and a new café appearing, through the final design.</div>
     <p>A search, and a new café appearing, through the final design.</p>
     <div id="viz-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Search along a route ("coffee on my way").</summary><p class="ans">Cover the route with a corridor of cells (the cells within a buffer of the path's segments) and rank by detour time from the routing service.</p></details>
       <details><summary>Traffic grows 10×.</summary><p class="ans">More replicas of the in-memory index (it's small), more cache, and CDN caching for anonymous popular searches. The source database barely changes.</p></details>
@@ -3751,7 +3842,8 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
     <div id="fig-stay"></div>
 <!-- /fu:stays -->
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. With a small, copied index, most failures mean slightly older listings, not errors.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3763,7 +3855,8 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Cells that turn 2-D into 1-D keys.</li>
@@ -3791,18 +3884,18 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (counts, radius, freshness)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers (6 GB index)</td></tr>
-          <tr><td>9–12</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>9–12</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>12–18</td><td>First working version, parked list</td></tr>
-          <tr><td>18–40</td><td>Deep dives: indexes (9.1), edges (9.2), where it lives (9.3), density (9.4)</td></tr>
+          <tr><td>18–40</td><td>Deep dives: indexes (10.1), edges (10.2), where it lives (10.3), density (10.4)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–15</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>11–15</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>15–23</td><td>First working version</td></tr>
-          <tr><td>23–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>23–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: routes, open now, moving places; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3824,7 +3917,8 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Search a map in the lab with a fixed grid and with a quadtree, and count how many places each one has to examine in a dense city and in the countryside. Then test yourself with the quiz.</div>
     <p>400 places: most in a dense downtown, the rest spread out. Tap the map to move the search circle. Orange cells are the ones the index must read; orange points are examined but outside the circle; teal points are the answers.</p>
     <div class="card widget" id="gl">
       <div class="ctl"><label>Index</label><span class="seg" id="gl-i"></span></div>
@@ -3863,6 +3957,72 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/yelp" target="_blank" rel="noopener">Design Yelp</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-index">15.1 Spatial indexes: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Index</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th><th>Seen at</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Geohash</strong></td><td data-l="How">Interleave latitude and longitude bits (a Z-order curve) into a base-32 string.</td><td data-l="Strengths">Any B-tree or key-value store can prefix-scan it.</td><td data-l="Weaknesses">Fixed cell sizes; neighbours across some edges share no prefix.</td><td data-l="Seen at">Redis GEO, many apps</td></tr>
+        <tr><td><strong>Quadtree</strong></td><td data-l="How">Split a square into four when it holds too many points.</td><td data-l="Strengths">Cells follow density.</td><td data-l="Weaknesses">A tree in memory, not a sortable key.</td><td data-l="Seen at">Custom in-memory services</td></tr>
+        <tr><td><strong>S2 cells</strong></td><td data-l="How">Project the sphere onto a cube, order cells along a Hilbert curve, 30 levels, 64-bit ids.</td><td data-l="Strengths">A region is covered by a few id ranges; little distortion.</td><td data-l="Weaknesses">Harder to explain and debug.</td><td data-l="Seen at">Google Maps, MongoDB 2dsphere, BigQuery GIS</td></tr>
+        <tr><td><strong>H3 hexagons</strong></td><td data-l="How">Hexagonal cells at 16 resolutions.</td><td data-l="Strengths">Equal-distance neighbours; good for aggregating.</td><td data-l="Weaknesses">Children don't exactly fill a parent.</td><td data-l="Seen at">Uber, many analytics tools</td></tr>
+        <tr><td><strong>R-tree</strong></td><td data-l="How">A balanced tree of nested bounding boxes.</td><td data-l="Strengths">Points and shapes (delivery zones, polygons).</td><td data-l="Weaknesses">Overlapping boxes can make queries visit several branches.</td><td data-l="Seen at">PostGIS (via GiST), SQLite, Oracle</td></tr>
+        <tr><td><strong>Block k-d tree</strong></td><td data-l="How">A k-d tree laid out in disk blocks.</td><td data-l="Strengths">Fast multi-dimensional range filters on disk.</td><td data-l="Weaknesses">Rebuilt per segment rather than updated in place.</td><td data-l="Seen at">Lucene 6+, so Elasticsearch and OpenSearch</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-curves">15.2 Space-filling curves: why one number can mean “nearby”</h3>
+    <ul>
+      <li>A <strong>space-filling curve</strong> visits every cell of a grid in one continuous path, so each cell gets one number. Points close in number are usually close on the map.</li>
+      <li>The <strong>Z-order curve</strong> (what geohash uses) has big jumps: cells next to each other on the map can be far apart in number. The <strong>Hilbert curve</strong> (S2) jumps less, so a circle is covered by fewer number ranges.</li>
+      <li>This is the trick behind spatial queries in plain key-value stores: turn the circle into a handful of key ranges and scan each.</li>
+    </ul>
+
+    <h3 id="deeper-distance">15.3 Measuring distance correctly</h3>
+    <ul>
+      <li><strong>Haversine</strong> gives great-circle distance on a sphere: accurate to about 0.5% for Earth, good enough for “near me”.</li>
+      <li><strong>Vincenty or geodesic</strong> formulas use the Earth's real ellipsoid shape for survey-grade accuracy.</li>
+      <li><strong>Don't use degrees as distance:</strong> one degree of longitude is 111 km at the equator but about 56 km at 60° north (Oslo, Helsinki).</li>
+      <li><strong>Walking or driving time</strong> differs from straight-line distance across rivers and motorways; ranking by travel time needs a routing service (D25).</li>
+    </ul>
+
+    <h3 id="deeper-ranking">15.4 Ranking local results</h3>
+    <ul>
+      <li>Real local search blends distance, relevance to the query, rating (adjusted for how many reviews, so one 5-star review doesn't beat a thousand 4.6s), popularity and personal signals.</li>
+      <li><strong>Bayesian average</strong> for ratings: (C × m + Σ stars) ÷ (C + n), pulling items with few reviews towards the overall mean m.</li>
+      <li><strong>Distance decay:</strong> a score multiplied by a function that falls with distance (Elasticsearch's <code>function_score</code> gauss decay, for example).</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Spatial index</td><td data-l="Means">An index that answers “what's near here?” or “what's inside this shape?”.</td></tr>
+        <tr><td>Bounding box</td><td data-l="Means">The smallest rectangle around a shape, used as a quick filter.</td></tr>
+        <tr><td>Space-filling curve</td><td data-l="Means">A path through a grid that turns 2-D cells into 1-D numbers.</td></tr>
+        <tr><td>Covering</td><td data-l="Means">The set of cells that together cover a region.</td></tr>
+        <tr><td>Haversine</td><td data-l="Means">The formula for distance between two points on a sphere.</td></tr>
+        <tr><td>SRID 4326 / WGS 84</td><td data-l="Means">The standard coordinate system for GPS latitude and longitude.</td></tr>
+        <tr><td>Geofence</td><td data-l="Means">A polygon; the question is whether a point is inside it.</td></tr>
+        <tr><td>Bayesian average</td><td data-l="Means">A rating adjusted towards the mean when there are few votes.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://postgis.net/workshops/postgis-intro/indexing.html" target="_blank" rel="noopener">Spatial indexing</a> and <a href="https://postgis.net/docs/ST_DWithin.html" target="_blank" rel="noopener">ST_DWithin</a> (PostGIS)</td><td>The simplest production-grade answer.</td></tr>
+        <tr><td><a href="https://s2geometry.io/devguide/s2cell_hierarchy" target="_blank" rel="noopener">S2 cell hierarchy</a> and <a href="https://www.mongodb.com/docs/manual/core/indexes/index-types/geospatial/2dsphere/" target="_blank" rel="noopener">MongoDB 2dsphere indexes</a></td><td>Hierarchical cells, and a database that uses them.</td></tr>
+        <tr><td><a href="https://www.elastic.co/blog/lucene-points-6.0" target="_blank" rel="noopener">Searching numeric and geo data with Lucene points</a> (Elastic) and <a href="https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/geo-point" target="_blank" rel="noopener">geo_point</a></td><td>How a search engine indexes locations with block k-d trees.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Z-order_curve" target="_blank" rel="noopener">Z-order curve</a>, <a href="https://en.wikipedia.org/wiki/Hilbert_curve" target="_blank" rel="noopener">Hilbert curve</a>, <a href="https://en.wikipedia.org/wiki/R-tree" target="_blank" rel="noopener">R-tree</a> and <a href="https://en.wikipedia.org/wiki/K-d_tree" target="_blank" rel="noopener">k-d tree</a></td><td>The structures behind every spatial index.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Haversine_formula" target="_blank" rel="noopener">Haversine formula</a></td><td>Distance on a sphere.</td></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/yelp" target="_blank" rel="noopener">Design Yelp</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="13-ride-hailing.html"><small>Previous design</small>← D13 · Ride hailing</a>
       <a class="next" href="15-ticket-booking.html"><small>Next design</small>D15 · Ticket booking →</a>
@@ -3882,7 +4042,7 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-box", {
-    title: "8.1 · A bounding-box query (version one)", sub: "<b>Blue</b> = query, <b>gold</b> = the problem.",
+    title: "9.1 · A bounding-box query (version one)", sub: "<b>Blue</b> = query, <b>gold</b> = the problem.",
     nodes: [{ id: "u", x: 70, y: 80, w: 100, label: "App" }, { id: "s", x: 270, y: 80, w: 130, label: "Search service" }, { id: "db", x: 490, y: 80, w: 140, label: "Places table", sub: "index on lat" }],
     edges: [["u", "s"], ["s", "db"]], width: 620, height: 150,
     steps: [
@@ -3895,7 +4055,7 @@ POST /v1/places            → create   ·   PATCH /v1/places/{id} → edit (own
     ],
   });
   Viz.scene("#sc-edge", {
-    title: "9.2 · Two cafés across a cell boundary", sub: "<b>Blue</b> = cells read, <b>green</b> = found.",
+    title: "10.2 · Two cafés across a cell boundary", sub: "<b>Blue</b> = cells read, <b>green</b> = found.",
     nodes: [{ id: "q", x: 90, y: 100, w: 120, label: "Search point", sub: "in cell tdr1y" }, { id: "c1", x: 320, y: 50, w: 140, label: "Cell tdr1y", sub: "café A" }, { id: "c2", x: 320, y: 150, w: 140, label: "Cell tdr1v", sub: "café B, 80 m away" }, { id: "r", x: 560, y: 100, w: 130, label: "Distance check", sub: "exact" }],
     edges: [["q", "c1"], ["q", "c2"], ["c1", "r"], ["c2", "r"]], width: 690, height: 210,
     steps: [
