@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .auc .row { display: grid; grid-template-columns: minmax(150px, 210px) 1fr 90px; gap: 10px; align-items: center; margin: 6px 0; font-size: .88rem; }
   .auc .row input { width: 100%; }
   .auc .row output { font: .86rem var(--mono); text-align: right; }
@@ -3536,13 +3537,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3598,6 +3601,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The system that picks which ad to show when someone opens a page with an ad space. Advertisers set up campaigns with who to target and how much to spend. Three hard parts: a hard deadline (no answer in about 100 ms and the money is lost); money changes hands on every decision, so budgets mustn't be overspent; and the best ad depends on predicting whether this person will click, inside that deadline.</div>
     <p><em>"Design the ad serving system for a large app: advertisers create campaigns with targeting and budgets; when a user opens a page with an ad slot, choose the ad."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3608,6 +3612,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: whose ads and spaces, how advertisers pay, scale, latency, budgets and pacing, and frequency caps. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Whose ads, whose slots?</summary><p class="ans">Our own app's slots (feed and search results), filled by advertisers who buy through our self-serve tools. No external exchanges for now.</p><p class="why">A first-party ad network: we run the auction and know the users.</p></details>
       <details><summary>How do advertisers pay?</summary><p class="ans">Mostly per click (CPC) with a maximum bid; some per thousand impressions (CPM).</p><p class="why">To compare them we convert everything to expected value per impression (eCPM).</p></details>
@@ -3619,6 +3624,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Four jobs: choose an ad for a space from only the eligible ones, ranked by expected value, by auction; charge the right price and record views and clicks for billing; spread each campaign's budget over the whole day; and apply campaign changes within a minute. The advertiser tools and fraud detection are separate.</div>
     <ol>
       <li><strong>Choose an ad for a slot</strong>: only eligible ads (targeting, budget, frequency cap, policy), ranked by expected value, chosen by auction.</li>
       <li><strong>Charge correctly</strong>: decide the price the winner pays, and record impressions and clicks for billing.</li>
@@ -3629,6 +3635,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A decision within 50 ms for 99% of requests; overspend under 2% of a daily budget; changes, especially “pause”, live within 60 seconds; and 99.95% availability, falling back to a house ad rather than an error. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3641,34 +3648,54 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that scoring all 5 million ads would take 50 seconds per request, so ads must be narrowed in stages. They also show 50 million model predictions a second, and that half a million spend updates a second can't all hit one counter per campaign.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Ads to consider</td><td>5 M ads; scoring one with the model takes ~10 µs, so all of them would take 50 s</td><td><strong>→ so retrieval narrows to ~1,000 eligible candidates with an index, a light model trims to ~100, and the heavy model scores only those</strong></td></tr>
-        <tr><td>Requests</td><td>500,000/s × 100 heavy-model scores = 50 M predictions a second</td><td><strong>→ so model serving is its own fleet (batched, often on GPUs), and the candidate count is a budget, not a constant</strong></td></tr>
-        <tr><td>Spend updates</td><td>500,000 impressions/s, each changing one campaign's spend</td><td>A single counter per campaign would be hot <strong>→ so each ad server spends from a local allocation and reports in batches</strong></td></tr>
-        <tr><td>Frequency counters</td><td>400 M users × a few active campaigns each</td><td><strong>→ so caps live in a low-latency key-value store keyed by user, read once per request for all campaigns</strong></td></tr>
+        <tr><td data-l="Question"><strong>Can we score every ad?</strong></td><td data-l="Working"><ol>
+          <li>5 million ads × ~10 µs per model score = 50,000,000 µs = <strong>50 seconds</strong> per request.</li></ol></td>
+          <td data-l="So we"><strong>→ so narrow in stages</strong>: an index finds ~1,000 eligible ads, a light model keeps ~100, the heavy model scores those.</td></tr>
+        <tr><td data-l="Question"><strong>How many predictions a second?</strong></td><td data-l="Working"><ol>
+          <li>500,000 requests a second × 100 heavy-model scores = <strong>50 million predictions a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so model serving is its own fleet</strong> (batched, often on GPUs), and the candidate count is a budget.</td></tr>
+        <tr><td data-l="Question"><strong>How many spend updates?</strong></td><td data-l="Working"><ol>
+          <li>500,000 impressions a second, each changing one campaign's spend.</li>
+          <li>A popular campaign could get thousands of updates a second on one counter.</li></ol></td>
+          <td data-l="So we"><strong>→ so each ad server spends from a local allowance</strong> and reports in batches.</td></tr>
+        <tr><td data-l="Question"><strong>How many frequency counters?</strong></td><td data-l="Working"><ol>
+          <li>400 million users × a few active campaigns each = a billion or so small counters.</li></ol></td>
+          <td data-l="So we"><strong>→ so caps live in a fast key-value store</strong> keyed by user, read once per request.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Illustrative numbers.</p>
+    <p><strong>What we skip, and why:</strong> campaign storage. A million campaigns is a small database; the in-memory index is what matters. All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>campaign</em> (budget, schedule, targeting, bid) and its <em>ads</em>; an <em>ad request</em> (a space, a user, a page, a time); a <em>candidate</em> (an eligible ad with its bid and <em>pCTR</em>, the predicted chance of a click); and <em>impressions</em> (ad shown) and <em>clicks</em>, the events that cost money.</div>
     <ul>
       <li><strong>Campaign</strong>: budget, schedule, targeting, bid strategy. <strong>Ad</strong>: the creative (image, text, link) inside a campaign.</li>
       <li><strong>Ad request</strong>: a slot, a user (or an anonymous context), a page, a time.</li>
       <li><strong>Candidate</strong>: an eligible ad for this request, with its bid and predicted click-through rate (pCTR).</li>
       <li><strong>Impression</strong> and <strong>click</strong>: billable events, each tied to the auction that produced it.</li>
     </ul>
-    <pre class="schema">campaign       id, advertiser_id, daily_budget, schedule, targeting {age, country, interests[], placements[]}, bid {type: cpc|cpm, max}
-ad             id, campaign_id, creative_url, status
-targeting idx  attribute value → posting list of ad ids        (in memory on every ad server)
-spend          campaign_id → spent_today, allocation per ad server (pacing service)
-freq           (user_id) → {campaign_id: shows_today}            (key-value store, TTL 1 day)
-auction log    auction_id, request, candidates, scores, winner, price   (stream → data lake)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The app's backend asks for an ad for a space and gets one back with tracking links, or nothing (show house content). The phone reports when the ad is actually shown and when it's clicked. Every event carries the auction id, linking it to the decision, the price and the model used.</div>
     <pre><code>Internal: the app's backend calls
   POST /v1/ads:select   {slot_id, user_id, context {page, country, device}, count: 1}
     → {ad_id, creative, auction_id, impression_url, click_url}   or 204 (no ad: show house content)
@@ -3680,23 +3707,81 @@ Tracking (from the client)
 Advertiser API (separate system)  campaigns, ads, budgets, bids → change events</code></pre>
     <p>The <code>auction_id</code> ties every impression and click back to the decision, the price and the model version, which is what billing, reporting and training all need.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Campaigns and ads live in the advertiser system's relational database. Every ad server holds a targeting index in memory, built from them. Frequency counts sit in a fast key-value store, spend allocations in the pacing service, and every auction is logged to a stream for billing and training.</div>
+    <p><strong>Which stores?</strong> PostgreSQL (owned by the advertiser system) for campaigns and ads, emitting change events. On every ad server, an in-memory targeting index. A low-latency key-value store (Aerospike-, Redis- or Cassandra-style) for frequency counts. The pacing service keeps budgets and allocations. Auction, impression and click logs go to Kafka, then the data lake and billing.</p>
+    <pre><code>CREATE TABLE campaigns (
+  campaign_id       BIGINT      PRIMARY KEY,
+  advertiser_id     BIGINT      NOT NULL,
+  daily_budget_minor BIGINT     NOT NULL,
+  currency          CHAR(3)     NOT NULL,
+  starts_at         TIMESTAMPTZ NOT NULL,
+  ends_at           TIMESTAMPTZ,
+  targeting         JSONB       NOT NULL,   -- countries, ages, interests, placements
+  bid_type          SMALLINT    NOT NULL,   -- 1 CPC, 2 CPM
+  max_bid_minor     BIGINT      NOT NULL,
+  freq_cap_per_day  SMALLINT,
+  status            SMALLINT    NOT NULL    -- active, paused, ended
+);
+
+CREATE TABLE ads (
+  ad_id         BIGINT   PRIMARY KEY,
+  campaign_id   BIGINT   NOT NULL,
+  creative_url  TEXT     NOT NULL,
+  status        SMALLINT NOT NULL           -- approved, rejected, paused
+);</code></pre>
+    <pre><code>-- in memory on every ad server
+targeting index   "country=IN"      → [ad ids…]  (sorted posting lists)
+                  "interest=hiking" → [ad ids…]
+                  "any"             → [ad ids…]
+throttle          campaign_id → participation probability (from pacing)
+
+-- key-value store
+freq:{user_id}    → {campaign_id: shows_today, …}            TTL to midnight
+
+-- pacing service
+spend             campaign_id → spent_today, plan_by_now
+allocation        (campaign_id, ad_server) → remaining_allowance
+
+-- logs (Kafka → lake)
+auction    auction_id, ts, slot, user, candidates[{ad, bid, pctr, ecpm}], winner, price, model_version
+impression auction_id, ts          -- deduplicated by auction_id
+click      auction_id, ts</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/ads:select</code></td><td data-l="What">Intersect posting lists for the request's attributes (+ embedding retrieval); drop paused, throttled and capped (one <code>GET freq:{user}</code>); light model → top 100; heavy model; eCPM auction; log; return</td><td data-l="Uses">In-memory index; one key-value read; model fleet</td></tr>
+        <tr><td>Impression</td><td data-l="What">Record once per <code>auction_id</code>; increment <code>freq:{user}</code>; ad server deducts from its allowance</td><td data-l="Uses">Dedup by id</td></tr>
+        <tr><td>Click</td><td data-l="What">Record once; redirect; CPC spend deducted</td><td data-l="Uses">Dedup by id</td></tr>
+        <tr><td>Every few seconds</td><td data-l="What">Ad servers report spend; pacing recomputes each campaign's throttle and grants new allowances</td><td data-l="Uses">Pacing service</td></tr>
+        <tr><td>Campaign paused</td><td data-l="What">Event → pacing sets throttle 0 immediately; ad servers remove its ads from the index</td><td data-l="Uses">Change stream</td></tr>
+        <tr><td>Billing</td><td data-l="What">Join deduplicated impressions and clicks with the auction log's price; exclude fraud (D17)</td><td data-l="Uses">Data lake, batch</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 5 million ads in posting lists over a few hundred thousand attribute values is a few GB of memory per ad server; the auction log at 500,000 a second × ~1 KB is ~500 MB a second, about 40 TB a day.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: ad servers that each hold the whole targeting index in memory, a model-serving fleet for click predictions, a key-value store for frequency counts, a pacing service for spend, and a log of every decision. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A fleet of stateless ad servers, each holding the whole targeting index in memory, calling a model-serving fleet for predictions and a key-value store for frequency counts. A pacing service hands out spend. Every decision is logged to a stream.</p>
 
-    <h3 id="v1-request">8.1 One ad request, step by step</h3>
+    <h3 id="v1-request">9.1 One ad request, step by step</h3>
     <div id="fig-req"></div>
 
-    <h3 id="v1-auction">8.2 The auction</h3>
+    <h3 id="v1-auction">9.2 The auction</h3>
     <p>For each candidate, <strong>eCPM = bid per click × pCTR × 1,000</strong> (for CPM bids, the bid itself). The highest eCPM wins. A CPC bid of £2.00 with a 1% predicted click rate is worth £20 per thousand impressions; a £0.50 bid with 5% is worth £25 and wins.</p>
-    <p>What the winner pays depends on the auction type. In a <strong>second-price</strong> auction, they pay just enough to have beaten the runner-up, which makes bidding your true value the best strategy. In a <strong>first-price</strong> auction they pay their own bid, and advertisers' tools then shade bids down. Many display exchanges moved to first-price around 2019; a single-owner network like ours can choose either, and second-price (with a quality-adjusted rank) is the classic choice for self-serve CPC ads. Try both in the lab in section 13.</p>
+    <p>What the winner pays depends on the auction type. In a <strong>second-price</strong> auction, they pay just enough to have beaten the runner-up, which makes bidding your true value the best strategy. In a <strong>first-price</strong> auction they pay their own bid, and advertisers' tools then shade bids down. Many display exchanges moved to first-price around 2019; a single-owner network like ours can choose either, and second-price (with a quality-adjusted rank) is the classic choice for self-serve CPC ads. Try both in the lab in section 14.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>retrieval at 5 M ads (9.1) · the prediction budget (9.2) · budget pacing (9.3) · frequency caps (9.4) · campaign updates (9.5) · counting money correctly (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>retrieval at 5 M ads (10.1) · the prediction budget (10.2) · budget pacing (10.3) · frequency caps (10.4) · campaign updates (10.5) · counting money correctly (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-retrieve">9.1 Retrieval: 5 million ads to 1,000 <span class="tgt">speed</span></h3>
+    <h3 id="dd-retrieve">10.1 Retrieval: 5 million ads to 1,000 <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Checking 5 million ads' targeting rules per request is far too slow. Each ad server keeps an index in memory, like a search engine's: for each value (country, age band, interest), the ads that target it. Combining a few lists finds the ~1,000 eligible ads in microseconds; a second finder adds interest-based ads by similarity.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3706,15 +3791,18 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
       </tbody>
     </table>
 
-    <h3 id="dd-predict">9.2 The prediction budget <span class="tgt">speed · quality</span></h3>
+    <h3 id="dd-predict">10.2 The prediction budget <span class="tgt">speed · quality</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Predictions are spent like money. A light model trims 1,000 candidates to ~100, and the heavy model scores only those, in batches on a separate fleet. If it's slow, use the light model's scores rather than miss the deadline. Predictions must be <em>calibrated</em> (a 2% prediction really means 2%), because they set prices.</div>
     <div id="fig-funnel"></div>
 
-    <h3 id="dd-pace">9.3 Budget pacing <span class="tgt">money</span></h3>
+    <h3 id="dd-pace">10.3 Budget pacing <span class="tgt">money</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> <em>Pacing</em> spreads spend through the day. A plan says how much should be spent by now; if a campaign is ahead, it joins fewer auctions, and if behind, more. Each ad server spends from a small local allowance and asks for more when it runs low, so spend not yet reported stays small. CPC campaigns keep a reserve for late clicks.</div>
     <div id="fig-pace"></div>
     <p>Pacing has two parts. A <strong>plan</strong>: how much the campaign should have spent by now, following the day's traffic curve. A <strong>throttle</strong>: if spend is ahead of plan, the campaign takes part in fewer auctions (a participation probability), or bids lower; if behind, more. The pacing service recomputes each campaign's throttle every few seconds from reported spend and pushes it to the ad servers.</p>
     <p><strong>Overspend</strong> comes from delay: impressions already decided but not yet reported. Each ad server spends from a small <strong>local allocation</strong> of the remaining budget and asks for more as it runs low, so the total in flight is bounded. Near the end of a budget, allocations shrink. Clicks can arrive minutes after the impression, so CPC campaigns keep a reserve for clicks still to come.</p>
 
-    <h3 id="dd-freq">9.4 Frequency caps <span class="tgt">speed · correctness</span></h3>
+    <h3 id="dd-freq">10.4 Frequency caps <span class="tgt">speed · correctness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One read fetches a user's counts for all campaigns. Count when the ad is actually shown, not when it's chosen. Rare races can exceed a cap by one, which is acceptable; if the store is slow, skip capped campaigns rather than miss the deadline.</div>
     <ul>
       <li>One key-value read per request returns the user's counts for all campaigns (a single small document, not one read per ad).</li>
       <li>Increment on the <strong>impression</strong> (the ad was actually shown), not on the decision; many decisions never render.</li>
@@ -3722,21 +3810,25 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
       <li>If the store is slow, skip capped campaigns (fail closed) rather than wait past the deadline.</li>
     </ul>
 
-    <h3 id="dd-update">9.5 Campaign changes in under a minute <span class="tgt">freshness</span></h3>
+    <h3 id="dd-update">10.5 Campaign changes in under a minute <span class="tgt">freshness</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Campaign changes flow as events; every ad server updates its in-memory index, and reloads a full snapshot hourly to fix any drift. A pause also goes straight to pacing, which sets that campaign's throttle to zero, a faster path than rebuilding indexes.</div>
     <p>The advertiser system publishes change events to a stream. Every ad server applies them to its in-memory index (adding and removing ad ids from posting lists) and, every hour or so, loads a full fresh snapshot to correct any drift. A pause is the most urgent change: it also goes straight to the pacing service, which sets the campaign's throttle to zero, a much smaller and faster update than an index change.</p>
 
-    <h3 id="dd-money">9.6 Counting money correctly <span class="tgt">money</span></h3>
+    <h3 id="dd-money">10.6 Counting money correctly <span class="tgt">money</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each view and click carries its auction id, so billing counts it at most once, after fraud filtering, at the price recorded at decision time. Pacing uses fast, approximate spend; invoices use the exact, deduplicated log a little later.</div>
     <ul>
       <li>Every impression and click carries its <code>auction_id</code>; billing counts each at most once (deduplicate by id), and only those that pass fraud filtering (<a href="17-ad-click-aggregator.html">D17</a>).</li>
       <li>The auction log records the price at decision time, so billing doesn't depend on recomputing an auction.</li>
       <li>Real-time spend (for pacing) and billed spend (for invoices) are separate: pacing is fast and approximate; billing is exact, from the deduplicated log, a little later.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One ad request through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>The model-serving fleet is slow.</summary><p class="ans">The ad server has a deadline per stage. If heavy predictions don't come back in time, rank by the light model's scores (or cached pCTR per ad) rather than missing the slot. Watch revenue per request to catch silent degradation.</p></details>
       <details><summary>A new ad has no click history.</summary><p class="ans">The model predicts from the ad's features and its advertiser's history, and a small exploration budget shows new ads a little more often until there's data. Without that, new ads would never win and never learn.</p></details>
@@ -3747,7 +3839,8 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users and advertisers see, how it's detected, and what limits the damage. A missing ad loses a little money; a wrong charge or a runaway budget loses trust.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3761,7 +3854,8 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>A funnel: index retrieval, a light model, then a heavy model on a small set, each stage with a deadline.</li>
@@ -3777,18 +3871,18 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
         <table><tbody>
           <tr><td>0–5</td><td>Frame: pricing models, scale, deadline, budgets</td></tr>
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns and contract</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema</td></tr>
           <tr><td>15–25</td><td>First version: request path and auction</td></tr>
-          <tr><td>25–50</td><td>Deep dives: retrieval (9.1), prediction budget (9.2), pacing (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: retrieval (10.1), prediction budget (10.2), pacing (10.3)</td></tr>
           <tr><td>50–60</td><td>Frequency caps or money, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including auction type</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–35</td><td>First working version and the auction</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: cold start, disputes, slow models</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3812,7 +3906,8 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, run an auction with different bids and predicted click rates, and compare first-price and second-price payments. Then test yourself with the quiz.</div>
     <p><strong>The auction lab.</strong> Three advertisers want a slot in the feed. Change their bids and see who wins and what they pay.</p>
     <div class="card widget auc" id="auc">
       <div class="row"><span>Garden shop: bid per click</span><input type="range" id="auc-0" min="10" max="400" step="10" value="200" aria-label="Garden shop bid"><output id="auc-0o"></output></div>
@@ -3853,6 +3948,72 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
         <tr><td><a href="https://en.wikipedia.org/wiki/Generalized_second-price_auction" target="_blank" rel="noopener">Generalized second-price auction</a></td><td>The auction family used for many search and feed ads, and its incentives.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-auctions">15.1 Auction types: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Auction</th><th>Winner pays</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>First price</strong></td><td data-l="Pays">Its own bid.</td><td data-l="Strengths">Simple, transparent.</td><td data-l="Weaknesses">Bidders must shade bids; strategy matters.</td></tr>
+        <tr><td><strong>Second price</strong> (Vickrey)</td><td data-l="Pays">Just enough to beat the runner-up.</td><td data-l="Strengths">Bidding true value is optimal for one slot.</td><td data-l="Weaknesses">Less transparent; floors complicate it.</td></tr>
+        <tr><td><strong>Generalized second price</strong> (GSP)</td><td data-l="Pays">Next bidder's eCPM-equivalent, per slot.</td><td data-l="Strengths">Used for search ads for years.</td><td data-l="Weaknesses">Not truthful with multiple slots (Edelman, Ostrovsky, Schwarz 2007).</td></tr>
+        <tr><td><strong>VCG</strong></td><td data-l="Pays">The harm its presence causes others.</td><td data-l="Strengths">Truthful for multiple slots.</td><td data-l="Weaknesses">Harder to explain; less revenue in some cases.</td></tr>
+        <tr><td><strong>Auto-bidding</strong></td><td data-l="Pays">Platform bids for the advertiser to hit a target cost or return.</td><td data-l="Strengths">Simple for advertisers.</td><td data-l="Weaknesses">The platform's algorithms now set most bids.</td></tr>
+      </tbody>
+    </table>
+    <p>Google Ad Manager moved to a unified first-price auction in 2019, following much of the display ad industry.</p>
+
+    <h3 id="deeper-ctr">15.2 Predicting clicks</h3>
+    <ul>
+      <li><strong>Google, KDD 2013</strong> (“Ad click prediction: a view from the trenches”): online logistic regression with FTRL-Proximal, sparse features, memory savings and calibration.</li>
+      <li><strong>Facebook, ADKDD 2014</strong>: boosted trees to create features for a linear model; data freshness mattered as much as model choice.</li>
+      <li><strong>Deep models</strong>: Wide &amp; Deep (Google, 2016), Deep Interest Network (Alibaba, 2017), DLRM (Meta, 2019) with huge embedding tables.</li>
+      <li><strong>Calibration</strong>: predicted rates must match observed rates, because prices depend on them; check by bucket and correct with isotonic regression or similar.</li>
+    </ul>
+
+    <h3 id="deeper-pacing">15.3 Budget pacing methods</h3>
+    <ul>
+      <li><strong>Probabilistic throttling</strong>: join each auction with a probability adjusted toward the spend plan (“Smart pacing”, KDD 2015, describes a variant).</li>
+      <li><strong>Bid shading / multiplier pacing</strong>: lower bids instead of skipping auctions, often better for the advertiser.</li>
+      <li>In theory, pacing is an online optimisation under a budget constraint (“bandits with knapsacks”).</li>
+    </ul>
+
+    <h3 id="deeper-rtb">15.4 Real-time bidding and privacy</h3>
+    <ul>
+      <li><strong>OpenRTB</strong> (IAB) is the protocol exchanges use to ask outside bidders for bids, typically with a ~100 ms deadline.</li>
+      <li>Privacy rules (GDPR, ePrivacy, US state laws) and platform changes (Apple's App Tracking Transparency) limit tracking; contextual targeting and aggregated measurement have grown as a result.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>CPC / CPM / CPA</td><td data-l="Means">Cost per click / per thousand impressions / per action.</td></tr>
+        <tr><td>eCPM</td><td data-l="Means">Expected revenue per thousand impressions, used to compare bid types.</td></tr>
+        <tr><td>pCTR</td><td data-l="Means">Predicted click-through rate.</td></tr>
+        <tr><td>Calibration</td><td data-l="Means">Predicted probabilities match observed frequencies.</td></tr>
+        <tr><td>Pacing</td><td data-l="Means">Spreading budget over the day.</td></tr>
+        <tr><td>Frequency cap</td><td data-l="Means">A limit on how often one person sees an ad.</td></tr>
+        <tr><td>Reserve price / floor</td><td data-l="Means">The minimum price for a slot.</td></tr>
+        <tr><td>Bid shading</td><td data-l="Means">Bidding below value in a first-price auction.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://research.google/pubs/ad-click-prediction-a-view-from-the-trenches/" target="_blank" rel="noopener">Ad click prediction: a view from the trenches</a> (Google)</td><td>Click prediction at scale.</td></tr>
+        <tr><td><a href="https://research.facebook.com/publications/practical-lessons-from-predicting-clicks-on-ads-at-facebook/" target="_blank" rel="noopener">Practical lessons from predicting clicks on ads at Facebook</a></td><td>Features and freshness.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1606.07792" target="_blank" rel="noopener">Wide &amp; Deep</a>, <a href="https://arxiv.org/abs/1706.06978" target="_blank" rel="noopener">Deep Interest Network</a> and <a href="https://arxiv.org/abs/1906.00091" target="_blank" rel="noopener">DLRM</a></td><td>Deep ranking models.</td></tr>
+        <tr><td><a href="https://www.benedelman.org/publications/gsp-060801.pdf" target="_blank" rel="noopener">Internet advertising and the generalized second-price auction</a> (Edelman, Ostrovsky, Schwarz)</td><td>Why GSP isn't truthful.</td></tr>
+        <tr><td><a href="https://blog.google/products/admanager/simplifying-programmatic-first-price-auctions-google-ad-manager/" target="_blank" rel="noopener">First price auctions for Google Ad Manager</a> (2019)</td><td>The industry's move to first price.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1506.05851" target="_blank" rel="noopener">Smart pacing for effective online ad campaign optimization</a> and <a href="https://arxiv.org/abs/1305.2545" target="_blank" rel="noopener">Bandits with knapsacks</a></td><td>Pacing in practice and in theory.</td></tr>
+        <tr><td><a href="https://www.iab.com/guidelines/openrtb/" target="_blank" rel="noopener">OpenRTB</a> (IAB)</td><td>How exchanges ask for bids.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="40-friend-suggestions.html"><small>Previous design</small>← D40 · Friend suggestions</a>
       <a class="next" href="42-serverless-platform.html"><small>Next design</small>D42 · Serverless platform →</a>
@@ -3871,7 +4032,7 @@ Advertiser API (separate system)  campaigns, ads, budgets, bids → change event
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.figure("#fig-req", {
-    title: "8.1 · Filling a slot in Maya's feed", sub: "Each step has a slice of the 50 ms budget. Point at a step to light its arrows.",
+    title: "9.1 · Filling a slot in Maya's feed", sub: "Each step has a slice of the 50 ms budget. Point at a step to light its arrows.",
     nodes: [{ id: "app", x: 85, y: 160, w: 130, label: "App backend", sub: "slot 3 of the feed", kind: "service" }, { id: "as", x: 310, y: 160, w: 150, label: "Ad server", sub: "index in memory", kind: "service" },
       { id: "fq", x: 310, y: 300, w: 150, label: "Frequency store", sub: "Maya's counts", kind: "cache" }, { id: "ms", x: 560, y: 55, w: 150, label: "Model servers", sub: "pCTR", kind: "service" },
       { id: "pc", x: 560, y: 300, w: 150, label: "Pacing", sub: "throttles, allocations", kind: "service" }, { id: "log", x: 770, y: 160, w: 130, label: "Auction log", sub: "stream", kind: "queue" }],
