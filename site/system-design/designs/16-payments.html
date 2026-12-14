@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   svg.seq line.lane { stroke: var(--line); stroke-width: 2; stroke-dasharray: 4 5; }
   svg.seq .lane-h rect { fill: var(--surface); stroke: var(--line); }
   svg.seq .lane-h text { font: 700 12px var(--sans); fill: var(--ink); }
@@ -3546,13 +3547,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3608,11 +3611,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The payment system behind an online shop: customers pay by card, sellers get paid later, and the finance team needs records that always add up. The numbers are small. The difficulty is being exactly right when things go wrong in systems you don't control: the customer's network drops, your server crashes, or the card company's service times out <em>after</em> it has already taken the money.</div>
     <p><em>"Design the payment system for an online shop"</em> (or Stripe's side of it, or a marketplace's payouts): customers pay for orders by card; sellers are paid out later; finance needs records that always add up.</p>
     <p>The numbers are small. The design effort goes into correctness across systems you don't control: the customer's flaky network, your own crashes, and a payment provider that sometimes times out after doing the work.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: whether we process cards ourselves (no, a payment provider does), how many payments, whether the answer must be instant, refunds and payouts, currencies, and who needs the records. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Do we process cards ourselves?</summary><p class="ans">No: we use a payment service provider (PSP) such as Stripe or Adyen.</p><p class="why">The PSP talks to card networks; we orchestrate, record and reconcile.</p></details>
       <details><summary>How many payments?</summary><p class="ans">About 2M orders a day, peaks around 10× average.</p><p class="why">Small enough for one relational database: we can use real transactions.</p></details>
@@ -3624,6 +3629,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: charge a customer for an order through a payment provider; record every movement of money and show its status; and refund payments and pay sellers on a schedule. Fraud models and currency exchange are out of scope.</div>
     <ol>
       <li><strong>Charge a customer for an order</strong> through a PSP.</li>
       <li><strong>Record every movement of money</strong> and show payment status to the customer and the shop.</li>
@@ -3638,6 +3644,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Never charge twice for one order and never lose a payment; every balance explained by records that are never edited; card numbers never touch our servers; and correct matters more than fast: a few seconds is fine. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3650,32 +3657,59 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that payments are a small load (one database is enough), but that retries happen thousands of times a day, so without protection a double charge would be a daily event, not a rare one.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Payments</td><td>2M orders a day; peaks ~10× average</td><td>~23 a second average, ~230 at peak <strong>→ so one relational database with real transactions</strong></td></tr>
-        <tr><td>Ledger rows</td><td>~4 entries per payment (charge, fee, payout, …) × 2M</td><td>8M rows a day, ~3B a year <strong>→ so partition by time; archive, never delete</strong></td></tr>
-        <tr><td>PSP latency</td><td>Card authorisation takes ~1–3 s and sometimes times out</td><td>Timeouts are normal <strong>→ so every call must be safe to retry</strong></td></tr>
-        <tr><td>Retries</td><td>Even 0.1% of requests retried = 2,000 a day</td><td><strong>→ so a double charge is a daily event without idempotency</strong>, not a rare one</td></tr>
+        <tr><td data-l="Question"><strong>How many payments a second?</strong></td><td data-l="Working"><ol>
+          <li>2 million orders a day.</li>
+          <li>2,000,000 ÷ 86,400 seconds ≈ <strong>23 a second</strong> on average.</li>
+          <li>Peaks (sales, holidays) are ~10× average: <strong>~230 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so one relational database</strong>, with real transactions.</td></tr>
+        <tr><td data-l="Question"><strong>How fast does the ledger grow?</strong></td><td data-l="Working"><ol>
+          <li>About 4 ledger entries per payment (the charge pair, the fee pair; payouts later).</li>
+          <li>4 × 2,000,000 = <strong>8 million rows a day</strong>.</li>
+          <li>× 365 ≈ <strong>3 billion rows a year</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so split the ledger by month</strong>; archive old months, never delete.</td></tr>
+        <tr><td data-l="Question"><strong>How long does the provider take?</strong></td><td data-l="Working"><ol>
+          <li>A card authorisation takes about 1–3 seconds.</li>
+          <li>Some calls time out, and a timeout doesn't tell you whether the charge happened.</li></ol></td>
+          <td data-l="So we"><strong>→ so every call must be safe to retry.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How often would a double charge happen?</strong></td><td data-l="Working"><ol>
+          <li>Suppose only 0.1% of requests are retried (a timeout, a double tap, a dropped connection).</li>
+          <li>0.1% × 2,000,000 = <strong>2,000 retries a day</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so without idempotency, double charges are a daily event</strong>, not a rare edge case.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> raw throughput. A few hundred payments a second is easy for one database; the whole difficulty is correctness.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>payment</em> (one attempt to collect money for an order), an <em>idempotency record</em> (a request's key and its saved result), <em>ledger entries</em> (each movement of money, never changed afterwards) and an <em>outbox event</em> (a message saved together with the data, sent afterwards). Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Payment</strong>: one attempt to collect money for an order.</li>
       <li><strong>Idempotency record</strong>: a key and the saved result of the first request.</li>
       <li><strong>Ledger entry</strong>: one side of a money movement; never updated.</li>
       <li><strong>Outbox event</strong>: a message saved with the data, published later.</li>
     </ul>
-    <pre class="schema">payments      payment_id, order_id, amount (minor units), currency, status, psp_ref, idempotency_key
-idempotency   key → request_hash, status: in_progress | done, saved_response, created_at
-ledger        entry_id, txn_id, account, direction: debit | credit, amount, currency, created_at  (append-only)
-outbox        event_id, type, payload, created_at, published_at
-psp_events    psp_event_id (unique), received_at                   (webhook dedup)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The app sends a payment with an <em>Idempotency-Key</em> header: a unique id for this attempt. If the same request arrives again, the same answer comes back and nothing is charged twice. Amounts are whole numbers in the smallest unit (4000 means $40.00), never decimals. The provider reports later outcomes to a signed webhook.</div>
     <pre><code>POST /v1/payments   Idempotency-Key: 7c9e…   {order_id, amount: 4000, currency: "USD", payment_token: "tok_…"}
      → 201 {payment_id, status: "succeeded"}        (a retry with the same key returns this same response)
 GET  /v1/payments/{id}                              → status
@@ -3684,18 +3718,89 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
     <p>Amounts are integers in the currency's smallest unit (4000 = $40.00), never floating point.</p>
     <p><strong>Data flow:</strong> (1) the card goes straight to the PSP, which returns a token → (2) the app calls our API with the token and a key → (3) we save the key, then charge the PSP with our own key → (4) one transaction saves the status, ledger entries and an outbox event → (5) the event tells the order service → (6) reconciliation checks it all the next day.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Everything goes in one relational database, so a payment's status, its ledger entries and its outbox event are saved in a single transaction: all or nothing. The ledger is append-only (rows are added, never edited or deleted) and split by month so it can grow for years.</div>
+    <p><strong>Which store?</strong> One PostgreSQL database (with a synchronous standby), so a payment's status, ledger entries and outbox event commit together. The ledger partitioned by month. Nothing that holds money state lives in a cache.</p>
+    <pre><code>CREATE TABLE payments (
+  payment_id       BIGINT      PRIMARY KEY,
+  order_id         BIGINT      NOT NULL,
+  amount_minor     BIGINT      NOT NULL,   -- 4000 = 40.00
+  currency         CHAR(3)     NOT NULL,   -- ISO 4217: 'USD', 'EUR'
+  status           SMALLINT    NOT NULL,   -- 1 created, 2 processing,
+                                           -- 3 succeeded, 4 failed, 5 refunded
+  psp_reference    TEXT,                   -- the provider's id for the charge
+  created_at       TIMESTAMPTZ NOT NULL,
+  updated_at       TIMESTAMPTZ NOT NULL
+);
+-- at most one successful payment per order
+CREATE UNIQUE INDEX one_success_per_order ON payments (order_id) WHERE status = 3;
+
+CREATE TABLE idempotency_keys (
+  merchant_id      BIGINT      NOT NULL,
+  idem_key         VARCHAR(64) NOT NULL,
+  request_hash     BYTEA       NOT NULL,   -- same key + different body = error
+  state            SMALLINT    NOT NULL,   -- 1 in_progress, 2 done
+  response_code    SMALLINT,
+  response_body    JSONB,
+  created_at       TIMESTAMPTZ NOT NULL,   -- pruned after 24 h
+  PRIMARY KEY (merchant_id, idem_key)
+);
+
+CREATE TABLE ledger_entries (              -- append-only: never UPDATE or DELETE
+  entry_id      BIGINT      NOT NULL,
+  txn_id        BIGINT      NOT NULL,      -- groups entries that sum to zero
+  account       VARCHAR(64) NOT NULL,      -- 'psp_receivable', 'shop_payable:812'
+  direction     SMALLINT    NOT NULL,      -- 1 debit, 2 credit
+  amount_minor  BIGINT      NOT NULL,      -- always positive
+  currency      CHAR(3)     NOT NULL,
+  payment_id    BIGINT,
+  created_at    TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (entry_id, created_at)
+) PARTITION BY RANGE (created_at);
+CREATE INDEX ledger_by_account ON ledger_entries (account, created_at);
+
+CREATE TABLE outbox (
+  event_id      BIGINT      PRIMARY KEY,
+  type          VARCHAR(64) NOT NULL,      -- 'PaymentSucceeded'
+  payload       JSONB       NOT NULL,
+  created_at    TIMESTAMPTZ NOT NULL,
+  published_at  TIMESTAMPTZ
+);
+CREATE INDEX outbox_unpublished ON outbox (created_at) WHERE published_at IS NULL;
+
+CREATE TABLE psp_events (                  -- webhook de-duplication
+  psp_event_id  VARCHAR(64) PRIMARY KEY,
+  received_at   TIMESTAMPTZ NOT NULL
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/payments</code>, step 1</td><td data-l="Query"><code>INSERT INTO idempotency_keys … state = 1</code>; on conflict, return the saved response (or “still processing”, or 422 if <code>request_hash</code> differs)</td><td data-l="Uses">The key's primary key decides who goes first</td></tr>
+        <tr><td>Step 2</td><td data-l="Query"><code>INSERT INTO payments … status = 2</code>; call the provider with idempotency key <code>pay_{payment_id}</code></td><td data-l="Uses">Our id doubles as the provider's key</td></tr>
+        <tr><td>Step 3 (one transaction)</td><td data-l="Query"><code>UPDATE payments SET status = 3 WHERE payment_id = ? AND status = 2</code>; insert 4 <code>ledger_entries</code>; insert into <code>outbox</code>; save the response on the key</td><td data-l="Uses">All or nothing; <code>one_success_per_order</code> blocks a second success</td></tr>
+        <tr><td>Outbox relay</td><td data-l="Query"><code>SELECT … FROM outbox WHERE published_at IS NULL ORDER BY created_at LIMIT 100 FOR UPDATE SKIP LOCKED</code>; publish; set <code>published_at</code></td><td data-l="Uses"><code>outbox_unpublished</code></td></tr>
+        <tr><td><code>POST /psp/webhooks</code></td><td data-l="Query">Verify the signature; <code>INSERT INTO psp_events … ON CONFLICT DO NOTHING</code>; if new, apply the conditional state change</td><td data-l="Uses">The event id's primary key ignores repeats</td></tr>
+        <tr><td>Shop balance</td><td data-l="Query"><code>SELECT SUM(CASE direction WHEN 2 THEN amount_minor ELSE -amount_minor END) FROM ledger_entries WHERE account = 'shop_payable:812'</code></td><td data-l="Uses"><code>ledger_by_account</code> (plus daily snapshots so sums stay short)</td></tr>
+        <tr><td>Daily reconciliation</td><td data-l="Query">Load the provider's settlement file; join on <code>psp_reference</code>; report rows on one side only or with different amounts</td><td data-l="Uses">A batch job against yesterday's partition</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 3 billion ledger rows a year × ~100 bytes ≈ 300 GB a year: monthly partitions of ~25 GB each are easy to query and archive.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: call the payment provider, then save the result in a payments table with a status column. It works on the happy path. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A payment API, a PSP, and a payments table with a status column.</p>
-    <h3 id="v1-pay">8.1 Paying</h3>
+    <h3 id="v1-pay">9.1 Paying</h3>
     <div id="sc-double"></div>
     <p>Version one charges the PSP and then saves the result. The happy path works; the unhappy one charges twice.</p>
-    <h3 id="v1-status">8.2 Showing status</h3>
+    <h3 id="v1-status">9.2 Showing status</h3>
     <p>Read the payment row by id.</p>
-    <h3 id="v1-refund">8.3 Refunds and payouts</h3>
+    <h3 id="v1-refund">9.3 Refunds and payouts</h3>
     <p>Call the PSP's refund API and set the status to refunded; pay sellers by summing their payments.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Retries (the customer's and ours) can charge twice.</li>
         <li>A status column can't explain balances, fees or partial refunds.</li>
@@ -3706,9 +3811,11 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-idem">9.1 Idempotency, end to end <span class="tgt">exactly-once effect</span></h3>
+    <h3 id="dd-idem">10.1 Idempotency, end to end <span class="tgt">exactly-once effect</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> <em>Idempotent</em> means doing it twice has the same effect as doing it once. The app sends a unique key with each payment; we save the key before doing anything, and if it arrives again we return the saved answer. We also send our own key to the payment provider, so our retries can't charge twice either.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3719,7 +3826,8 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
     </table>
     <p>Two details interviewers probe: save the key as <em>in progress</em> before calling the PSP, so a concurrent repeat waits or gets "still processing" instead of charging again; and store a hash of the request with the key, so the same key with a different amount is rejected rather than replayed.</p>
 
-    <h3 id="dd-ledger">9.2 A double-entry ledger <span class="tgt">auditable</span></h3>
+    <h3 id="dd-ledger">10.2 A double-entry ledger <span class="tgt">auditable</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Don't keep a balance and overwrite it. Record every movement of money as a pair of entries that cancel out: money owed to us goes up by $40 and money we owe the shop goes up by $40. A balance is the sum of entries. Mistakes are fixed by adding reversing entries, never by editing, so every number can be explained. This is <em>double-entry bookkeeping</em>, used by accountants for 500 years.</div>
     <p>Never store "balance = 120" and update it. Record every movement as a transaction of entries that sum to zero: a $40 payment debits what the PSP owes us and credits what we owe the shop; the PSP's $1.20 fee is a further pair. Balances are sums of entries. Entries are append-only: a mistake is fixed with a new reversing transaction, so history explains every number.</p>
     <table>
       <thead><tr><th>Transaction</th><th>Account</th><th>Debit</th><th>Credit</th></tr></thead>
@@ -3731,28 +3839,34 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
       </tbody>
     </table>
 
-    <h3 id="dd-state">9.3 A state machine and webhooks <span class="tgt">exactly-once effect</span></h3>
+    <h3 id="dd-state">10.3 A state machine and webhooks <span class="tgt">exactly-once effect</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A payment moves through fixed steps (created → processing → succeeded or failed → maybe refunded), and each move only happens if the payment is in the expected step. The provider's webhook messages can arrive twice or out of order, so each one's signature is checked, its id recorded, and repeats ignored.</div>
     <div id="sc-hook"></div>
     <ul>
       <li><strong>States:</strong> created → processing → succeeded / failed, then refunded. Transitions are conditional updates (<code>WHERE status = 'processing'</code>), so a late or duplicate message can't move a payment backwards.</li>
       <li><strong>Webhooks:</strong> some outcomes arrive later (bank confirmations, disputes). PSPs retry webhook delivery and may send an event more than once or out of order, so verify the signature, record the event id, and ignore ones already processed.</li>
     </ul>
 
-    <h3 id="dd-outbox">9.4 The outbox: saved and announced together <span class="tgt">never lose a payment</span></h3>
+    <h3 id="dd-outbox">10.4 The outbox: saved and announced together <span class="tgt">never lose a payment</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The payment's status, its ledger entries and a “payment succeeded” message are saved in one transaction; a separate process then sends the message to the order service. So there's never a payment that was saved but not announced, or announced but not saved.</div>
     <p>The payment status, ledger entries and a "PaymentSucceeded" event are written in one database transaction; a relay publishes the event to the order service (<a href="../modules/22-workflows-sagas.html">Module 22</a>). There's no "saved but never announced" gap and no "announced but never saved" one. Delivery is at-least-once, so consumers ignore duplicates by event id.</p>
 
-    <h3 id="dd-recon">9.5 Reconciliation: trust, but verify <span class="tgt">auditable</span></h3>
+    <h3 id="dd-recon">10.5 Reconciliation: trust, but verify <span class="tgt">auditable</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Every day the provider sends a report of what it actually charged and paid. A job matches it line by line against our ledger. Anything that doesn't match (say we crashed after the charge) is fixed automatically or sent to a person. This daily check is the last safety net, and real payment teams depend on it.</div>
     <p>Every day the PSP sends a settlement report of what it actually charged and paid out. A reconciliation job matches it line by line against the ledger. Mismatches (a charge we never recorded because we crashed, a refund the PSP never got) go to an automated fix or a person. This is the last line of defence, and real payment teams rely on it. Payments stuck in <em>processing</em> are also checked during the day by asking the PSP for their status, using our key.</p>
 
-    <h3 id="dd-sec">9.6 Security <span class="tgt">secure</span></h3>
+    <h3 id="dd-sec">10.6 Security <span class="tgt">secure</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Card numbers go straight from the customer's browser to the payment provider, using its payment page or embedded fields; we only receive a token that stands for the card. That keeps most of the strict card security rules (PCI DSS) with the provider. Refunds and manual changes need permissions and an audit trail.</div>
     <p>Use the PSP's hosted payment page or embedded fields so card numbers go straight from the browser to the PSP; we only see a token. That keeps most of the PCI DSS requirements with the PSP. Encrypt data at rest, restrict who can issue refunds, require two people for large manual adjustments, and log every action for audit.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One payment from tap to books, including a retry that doesn't charge twice.</div>
     <p>One payment from tap to books, including a retry that doesn't charge twice. Press Play or drag the timeline.</p>
     <div id="viz-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>The PSP is down. What now?</summary><p class="ans">Route to a second PSP if you have one (each with its own keys and reconciliation); otherwise keep the payment in processing, tell the customer, and retry with the same key when it recovers.</p></details>
       <details><summary>How do payouts work?</summary><p class="ans">The same problem in reverse: a scheduled job sums each seller's payable balance from the ledger, creates idempotent transfers, records ledger entries, and reconciles against bank statements.</p></details>
@@ -3764,7 +3878,8 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users see, how it's detected, and what limits the damage. Payments are designed so that every failure leaves a record that reconciliation will find.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3777,7 +3892,8 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li><strong>Synchronous vs asynchronous confirmation:</strong> waiting for the PSP gives the customer an instant answer; some methods finish later and need webhooks and a "processing" state in the UI.</li>
@@ -3805,18 +3921,18 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (PSP, volume, async methods)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–12</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>9–12</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>12–18</td><td>First working version, parked list</td></tr>
-          <tr><td>18–40</td><td>Deep dives: idempotency (9.1), ledger (9.2), states and webhooks (9.3), reconciliation (9.5)</td></tr>
+          <tr><td>18–40</td><td>Deep dives: idempotency (10.1), ledger (10.2), states and webhooks (10.3), reconciliation (10.5)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–15</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>11–15</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>15–23</td><td>First working version</td></tr>
-          <tr><td>23–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>23–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: PSP outage, payouts, refunds; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3838,7 +3954,8 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Replay timeouts and retries in the lab with and without idempotency keys and watch the charges. Then test yourself with the quiz.</div>
     <p>Choose what goes wrong and how well the system is protected, then watch the messages play out. Count how many times the customer is charged.</p>
     <div class="card widget" id="il">
       <div class="ctl"><label>What goes wrong</label><span class="seg" id="il-f"></span></div>
@@ -3877,6 +3994,75 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
         <tr><td><a href="https://www.moderntreasury.com/journal/accounting-for-developers-part-i" target="_blank" rel="noopener">Accounting for developers</a> (Modern Treasury)</td><td>Double-entry bookkeeping explained for engineers.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-idem">15.1 Idempotency done properly</h3>
+    <ul>
+      <li><strong>Stripe's design:</strong> the first request with a key saves its status code and body, and retries with that key get the same result, including errors; keys can be removed after 24 hours. Requests with the same key and different parameters are rejected.</li>
+      <li><strong>Atomic phases</strong> (Brandur Leach, Stripe): split a request into steps between external calls, record a “recovery point” after each, so a crashed request resumes where it stopped instead of starting over.</li>
+      <li><strong>Who picks the key:</strong> the client (so its retries match), derived from something stable such as the order id plus attempt number, never a fresh random id per retry.</li>
+      <li><strong>Exactly-once is an illusion at the network level;</strong> what you build is at-least-once delivery plus idempotent processing, which gives an exactly-once <em>effect</em>.</li>
+    </ul>
+
+    <h3 id="deeper-ledger">15.2 Ledgers: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Approach</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Balance column</strong></td><td data-l="How">One number per account, updated in place.</td><td data-l="Strengths">Simple, fast reads.</td><td data-l="Weaknesses">Can't explain how it got there; lost updates corrupt it silently.</td></tr>
+        <tr><td><strong>Double-entry ledger in SQL</strong> (this page)</td><td data-l="How">Append entries that sum to zero per transaction.</td><td data-l="Strengths">Auditable, correct, uses tools finance already knows.</td><td data-l="Weaknesses">Balances need sums or snapshots; hot accounts contend.</td></tr>
+        <tr><td><strong>Event-sourced ledger</strong></td><td data-l="How">The log of events is the truth; balances are projections.</td><td data-l="Strengths">Full history, replayable.</td><td data-l="Weaknesses">More moving parts; projections can lag.</td></tr>
+        <tr><td><strong>Purpose-built ledger database</strong> (TigerBeetle)</td><td data-l="How">Accounts and transfers as first-class, with debit and credit checks built in.</td><td data-l="Strengths">Very high throughput for hot accounts; built-in limits (no overdraft).</td><td data-l="Weaknesses">Another system to run; not a general database.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Hot accounts</strong> (the platform's own fee account touched by every payment) are a known bottleneck: shard them into sub-accounts and sum, or batch their entries.</p>
+
+    <h3 id="deeper-flow">15.3 How card payments really flow</h3>
+    <ul>
+      <li><strong>Authorise, then capture:</strong> authorisation reserves money on the card; capture actually takes it (shops often capture when they ship). An authorisation expires if never captured.</li>
+      <li><strong>Settlement</strong> happens later in batches: the card network moves money from the issuing bank to the acquiring bank, minus fees, a day or more after the purchase.</li>
+      <li><strong>3-D Secure</strong> adds a check by the customer's bank (an app approval or a code), which is why some payments are “processing” for a minute and finish by webhook. Under Europe's PSD2 rules, strong customer authentication is required for many online payments.</li>
+      <li><strong>Chargebacks:</strong> a customer can dispute a charge with their bank weeks later; the ledger records it as a new reversing transaction, never as an edit.</li>
+      <li><strong>Payment orchestration:</strong> large merchants route payments across several providers for cost, approval rates and resilience, which multiplies the reconciliation work.</li>
+    </ul>
+
+    <h3 id="deeper-money">15.4 Representing money</h3>
+    <ul>
+      <li>Store integers in minor units with an ISO 4217 currency code. Not every currency has 2 decimals: the Japanese yen has 0, the Bahraini dinar 3.</li>
+      <li>Never use floating point: 0.1 + 0.2 isn't 0.3 in binary floating point.</li>
+      <li>Rounding rules (banker's rounding, how to split a fee across items) belong in one shared library, written once and tested.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>PSP</td><td data-l="Means">Payment service provider (Stripe, Adyen, PayPal, Razorpay).</td></tr>
+        <tr><td>Acquirer / issuer</td><td data-l="Means">The merchant's bank / the cardholder's bank.</td></tr>
+        <tr><td>Authorisation / capture / settlement</td><td data-l="Means">Reserve the money / take it / actually move it between banks.</td></tr>
+        <tr><td>Chargeback</td><td data-l="Means">A reversal the customer's bank forces after a dispute.</td></tr>
+        <tr><td>PCI DSS</td><td data-l="Means">The card industry's security standard for anyone handling card data.</td></tr>
+        <tr><td>Tokenisation</td><td data-l="Means">Replacing a card number with a meaningless token.</td></tr>
+        <tr><td>Transactional outbox</td><td data-l="Means">Saving a message in the same transaction as the data, sending it afterwards.</td></tr>
+        <tr><td>Reconciliation</td><td data-l="Means">Matching your records against an outside party's records.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://docs.stripe.com/api/idempotent_requests" target="_blank" rel="noopener">Idempotent requests</a> and <a href="https://stripe.com/blog/idempotency" target="_blank" rel="noopener">Designing robust APIs with idempotency</a> (Stripe)</td><td>The canonical explanation.</td></tr>
+        <tr><td><a href="https://brandur.org/idempotency-keys" target="_blank" rel="noopener">Implementing Stripe-like idempotency keys in Postgres</a> (Brandur Leach)</td><td>Atomic phases and recovery points, with code.</td></tr>
+        <tr><td><a href="https://docs.stripe.com/payments/paymentintents/lifecycle" target="_blank" rel="noopener">How PaymentIntents work</a> and <a href="https://docs.stripe.com/webhooks" target="_blank" rel="noopener">webhooks</a> (Stripe)</td><td>A real payment state machine and its events.</td></tr>
+        <tr><td>“Avoiding double payments in a distributed payments system” (Airbnb Engineering, 2019)</td><td>An idempotency library across services.</td></tr>
+        <tr><td><a href="https://www.moderntreasury.com/journal/accounting-for-developers-part-i" target="_blank" rel="noopener">Accounting for developers</a> (Modern Treasury)</td><td>Double-entry bookkeeping for engineers.</td></tr>
+        <tr><td><a href="https://docs.tigerbeetle.com/coding/data-modeling/" target="_blank" rel="noopener">Data modeling</a> (TigerBeetle)</td><td>Accounts, transfers and hot accounts in a ledger database.</td></tr>
+        <tr><td><a href="https://www.emvco.com/emv-technologies/3-d-secure/" target="_blank" rel="noopener">EMV 3-D Secure</a> (EMVCo) and the <a href="https://www.pcisecuritystandards.org/document_library/" target="_blank" rel="noopener">PCI document library</a></td><td>The standards behind customer authentication and card security.</td></tr>
+        <tr><td><a href="https://docs.stripe.com/security/guide" target="_blank" rel="noopener">Integration security guide</a> (Stripe)</td><td>How hosted fields keep card data out of your PCI scope.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="15-ticket-booking.html"><small>Previous design</small>← D15 · Ticket booking</a>
       <a class="next" href="17-ad-click-aggregator.html"><small>Next design</small>D17 · Ad click aggregator →</a>
@@ -3896,7 +4082,7 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-double", {
-    title: "8.1 · A timeout, a retry, two charges (version one)", sub: "<b>Gold</b> = money, <b>red</b> = the problem.",
+    title: "9.1 · A timeout, a retry, two charges (version one)", sub: "<b>Gold</b> = money, <b>red</b> = the problem.",
     nodes: [{ id: "u", x: 80, y: 80, w: 120, label: "Customer app" }, { id: "api", x: 390, y: 80, w: 130, label: "Payment API" }, { id: "psp", x: 710, y: 80, w: 120, label: "PSP" }],
     edges: [["u", "api"], ["api", "psp"]], width: 780, height: 160,
     steps: [
@@ -3909,7 +4095,7 @@ POST /psp/webhooks   (signed by the PSP)            → 200, processed asynchron
     ],
   });
   Viz.scene("#sc-hook", {
-    title: "9.3 · Late and duplicate webhooks", sub: "<b>Teal</b> = events, <b>green</b> = applied, <b>red</b> = ignored.",
+    title: "10.3 · Late and duplicate webhooks", sub: "<b>Teal</b> = events, <b>green</b> = applied, <b>red</b> = ignored.",
     nodes: [{ id: "psp", x: 90, y: 100, w: 120, label: "PSP" }, { id: "wh", x: 390, y: 100, w: 150, label: "Webhook handler", sub: "signature + event id" }, { id: "db", x: 700, y: 100, w: 150, label: "Payment 81", sub: "processing" }],
     edges: [["psp", "wh"], ["wh", "db"]], width: 790, height: 200,
     steps: [

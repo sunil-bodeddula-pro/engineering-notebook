@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .seats { width: 100%; display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; max-width: 520px; margin: 4px auto; }
   .seats span { aspect-ratio: 1; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--line); }
   .seats span.sold { background: var(--accent); border-color: var(--accent); }
@@ -3534,13 +3535,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3596,11 +3599,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A ticket booking site like Ticketmaster: find a concert, pick seats on a map, pay, and get tickets. Most days it's a quiet website. The hard part is the few minutes when a huge show goes on sale: a million fans try to buy 50,000 seats at once, and the site must never sell the same seat twice and must not crash.</div>
     <p><em>"Design Ticketmaster: users find events, view a seat map, pick seats, pay, and receive tickets. Popular events sell out in minutes."</em></p>
     <p>The interesting part is the few minutes of an on-sale: correctness under extreme contention on a small set of rows, and a front door that doesn't fall over. If you've done <a href="24-flash-sale.html">D24 flash-sale checkout</a>, this is its cousin with named seats instead of identical units.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: assigned seats or standing, how big the worst sale is, how long someone can hold seats while paying, whether the order must be fair, a limit per person, and who processes payment. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Assigned seats or general admission?</summary><p class="ans">Assigned seats, picked on a map; best-available as an option.</p><p class="why">Named seats mean contention on individual rows, not on a counter.</p></details>
       <details><summary>How big is the worst on-sale?</summary><p class="ans">1M fans in the first minute for 50,000 seats.</p><p class="why">20 people per seat: most must be told "no" gracefully.</p></details>
@@ -3612,6 +3617,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: search and view events; see available seats and hold some while paying; and pay and receive tickets. Resale, changing prices and venue management are out of scope.</div>
     <ol>
       <li><strong>A user can search and view events.</strong></li>
       <li><strong>A user can see available seats</strong> and hold some while paying.</li>
@@ -3626,6 +3632,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Never sell a seat twice; stay up and fair when a million fans arrive in a minute; event pages load in under 200 ms; and seats held by someone who walked away come back within minutes. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3638,34 +3645,62 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that normal traffic is tiny, but an on-sale brings tens of thousands of requests a second for one event. Yet actually booking 50,000 seats in 10 minutes is only about 85 bookings a second, which one database can handle, as long as the crowd is let in gradually.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Normal traffic</td><td>Say 10M page views a day</td><td>~120 a second <strong>→ so cache event pages; easy</strong></td></tr>
-        <tr><td>On-sale spike</td><td>1M fans in the first minute, each refreshing and retrying</td><td>Tens of thousands of requests a second for one event <strong>→ so queue them before they reach booking</strong></td></tr>
-        <tr><td>Contention</td><td>50,000 seats; the best few thousand wanted by almost everyone</td><td>Hot rows <strong>→ so atomic conditional writes, short transactions</strong></td></tr>
-        <tr><td>Booking throughput</td><td>50,000 seats in ~10 minutes</td><td>~85 bookings a second <strong>→ so one well-tuned database is enough if the crowd is metered</strong></td></tr>
-        <tr><td>Seat map reads</td><td>Thousands of admitted fans refreshing every few seconds</td><td>Thousands of reads a second for one event <strong>→ so serve the map from a cache, not the database</strong></td></tr>
+        <tr><td data-l="Question"><strong>How busy is a normal day?</strong></td><td data-l="Working"><ol>
+          <li>Say 10 million page views a day.</li>
+          <li>10,000,000 ÷ 86,400 seconds ≈ <strong>120 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so cache event pages</strong>; normal days are easy.</td></tr>
+        <tr><td data-l="Question"><strong>How busy is a big on-sale?</strong></td><td data-l="Working"><ol>
+          <li>1 million fans arrive in the first minute.</li>
+          <li>Each refreshes and retries, say 2–3 requests a second.</li>
+          <li>1,000,000 × 2–3 ÷ 60 s ≈ <strong>tens of thousands of requests a second</strong>, all for one event.</li></ol></td>
+          <td data-l="So we"><strong>→ so queue fans before they reach booking.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many fans per seat?</strong></td><td data-l="Working"><ol>
+          <li>1,000,000 fans ÷ 50,000 seats = <strong>20 fans for every seat</strong>.</li>
+          <li>And the best few thousand seats are wanted by almost everyone.</li></ol></td>
+          <td data-l="So we"><strong>→ so most must be told “no”, gracefully</strong>, and the same rows are fought over: use atomic conditional writes and short transactions.</td></tr>
+        <tr><td data-l="Question"><strong>How fast must bookings happen?</strong></td><td data-l="Working"><ol>
+          <li>50,000 seats sold over about 10 minutes = 600 seconds.</li>
+          <li>50,000 ÷ 600 ≈ <strong>85 bookings a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so one well-tuned database is enough</strong>, if the crowd is let in at a steady rate.</td></tr>
+        <tr><td data-l="Question"><strong>How many seat-map reads?</strong></td><td data-l="Working"><ol>
+          <li>A few thousand fans let in at a time, each refreshing the map every few seconds.</li>
+          <li>≈ <strong>thousands of reads a second</strong> for one event.</li></ol></td>
+          <td data-l="So we"><strong>→ so serve the map from a cache</strong>, not the database.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> storage. Even millions of events with their seats are a few hundred GB: the problem is contention on a few rows, not size.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: an <em>event</em>, its <em>seats</em> (each available, held or sold), a <em>booking</em> (one fan's claim on some seats) and a <em>queue ticket</em> (a fan's place in the waiting room). Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Event</strong>: venue, time, details.</li>
       <li><strong>Seat</strong>: per event, with a status.</li>
       <li><strong>Booking</strong>: a user's claim on some seats.</li>
       <li><strong>Queue ticket</strong>: a fan's place in the waiting room.</li>
     </ul>
-    <pre class="schema">events    event_id, venue_id, starts_at, name, on_sale_at
-seats     (event_id, seat_id) → section, row, number, price, status: available | held | sold,
-          booking_id, hold_expires_at                        (partitioned by event_id)
-bookings  booking_id, user_id, event_id, seat_ids, status: pending | confirmed | expired,
-          payment_id, created_at
-queue     (event_id, position) → user_id, admitted_at, token</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Browsing calls are cached. Holding seats returns a booking id and an expiry time, or “409: seats taken”. Paying sends a payment token with an idempotency key so a retry can't charge twice. During a big sale, booking calls also need a token from the waiting room.</div>
     <pre><code>GET  /v1/events?query=…               → search results
 GET  /v1/events/{id}                   → details (cached)
 GET  /v1/events/{id}/seats             → seat map (cached for a second or two)
@@ -3674,18 +3709,73 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
     <p>The user comes from the session, never the body. During an on-sale, booking calls also need a valid waiting-room token.</p>
     <p><strong>Data flow:</strong> (1) fans join the waiting room → (2) admitted at a set rate with a token → (3) view the cached seat map → (4) hold seats with a conditional update → (5) pay → (6) confirm: seats sold, booking confirmed.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Everything that must be exactly right (seats, bookings, payments) lives in one transactional database, with the seats table split by event. The waiting room and the seat map shown to fans are fast copies in memory, which may be a second out of date because the database makes the final check.</div>
+    <p><strong>Which stores?</strong> PostgreSQL (or another transactional database) for events, seats and bookings; the seats table partitioned by <code>event_id</code>. Redis for the waiting-room queue and the cached seat map. A search engine for event search, fed by change data capture.</p>
+    <pre><code>CREATE TABLE events (
+  event_id     BIGINT       PRIMARY KEY,
+  venue_id     BIGINT       NOT NULL,
+  name         VARCHAR(200) NOT NULL,
+  starts_at    TIMESTAMPTZ  NOT NULL,
+  on_sale_at   TIMESTAMPTZ  NOT NULL,
+  per_user_cap SMALLINT     NOT NULL     -- 6
+);
+
+CREATE TABLE seats (
+  event_id         BIGINT      NOT NULL,
+  seat_id          INTEGER     NOT NULL,
+  section          VARCHAR(16) NOT NULL,
+  row_label        VARCHAR(8)  NOT NULL,
+  number           SMALLINT    NOT NULL,
+  price_minor      BIGINT      NOT NULL,
+  status           SMALLINT    NOT NULL, -- 1 available, 2 held, 3 sold
+  booking_id       BIGINT,
+  hold_expires_at  TIMESTAMPTZ,
+  PRIMARY KEY (event_id, seat_id)
+) PARTITION BY HASH (event_id);
+
+CREATE TABLE bookings (
+  booking_id   BIGINT      PRIMARY KEY,
+  user_id      BIGINT      NOT NULL,
+  event_id     BIGINT      NOT NULL,
+  seat_count   SMALLINT    NOT NULL,
+  status       SMALLINT    NOT NULL,     -- 1 pending, 2 confirmed, 3 expired, 4 refunded
+  payment_id   TEXT,                     -- from the provider
+  created_at   TIMESTAMPTZ NOT NULL
+);
+-- for the per-person limit
+CREATE INDEX bookings_user_event ON bookings (user_id, event_id);</code></pre>
+    <pre><code>-- Redis: the waiting room and the cached seat map
+queue:{event_id}       sorted set, score = join time, member = user_id
+admitted:{event_id}    counter of how many have been let in
+seatmap:{event_id}     one JSON blob of seat statuses, rebuilt every ~1 s</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /v1/events/{id}/seats</code></td><td data-l="Query">Read <code>seatmap:{id}</code>; a background job rebuilds it with <code>SELECT seat_id, status, hold_expires_at FROM seats WHERE event_id = ?</code></td><td data-l="Uses">Cache; one partition scan a second, not one per fan</td></tr>
+        <tr><td><code>POST /v1/bookings</code></td><td data-l="Query">One transaction: count the user's seats for the event (cap check); <code>INSERT INTO bookings</code>; <code>UPDATE seats SET status = 2, booking_id = ?, hold_expires_at = now() + interval '10 min' WHERE event_id = ? AND seat_id = ANY(?) AND (status = 1 OR (status = 2 AND hold_expires_at &lt; now()))</code>; commit only if the row count equals the seats asked for</td><td data-l="Uses">Primary key; the <code>WHERE</code> makes check and write one step</td></tr>
+        <tr><td><code>POST /v1/bookings/{id}/pay</code></td><td data-l="Query">Charge with idempotency key <code>booking:{id}</code>; then <code>UPDATE seats SET status = 3 WHERE booking_id = ? AND status = 2</code> and <code>UPDATE bookings SET status = 2</code>, in one transaction</td><td data-l="Uses">If the seat update touches fewer rows than booked, the hold was lost: refund</td></tr>
+        <tr><td>Best available</td><td data-l="Query"><code>SELECT seat_id … WHERE event_id = ? AND section = ? AND status = 1 ORDER BY row_label, number LIMIT 4 FOR UPDATE SKIP LOCKED</code></td><td data-l="Uses"><code>SKIP LOCKED</code>: concurrent fans get different seats instead of waiting on each other</td></tr>
+        <tr><td>Reconciler</td><td data-l="Query">Bookings in status 1 older than 15 minutes with a <code>payment_id</code>: ask the provider, confirm or refund</td><td data-l="Uses"><code>bookings</code> scan, every minute</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 50,000 seats × ~80 bytes = 4 MB for the biggest show: the whole event fits in memory, which is why one database copes; the danger is many fans updating the same rows, not size.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: one database, and booking reads a seat, checks it's free, then writes. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A web service and one database with events, seats and bookings tables.</p>
-    <h3 id="v1-browse">8.1 Browsing</h3>
+    <h3 id="v1-browse">9.1 Browsing</h3>
     <p>Event pages and search read from the database; the seat map lists seat statuses for the event.</p>
-    <h3 id="v1-book">8.2 Booking</h3>
+    <h3 id="v1-book">9.2 Booking</h3>
     <div id="sc-race"></div>
-    <p>Version one reads the seat, checks it's available, then writes the booking. Run the simulator in section 13 to see how often that sells a seat twice.</p>
-    <h3 id="v1-pay">8.3 Paying</h3>
+    <p>Version one reads the seat, checks it's available, then writes the booking. Run the simulator in section 14 to see how often that sells a seat twice.</p>
+    <h3 id="v1-pay">9.3 Paying</h3>
     <p>Charge the card, then mark the seats sold.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Read-then-write lets two fans buy the same seat.</li>
         <li>Seats are sold before payment finishes, or locked forever if it never does.</li>
@@ -3696,9 +3786,11 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-twice">9.1 Never selling a seat twice <span class="tgt">no double booking</span></h3>
+    <h3 id="dd-twice">10.1 Never selling a seat twice <span class="tgt">no double booking</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If booking first reads “seat free” and then writes, two fans can both read “free” a millisecond apart and both buy it. The fix is to make check and write one indivisible database step: “mark these seats held <em>only if</em> they're still free”. Exactly one request changes the rows; the other gets “seats taken”.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3709,32 +3801,39 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
     </table>
     <div id="sc-cond"></div>
 
-    <h3 id="dd-hold">9.2 Holding seats during payment <span class="tgt">unpaid holds return</span></h3>
+    <h3 id="dd-hold">10.2 Holding seats during payment <span class="tgt">unpaid holds return</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Paying takes a minute or two, so seats are <em>held</em> with an expiry time (about 10 minutes) rather than sold. Paying turns the hold into a sale. If the fan leaves, the hold simply runs out and the seats count as free again; nothing needs to clean up first.</div>
     <p>Paying takes a minute or two, so the seat is <em>held</em> with an expiry (say 10 minutes) instead of sold. If payment succeeds, the booking and the seats become confirmed in one transaction, which must still check that the hold is theirs. If the user leaves, the hold simply expires: the conditional update treats an expired hold as available, so no cleanup job is needed for correctness (a sweeper can tidy rows for display).</p>
     <p>One edge needs care: a payment that succeeds just after the hold expired and someone else took the seat. The confirm step finds the hold isn't theirs, and the system refunds automatically. Keep the hold a little longer than the payment page's own timeout so this is rare.</p>
 
-    <h3 id="dd-room">9.3 Surviving the on-sale stampede <span class="tgt">survive spikes</span></h3>
+    <h3 id="dd-room">10.3 Surviving the on-sale stampede <span class="tgt">survive spikes</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A <em>virtual waiting room</em>: before the sale, fans join a queue. When it opens, they're let in in order, at the rate the booking system can handle, each with a pass valid for a few minutes. Everyone else sees their place in line instead of an error, and the few hundred fans inside see a seat map that's actually accurate.</div>
     <ul>
       <li><strong>Virtual waiting room:</strong> before the sale, users join a queue (often at the CDN edge). At on-sale they are admitted in order at the rate the booking system can serve, each with a signed token valid for a few minutes. Everyone else sees their position, not an error page.</li>
       <li><strong>Why it helps correctness too:</strong> admitted users see a fresh seat map and compete with a few hundred people, not a million, so far fewer clicks fail with "seat just taken". It also stops bots from simply out-refreshing people.</li>
       <li><strong>Protect the rest:</strong> rate-limit per user and per token (<a href="02-rate-limiter.html">Design D02</a>), shed load with clear messages, and keep the browsing side cached so it stays up.</li>
     </ul>
 
-    <h3 id="dd-map">9.4 Seat maps and search <span class="tgt">fast browsing</span></h3>
+    <h3 id="dd-map">10.4 Seat maps and search <span class="tgt">fast browsing</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The seat map is read constantly and changes constantly during a sale. It's served from a copy refreshed every second or two; slightly old is fine, because holding a seat is checked against the database anyway. Event pages and search are cached.</div>
     <p>The seat map is read constantly and changes constantly during a sale. Serve it from a cache refreshed every second or two (slightly stale is fine, because the conditional update is the real check), or push updates over Server-Sent Events. Event search goes to a search engine fed from the events database by change data capture; event pages are cached at the CDN.</p>
 
-    <h3 id="dd-pay">9.5 Paying exactly once <span class="tgt">no double booking</span></h3>
+    <h3 id="dd-pay">10.5 Paying exactly once <span class="tgt">no double booking</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Payment calls carry an <em>idempotency key</em> made from the booking id, so a double click or a retry after a timeout never charges twice. If the card is charged but confirming the booking fails, a background job finds it and either confirms or refunds.</div>
     <p>Payment calls carry an idempotency key derived from the booking id, so a retried request (a double click, a timeout) never charges twice; the provider returns the first result. If the confirm step fails after the charge succeeded, a background job reconciles: it finds charged-but-pending bookings and confirms or refunds them (<a href="16-payments.html">Design D16</a>).</p>
 
-    <h3 id="dd-scale">9.6 Partitioning and contention <span class="tgt">survive spikes</span></h3>
+    <h3 id="dd-scale">10.6 Partitioning and contention <span class="tgt">survive spikes</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Seats are split by event, so one hot show can't slow the others. Even the biggest show is fine on one database at 85 bookings a second. “Best available” (the system picks seats) spreads fans across rows and cuts clashes over the same seats.</div>
     <p>Partition seat data by event so a hot event doesn't slow others. One huge event still lives on one partition, which is fine at ~85 bookings a second; split by section if it isn't. Offering <em>best available</em> (the server assigns seats) instead of pick-your-seat spreads demand across rows and cuts conflicts sharply.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One fan's on-sale, from the queue to a confirmed ticket.</div>
     <p>One fan's on-sale, from the queue to a confirmed ticket.</p>
     <div id="viz-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>How do you pick the admission rate?</summary><p class="ans">From the booking path's measured capacity (database writes, payment provider limits), with headroom. Adjust it live: lower when error rates or latency rise, higher when seats are going slowly.</p></details>
       <details><summary>Bots buy everything.</summary><p class="ans">Randomise the order of people who joined before on-sale, verify accounts, apply per-account and per-card limits, and use bot detection at the waiting room. The queue removes the speed advantage.</p></details>
@@ -3759,7 +3858,8 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
     <p class="hint">Read more: PostgreSQL's documentation on <a href="https://www.postgresql.org/docs/current/ddl-constraints.html#DDL-CONSTRAINTS-EXCLUSION">exclusion constraints</a>.</p>
 <!-- /fu:stays -->
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what fans see, how it's detected, and what limits the damage. The rule that never bends: whatever fails, a seat is never sold twice.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3772,7 +3872,8 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li><strong>Hold length:</strong> long holds are kind to slow payers but lock seats away from others during the rush; short holds frustrate people mid-payment.</li>
@@ -3799,18 +3900,18 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (seats, on-sale size, holds)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–12</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>9–12</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>12–18</td><td>First working version, parked list</td></tr>
-          <tr><td>18–40</td><td>Deep dives: no double booking (9.1), holds (9.2), the stampede (9.3)</td></tr>
+          <tr><td>18–40</td><td>Deep dives: no double booking (10.1), holds (10.2), the stampede (10.3)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–15</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>11–15</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>15–23</td><td>First working version</td></tr>
-          <tr><td>23–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>23–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: admission rate, bots, failover; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3832,7 +3933,8 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Run the booking simulator in the lab with “read then write” and with an atomic conditional update, and count the double bookings. Then test yourself with the quiz.</div>
     <p>100 seats, fans arriving in a 10-second burst. Each fan picks one of the best seats that look free on their (possibly stale) seat map and tries to book it, retrying up to three times. Red seats were sold twice.</p>
     <div class="card widget" id="tb">
       <div class="ctl"><label>Fans</label><span class="seg" id="tb-f"></span></div>
@@ -3873,6 +3975,74 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster" target="_blank" rel="noopener">Design Ticketmaster</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-concurrency">15.1 Concurrency control: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technique</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Conditional update</strong> (this page)</td><td data-l="How">Put the condition in the <code>WHERE</code> clause and check the row count.</td><td data-l="Strengths">One round trip; no locks held while the user thinks.</td><td data-l="Weaknesses">Losers must retry or pick other seats.</td></tr>
+        <tr><td><strong>Pessimistic lock</strong> (<code>SELECT … FOR UPDATE</code>)</td><td data-l="How">Lock the rows, then decide.</td><td data-l="Strengths">Simple reasoning.</td><td data-l="Weaknesses">Hot rows queue up behind each other; never hold across user think-time.</td></tr>
+        <tr><td><strong><code>SKIP LOCKED</code></strong></td><td data-l="How">Skip rows another transaction has locked.</td><td data-l="Strengths">Perfect for “any free seat in this section”.</td><td data-l="Weaknesses">Not for “this exact seat”.</td></tr>
+        <tr><td><strong>Optimistic concurrency</strong> (version column)</td><td data-l="How">Read a version, write only if it's unchanged.</td><td data-l="Strengths">Works across services and in NoSQL (DynamoDB condition expressions).</td><td data-l="Weaknesses">Many retries under heavy contention.</td></tr>
+        <tr><td><strong>Serializable isolation</strong></td><td data-l="How">The database aborts transactions that could produce an anomaly.</td><td data-l="Strengths">Correct by default.</td><td data-l="Weaknesses">More aborts at peak; the application must retry.</td></tr>
+        <tr><td><strong>Distributed lock</strong> (Redis)</td><td data-l="How">Lock in another system first.</td><td data-l="Strengths">Spreads load from the database.</td><td data-l="Weaknesses">Expiry and pauses can let two holders act; Martin Kleppmann's critique explains why a fencing token is needed.</td></tr>
+        <tr><td><strong>Single writer per event</strong></td><td data-l="How">Route every booking for an event to one in-memory actor or queue partition.</td><td data-l="Strengths">No contention at all; very fast.</td><td data-l="Weaknesses">Needs durable state and fail-over for that writer.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-queue">15.2 Waiting rooms and fairness</h3>
+    <ul>
+      <li><strong>Edge waiting rooms</strong> (Cloudflare Waiting Room, Queue-it, Akamai) hold visitors at the CDN and admit them at a configured rate, so the origin never sees the crowd.</li>
+      <li><strong>First come, first served or a lottery?</strong> Random order among everyone who joined before the sale removes the incentive to refresh at exactly 10:00:00 and reduces the advantage of bots.</li>
+      <li><strong>Verified fan / presale codes:</strong> registering in advance lets the seller filter bots and size demand before the sale.</li>
+      <li><strong>The Eras Tour (2022):</strong> Ticketmaster said its presale saw 3.5 billion total system requests, four times its previous peak, with far more fans and bots than invited; it slowed the sale and moved fans to waitlists, and the event led to a US Senate hearing.</li>
+    </ul>
+
+    <h3 id="deeper-bots">15.3 Bots and the law</h3>
+    <ul>
+      <li>Defences: CAPTCHAs and invisible challenges, device fingerprinting, purchase limits per payment card and address, and rate limits per account.</li>
+      <li>In the US, the BOTS Act (2016) makes it illegal to get around a ticket seller's security measures or purchase limits, and the FTC enforces it. The UK and several EU countries have similar resale rules.</li>
+    </ul>
+
+    <h3 id="deeper-pricing">15.4 Pricing and inventory</h3>
+    <ul>
+      <li><strong>Dynamic pricing</strong> (“platinum” seats) moves prices with demand, which trades fan goodwill for revenue captured from resale.</li>
+      <li><strong>Holds for artists and promoters</strong> remove seats from sale before the public on-sale; the inventory model needs a reason code per hold, not just a status.</li>
+      <li><strong>General admission</strong> turns named seats into a counter per area, which is the flash-sale problem (D24): decrement-if-positive on one hot number.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Race condition</td><td data-l="Means">A bug where the result depends on which of two requests runs first.</td></tr>
+        <tr><td>Check-then-act</td><td data-l="Means">Reading a value and acting on it later, when it may have changed: the classic race.</td></tr>
+        <tr><td>Conditional write</td><td data-l="Means">A write that only happens if a condition still holds, checked atomically.</td></tr>
+        <tr><td>Lease / hold with TTL</td><td data-l="Means">A claim that expires by itself.</td></tr>
+        <tr><td>Idempotency key</td><td data-l="Means">A client-chosen id that makes retries of the same request harmless.</td></tr>
+        <tr><td>Hot row / hot partition</td><td data-l="Means">Data that many requests fight over.</td></tr>
+        <tr><td>Load shedding</td><td data-l="Means">Refusing some work on purpose so the rest succeeds.</td></tr>
+        <tr><td>Admission control</td><td data-l="Means">Letting work in only as fast as it can be served.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.postgresql.org/docs/current/transaction-iso.html" target="_blank" rel="noopener">Transaction isolation</a> and <a href="https://www.postgresql.org/docs/current/explicit-locking.html" target="_blank" rel="noopener">explicit locking</a> (PostgreSQL)</td><td>What each level and lock prevents.</td></tr>
+        <tr><td><a href="https://www.postgresql.org/docs/current/sql-select.html" target="_blank" rel="noopener">SELECT … FOR UPDATE SKIP LOCKED</a> (PostgreSQL)</td><td>The locking clauses for best-available seats.</td></tr>
+        <tr><td><a href="https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Expressions.ConditionExpressions.html" target="_blank" rel="noopener">Condition expressions</a> (DynamoDB)</td><td>The same conditional write in a NoSQL store.</td></tr>
+        <tr><td><a href="https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html" target="_blank" rel="noopener">How to do distributed locking</a> (Martin Kleppmann)</td><td>Why locks need fencing tokens.</td></tr>
+        <tr><td><a href="https://developers.cloudflare.com/waiting-room/about/" target="_blank" rel="noopener">Waiting Room</a> (Cloudflare) and <a href="https://queue-it.com/" target="_blank" rel="noopener">Queue-it</a></td><td>Edge waiting rooms in practice.</td></tr>
+        <tr><td><a href="https://stripe.com/docs/api/idempotent_requests" target="_blank" rel="noopener">Idempotent requests</a> (Stripe)</td><td>Paying exactly once.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Taylor_Swift%E2%80%93Ticketmaster_controversy" target="_blank" rel="noopener">The Eras Tour ticket controversy</a> (Wikipedia)</td><td>What a real on-sale overload looked like.</td></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/ticketmaster" target="_blank" rel="noopener">Design Ticketmaster</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="14-proximity-search.html"><small>Previous design</small>← D14 · Nearby places</a>
       <a class="next" href="16-payments.html"><small>Next design</small>D16 · Payment system →</a>
@@ -3892,7 +4062,7 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-race", {
-    title: "8.2 · Two fans, one seat (version one)", sub: "<b>Blue</b> = requests, <b>red</b> = sold twice.",
+    title: "9.2 · Two fans, one seat (version one)", sub: "<b>Blue</b> = requests, <b>red</b> = sold twice.",
     nodes: [{ id: "a", x: 90, y: 50, w: 110, label: "Fan Ana" }, { id: "b", x: 90, y: 170, w: 110, label: "Fan Ben" }, { id: "api", x: 290, y: 110, w: 140, label: "Booking service" }, { id: "db", x: 610, y: 110, w: 130, label: "Seats DB", sub: "A12: available" }],
     edges: [["a", "api"], ["b", "api"], ["api", "db"]], width: 720, height: 220,
     steps: [
@@ -3905,7 +4075,7 @@ POST /v1/bookings/{id}/pay {payment_token}   Idempotency-Key: …   → confirme
     ],
   });
   Viz.scene("#sc-cond", {
-    title: "9.1 · The conditional update", sub: "<b>Blue</b> = requests, <b>green</b> = won, <b>red</b> = told no.",
+    title: "10.1 · The conditional update", sub: "<b>Blue</b> = requests, <b>green</b> = won, <b>red</b> = told no.",
     nodes: [{ id: "a", x: 90, y: 50, w: 110, label: "Fan Ana" }, { id: "b", x: 90, y: 170, w: 110, label: "Fan Ben" }, { id: "db", x: 470, y: 110, w: 170, label: "Seats DB", sub: "hold only if available" }],
     edges: [["a", "db"], ["b", "db"]], width: 620, height: 220,
     steps: [
