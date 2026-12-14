@@ -3604,12 +3604,12 @@ html.iks-open { overflow: hidden; }
       <li><strong>How well it must do it.</strong> Measured targets: scale, speed, consistency or availability, data safety, security. "A paste loads in under 200 ms at p99", not "fast".</li>
       <li><strong>Numbers that change the design</strong>, and only those: every estimate ends "→ so we…" (<a href="03-back-of-envelope-estimation.html">Module 03</a>).</li>
       <li><strong>The nouns.</strong> The main things the system stores and moves: Paste, Link, User. A short list; fields come later.</li>
-      <li><strong>The contract.</strong> The few endpoints that serve the features, usually REST, with the caller's identity from the auth token. Add a data flow for pipelines.</li>
+      <li><strong>The API and the database schema.</strong> The few endpoints that serve the features, usually REST, with the caller's identity from the auth token; add a data flow for pipelines. Then the few tables behind them, each with its primary key and the index each request needs.</li>
       <li><strong>First working version.</strong> Boxes and arrows that make each endpoint work, one request at a time. Simple first; a working system before a clever one. Keep a "parked for later" list.</li>
       <li><strong>Make it hold up.</strong> Go back to your targets and the parked list, and harden the design: scale, hot spots, failures, consistency, edge cases.</li>
       <li><strong>Follow-ups and wrap-up.</strong> Answer the interviewer's "what if" questions, then summarise the trade-offs, what you'd monitor, and what you'd change at 10× scale.</li>
     </ol>
-    <p>The order matters because each step feeds the next: the features decide the contract, the contract decides the components, and the targets decide which deep dives matter. Skipping ahead is how designs end up solving the wrong problem. (Other guides often call steps 2 and 3 "functional" and "non-functional requirements"; it's the same idea.) The <a href="../framework.html">interview framework</a> page turns these steps into a minute-by-minute playbook.</p>
+    <p>The order matters because each step feeds the next: the features decide the API, the API and its tables decide the components, and the targets decide which deep dives matter. Skipping ahead is how designs end up solving the wrong problem. (Other guides often call steps 2 and 3 "functional" and "non-functional requirements"; it's the same idea.) The <a href="../framework.html">interview framework</a> page turns these steps into a minute-by-minute playbook.</p>
 
     <!-- 2 -->
     <h2 id="how">2. How it works</h2>
@@ -3623,7 +3623,7 @@ html.iks-open { overflow: hidden; }
         <tr><td>What it must do</td><td>"Users can create a paste and get a link; anyone with the link can read it; pastes can expire."</td><td>Fifteen features including syntax highlighting, folders and comments</td></tr>
         <tr><td>How well</td><td>"Reads under 200 ms p99; 99.9% available for reads; a created paste is never lost; 100:1 reads to writes."</td><td>"Scalable, fast and reliable"</td></tr>
         <tr><td>Numbers</td><td>"~10 writes/s, ~1,000 reads/s, ~20 TB in 5 years: one DB for metadata, content in blob storage."</td><td>Ten minutes of arithmetic that changes nothing</td></tr>
-        <tr><td>Contract</td><td><code>POST /pastes</code>, <code>GET /pastes/{id}</code></td><td><code>POST /createPaste?userId=42</code> (an action, and identity from the client)</td></tr>
+        <tr><td>API</td><td><code>POST /pastes</code>, <code>GET /pastes/{id}</code></td><td><code>POST /createPaste?userId=42</code> (an action, and identity from the client)</td></tr>
         <tr><td>First version</td><td>A working path for each endpoint, with the main tables' key fields</td><td>Every box you know, with no data flow</td></tr>
         <tr><td>Make it hold up</td><td>The 2–3 hardest problems, each with options and a choice</td><td>Polishing the easy parts; never reaching the hard ones</td></tr>
       </tbody>
@@ -3769,7 +3769,7 @@ html.iks-open { overflow: hidden; }
           <tr><td>The brief from the family</td><td>Framing the problem and what it must do</td></tr>
           <tr><td>Size, budget, building codes</td><td>How well it must do it, and the numbers</td></tr>
           <tr><td>The list of rooms</td><td>The nouns</td></tr>
-          <tr><td>Doors between rooms</td><td>The contract</td></tr>
+          <tr><td>Doors between rooms</td><td>The API</td></tr>
           <tr><td>The floor plan</td><td>The first working version</td></tr>
           <tr><td>The structural engineer on the long span</td><td>Making it hold up</td></tr>
         </tbody>
@@ -3882,8 +3882,8 @@ html.iks-open { overflow: hidden; }
       "<b>Numbers, only to decide something:</b> 10 writes/s is trivial for one database; 1,000 reads/s suggests a cache; 20 TB of text says <b>keep content out of the database</b>."],
     ["The nouns", "<code>Paste</code> (id, content_key, created_at, expires_at, size) · <code>User</code> (optional, out of scope)",
       "<b>The nouns:</b> just the main things. Here it's essentially one: Paste. Fields can be refined when we draw the database."],
-    ["The contract", "<code>POST /pastes</code> body <code>{content, expires_in}</code> → 201 <code>{id, url}</code><br><code>GET /pastes/{id}</code> → 200 <code>{content, created_at}</code> · 404 if expired",
-      "<b>The contract:</b> two REST endpoints, one per main feature. Plural nouns, not actions. If we had accounts, the user would come from the auth token, never the body."],
+    ["The API", "<code>POST /pastes</code> body <code>{content, expires_in}</code> → 201 <code>{id, url}</code><br><code>GET /pastes/{id}</code> → 200 <code>{content, created_at}</code> · 404 if expired",
+      "<b>The API:</b> two REST endpoints, one per main feature. Plural nouns, not actions. If we had accounts, the user would come from the auth token, never the body."],
     ["First working version", "__DIAGRAM__",
       "<b>First working version</b>, built one request at a time. POST: app server makes an ID, writes the text to blob storage, then a metadata row. GET: check the cache, else read the row and the blob. Stateless app servers behind a load balancer."],
     ["Make it hold up 1 · IDs", "✗ A sequential counter: anyone can walk through every paste · ~ 6 random base62 chars (62⁶ ≈ 5.7 × 10¹⁰): fine at first, but collisions grow as the table fills · ✓ <b>8 random base62 chars</b> (62⁸ ≈ 2 × 10¹⁴): unguessable, collisions negligible; insert with a unique constraint and retry on the rare clash",
@@ -3941,7 +3941,7 @@ html.iks-open { overflow: hidden; }
   });
 
   /* ---------- 45-minute plan ---------- */
-  const PH = [["Frame, must do, how well", 0.11, "s-dns"], ["Numbers (if needed)", 0.04, "s-tcp"], ["Nouns + contract", 0.11, "s-tls"], ["First working version", 0.29, "s-req"], ["Make it hold up", 0.33, "s-srv"], ["Follow-ups + wrap-up", 0.12, "s-dl"]];
+  const PH = [["Frame, must do, how well", 0.11, "s-dns"], ["Numbers (if needed)", 0.04, "s-tcp"], ["Nouns + API + schema", 0.11, "s-tls"], ["First working version", 0.29, "s-req"], ["Make it hold up", 0.33, "s-srv"], ["Follow-ups + wrap-up", 0.12, "s-dl"]];
   const LENS = [35, 45, 60];
   let len = 45;
   $("plan-len").innerHTML = LENS.map((l) => `<button type="button" aria-pressed="${l === len}" data-l="${l}">${l} min</button>`).join("");
@@ -3956,7 +3956,7 @@ html.iks-open { overflow: hidden; }
     title: "The method, in order", sub: "Designing Pastebin. Each box fills in with what that step decided.",
     nodes: [{ id: "frame", x: 100, y: 55, w: 180, label: "1 Frame it", sub: " " }, { id: "must", x: 300, y: 55, w: 180, label: "2 What it must do", sub: " " },
       { id: "well", x: 500, y: 55, w: 180, label: "3 How well", sub: " " }, { id: "nums", x: 700, y: 55, w: 180, label: "4 Numbers", sub: " " },
-      { id: "nouns", x: 700, y: 185, w: 180, label: "5 The nouns", sub: " " }, { id: "api", x: 500, y: 185, w: 180, label: "6 The contract", sub: " " },
+      { id: "nouns", x: 700, y: 185, w: 180, label: "5 The nouns", sub: " " }, { id: "api", x: 500, y: 185, w: 180, label: "6 The API", sub: " " },
       { id: "first", x: 300, y: 185, w: 180, label: "7 First version", sub: " " }, { id: "hold", x: 100, y: 185, w: 180, label: "8 Make it hold up", sub: " " }],
     edges: [["frame", "must"], ["must", "well"], ["well", "nums"], ["nums", "nouns"], ["nouns", "api"], ["api", "first"], ["first", "hold"]],
     width: 800, height: 240,
@@ -3968,7 +3968,7 @@ html.iks-open { overflow: hidden; }
       { hl: { nums: "found" }, set: { nums: "1,000 reads/s · 20 TB" }, moves: [{ e: "well>nums", t: "estimate" }], hold: 3.8,
         note: "<b>Numbers</b>, only to decide something: 1,000 reads a second suggests a cache; 20 TB of text stays out of the database." },
       { hl: { nouns: "found", api: "found" }, set: { nouns: "Paste(id, body_key, expires)", api: "POST /pastes · GET /p/{id}" }, moves: [{ e: "nums>nouns", t: "entities" }, { e: "nouns>api", t: "endpoints", delay: 1.0 }], hold: 4.2,
-        note: "<b>The nouns</b> (here, just Paste), then <b>the contract</b>: one endpoint per main feature." },
+        note: "<b>The nouns</b> (here, just Paste), then <b>the API</b>: one endpoint per main feature." },
       { hl: { first: "found" }, set: { first: "API → DB + blob store + cache" }, moves: [{ e: "api>first", t: "a path per endpoint" }], hold: 3.8,
         note: "<b>First version:</b> a working path for each endpoint, with the main tables' key fields." },
       { hl: { hold: "found" }, set: { hold: "ids? hot pastes? expiry sweep?" }, moves: [{ e: "first>hold", t: "hardest 2–3" }], hold: 4.2,
