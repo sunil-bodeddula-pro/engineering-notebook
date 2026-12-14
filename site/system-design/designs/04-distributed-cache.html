@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .slot { font: 700 1.05rem var(--mono); }
   .comp td:first-child { font-weight: 600; white-space: nowrap; }
 </style>
@@ -3532,13 +3533,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3598,11 +3601,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A cache is a fast notepad kept in memory in front of a slower database: “I looked this up a moment ago, here's the answer.” One cache server is simple. This one is too big and too busy for one server, so it's split across many, and the interesting questions are what happens when servers are added, when one dies, when one key gets far more traffic than the rest, and when the whole cache restarts empty in front of a database that can't cope with all the traffic at once.</div>
     <p><em>"Design a distributed cache like Redis or Memcached that many services share. Clients set and get values with expiry times; it must grow beyond one machine."</em></p>
     <p>A cache looks simple until you ask what happens when nodes are added, when one dies, when one key gets a hundred times the traffic of the rest, and when the whole thing restarts empty in front of a database that can't take full load. Those questions are the interview.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The first question matters most: is this only a copy of data that lives somewhere else? If yes, losing a little of it is fine, which allows much simpler and faster choices. Then: how big, how fast, and must it grow without downtime? Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Is it a pure cache, or does anyone rely on it as the only copy of data?</summary><p class="ans">A cache: every value can be rebuilt from a database behind it.</p><p class="why">Losing a little data on failover is acceptable, so asynchronous replication is fine and persistence is optional.</p></details>
       <details><summary>How much data, and how many operations?</summary><p class="ans">About 2 TB of hot data, and 5M operations a second at peak.</p><p class="why">We'll size by both memory and throughput, and see which wins.</p></details>
@@ -3615,6 +3620,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: store and fetch values that expire after a set time, throw out the least useful values when memory is full, and let operators add or remove servers while everything keeps working. Being a durable database is explicitly not its job.</div>
     <ol>
       <li><strong>A client can set, get and delete values</strong>, with an optional expiry (TTL).</li>
       <li><strong>The cache evicts</strong> the least useful keys when memory is full.</li>
@@ -3629,6 +3635,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Answers in under a millisecond; 2 TB and 5 million operations a second; a dead server replaced automatically in about 15 seconds; never serving data that's minutes old; and, most importantly, never letting a cache problem flood the database behind it. The grey tags name the concern each promise comes from.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3642,18 +3649,49 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> Sums for memory and for traffic give different server counts, and the larger one wins. A last sum shows why an empty cache is dangerous: the database suddenly gets 20 times its usual load.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Memory</td><td>2 TB ÷ ~100 GB usable per node (headroom for fragmentation and replication buffers)</td><td>~20 primaries would do</td></tr>
-        <tr><td>Throughput</td><td>5M ops/s ÷ ~150K per node</td><td>~35 nodes <strong>→ so throughput, not memory, sets the shard count: ~40 primaries</strong></td></tr>
-        <tr><td>Availability</td><td>One replica per primary, in another zone</td><td><strong>→ so ~80 nodes in total</strong></td></tr>
-        <tr><td>Cold restart</td><td>A 95% hit rate means the database normally sees 5% of reads; an empty cache sends it 100%</td><td>20× its normal load <strong>→ so we must never restart cold in front of it</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many servers does the memory need?</strong></td><td data-l="Working"><ol>
+          <li>2 TB of hot data.</li>
+          <li>A server with 128 GB of RAM can safely use about 100 GB for data; the rest is headroom for memory fragmentation and replication buffers.</li>
+          <li>2,000 GB ÷ 100 GB = <strong>20 primary servers</strong>.</li></ol></td>
+          <td data-l="So we">~20 primaries would hold it all.</td></tr>
+        <tr><td data-l="Question"><strong>How many servers does the traffic need?</strong></td><td data-l="Working"><ol>
+          <li>5 million operations a second at peak.</li>
+          <li>One Redis server handles about 150,000 operations a second comfortably (it runs commands on one thread).</li>
+          <li>5,000,000 ÷ 150,000 ≈ 33, plus some headroom: <strong>about 40 primaries</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so traffic, not memory, sets the shard count: ~40 primaries</strong>, each only half full (50 GB).</td></tr>
+        <tr><td data-l="Question"><strong>How many servers in total?</strong></td><td data-l="Working"><ol>
+          <li>Each primary gets one replica in a different zone, so a zone failure leaves a copy.</li>
+          <li>40 primaries × 2 = <strong>80 servers</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so ~80 servers in total.</strong></td></tr>
+        <tr><td data-l="Question"><strong>What does an empty cache do to the database?</strong></td><td data-l="Working"><ol>
+          <li>With a 95% hit rate, only 5 reads in 100 reach the database.</li>
+          <li>An empty cache sends all 100.</li>
+          <li>100 ÷ 5 = <strong>20× the database's normal read load</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so we must never restart cold</strong> in front of the database (section 10.6).</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> disk storage. It's a cache: optional snapshots are the only disk use, and they're sized by memory, which we already know.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The pieces: a <em>key</em> and <em>value</em> with a time-to-live (TTL); a <em>hash slot</em> (one of 16,384 numbered buckets every key falls into); <em>primary</em> and <em>replica</em> servers; the <em>slot map</em> saying which server owns which slots; and a <em>configuration epoch</em>, a version number that settles arguments about who owns what. Section 8 shows how they're stored.</div>
     <ul>
       <li><strong>Key</strong> and <strong>value</strong>, with a TTL.</li>
       <li><strong>Hash slot</strong>: one of 16,384 buckets a key falls into.</li>
@@ -3661,12 +3699,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Slot map</strong>: which node owns which slots.</li>
       <li><strong>Configuration epoch</strong>: a version number that settles which view of the slot map wins.</li>
     </ul>
-    <pre class="schema">slot(key)   CRC16(hash tag or whole key) mod 16384
-slot map    slot ranges → primary (+ replica), with a config epoch per owner
-per node    keys in memory, maxmemory + eviction policy, async replication stream to its replica</pre>
+    <p>Section 8 shows how keys are designed and where slots live.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Clients talk to the cache with the Redis protocol: GET, SET with an expiry, DEL. Clients keep their own copy of the slot map and go straight to the right server. If their copy is out of date, the server replies <code>MOVED</code> (“that slot lives over there now, update your map”) or <code>ASK</code> (“it's moving: try there, just this once”).</div>
     <p>The Redis protocol over TCP. Clients cache the slot map and handle two kinds of redirection.</p>
     <pre><code>GET key            → value | nil
 SET key value EX 600
@@ -3675,18 +3712,56 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
 -MOVED 12182 10.0.3.7:6379    (that slot lives elsewhere now: update your map)
 -ASK   12182 10.0.3.9:6379    (slot is mid-migration: try there, just this once)</code></pre>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A cache has no tables of its own; it holds copies of data from the database behind it. So its schema is the <em>key design</em>: how keys are named, which Redis type each one uses, how long it lives, and which keys must sit together. Good key names make invalidation, debugging and moving data between servers easy.</div>
+    <p><strong>The source of truth is elsewhere.</strong> Every value here can be rebuilt from the database behind the cache. What we design is the key space: names, types, lifetimes and grouping.</p>
+    <table class="stack-sm">
+      <thead><tr><th>Key family</th><th>Redis type</th><th>TTL</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><code>{user:42}:profile:v3</code></td><td data-l="Type">Hash (fields: name, avatar, plan…)</td><td data-l="TTL">1 hour</td><td data-l="Notes">The <code>v3</code> is the value's format version: changing the format means new keys, not broken reads</td></tr>
+        <tr><td><code>{user:42}:cart</code></td><td data-l="Type">Hash (item → quantity)</td><td data-l="TTL">7 days</td><td data-l="Notes">Same hash tag as the profile, so both sit in one slot</td></tr>
+        <tr><td><code>product:981:v2</code></td><td data-l="Type">String (serialized record)</td><td data-l="TTL">10 min ± 10% random</td><td data-l="Notes">Random spread stops thousands of keys expiring in the same second</td></tr>
+        <tr><td><code>leaderboard:2026-12</code></td><td data-l="Type">Sorted set</td><td data-l="TTL">40 days</td><td data-l="Notes">Watch its size: a big key</td></tr>
+        <tr><td><code>rate:{api_key_7}:min</code></td><td data-l="Type">Counter (INCR)</td><td data-l="TTL">2 min</td><td data-l="Notes">Short-lived; eviction is harmless</td></tr>
+      </tbody>
+    </table>
+    <pre><code>-- How a key finds its server
+slot = CRC16(hash tag, or the whole key) mod 16384     -- only the part in {…} if present
+slot map (held by every node and cached by clients):
+  slots 0–409       → primary 10.0.1.5   replica 10.0.2.9   epoch 41
+  slots 410–819     → primary 10.0.1.6   replica 10.0.3.4   epoch 37
+  …                                                          (40 ranges)
+
+-- On each node
+maxmemory 100gb
+maxmemory-policy allkeys-lfu     -- evict rarely used keys, any key may go</code></pre>
+    <p><strong>Naming rules worth stating:</strong> start every key with the team or service name to keep tenants apart (<code>checkout:…</code>), put a version in keys whose value format may change, keep keys short (they're stored millions of times), and never put personal data such as an email address in a key name, because key names show up in logs and monitoring.</p>
+    <h3 id="schema-queries">Every request, checked against the key design</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Command</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td>Read a profile</td><td data-l="Command"><code>HGETALL {user:42}:profile:v3</code>; on a miss, read the database and <code>HSET</code> + <code>EXPIRE</code></td><td data-l="Uses">One slot, one server; cache-aside</td></tr>
+        <tr><td>Profile updated in the database</td><td data-l="Command"><code>DEL {user:42}:profile:v3</code> after the database commit</td><td data-l="Uses">Delete, don't overwrite: the next read rebuilds a fresh copy</td></tr>
+        <tr><td>Cart and profile together</td><td data-l="Command"><code>MULTI … EXEC</code> on <code>{user:42}:cart</code> and <code>{user:42}:profile:v3</code></td><td data-l="Uses">Same hash tag, so the same slot</td></tr>
+        <tr><td>Client with a stale map</td><td data-l="Command">Gets <code>-MOVED 12182 10.0.3.7:6379</code>, refreshes with <code>CLUSTER SLOTS</code></td><td data-l="Uses">The slot map</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 2 TB over 40 primaries is 50 GB each, half of the 100 GB usable, which leaves room to grow and to take a neighbour's slots during maintenance.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: several independent cache servers, and each client picks a server by hashing the key. Then write down everything that will break instead of fixing it now. Press play on each animation.</div>
     <p>Start with several independent cache servers and let clients pick a server for each key.</p>
-    <h3 id="v1-set">8.1 Setting and getting</h3>
+    <h3 id="v1-set">9.1 Setting and getting</h3>
     <div id="sc-v1"></div>
     <p>Each client hashes the key and takes it modulo the number of servers, then talks to that server directly. A get that misses reads from the database and sets the value (cache-aside).</p>
-    <h3 id="v1-evict">8.2 Eviction</h3>
+    <h3 id="v1-evict">9.2 Eviction</h3>
     <p>Each server has a memory limit; when it's full, it evicts keys it considers least useful. Redis approximates LRU or LFU by sampling a few keys and evicting the best candidate, which costs far less than a perfect ordering.</p>
-    <h3 id="v1-add">8.3 Adding a server</h3>
+    <h3 id="v1-add">9.3 Adding a server</h3>
     <p>Add it to the list every client uses.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Changing the server count remaps almost every key: a near-total miss storm.</li>
         <li>No replicas: a dead server loses its keys and its share of hits.</li>
@@ -3698,9 +3773,11 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-routing">9.1 Routing keys to nodes <span class="tgt">scale · protects the database</span></h3>
+    <h3 id="dd-routing">10.1 Routing keys to nodes <span class="tgt">scale · protects the database</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> With <em>hash mod N</em>, adding a server changes almost every key's home, so the cache suddenly misses on almost everything and the database is flooded. Instead, keys fall into 16,384 fixed <em>slots</em>, and servers own groups of slots. Adding a server moves a few slots, and only their keys miss.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3711,12 +3788,14 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
     </table>
     <p><strong>Smart clients or a proxy?</strong> Clients that cache the slot map go straight to the right node: no extra hop, which keeps p99 under 1 ms. A proxy tier (Envoy, twemproxy) makes every client simple and hides topology changes, at a little latency and one more tier to run.</p>
 
-    <h3 id="dd-reshard">9.2 Moving data while clients keep working <span class="tgt">scale</span></h3>
+    <h3 id="dd-reshard">10.2 Moving data while clients keep working <span class="tgt">scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> To add capacity, slots move from a busy server to a new one while clients keep working. During the move some keys are already on the new server and some aren't yet; the old server answers “try over there just this once” for keys that have already moved. Press play to watch one slot move.</div>
     <p>Adding capacity means moving slots. Press Play to move one slot from node A to node D while clients keep reading and writing.</p>
     <div id="viz-reshard"></div>
     <p>During the move, keys already copied live on D and the rest on A. A client asking A for a key that has already moved gets <code>-ASK</code> ("try D, just this once"); once the slot is fully moved, the slot map changes and clients with old maps get <code>-MOVED</code> ("update your map").</p>
 
-    <h3 id="dd-failover">9.3 Failover without split brain <span class="tgt">self-healing · never very stale</span></h3>
+    <h3 id="dd-failover">10.3 Failover without split brain <span class="tgt">self-healing · never very stale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each primary server has a replica copy in another zone. If the primary stops answering and most other primaries agree it's gone, the replica takes over with a higher version number, which wins any argument. Copies are updated a moment after each write, so the last second of writes can be lost, which is fine for a cache.</div>
     <div id="sc-failover"></div>
     <ul>
       <li><strong>Detection:</strong> nodes gossip heartbeats. When a majority of primaries agree a primary is unreachable for longer than the node timeout, it's marked failed.</li>
@@ -3725,10 +3804,12 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
       <li><strong>Minority partitions:</strong> a primary cut off from the majority stops accepting writes after the node timeout, which limits how much data diverges before it's demoted. If correctness truly matters, the data doesn't belong only in a cache.</li>
     </ul>
 
-    <h3 id="dd-multikey">9.4 Multi-key operations <span class="tgt">speed</span></h3>
-    <p>A command touching several keys only works if they live in the same slot. <strong>Hash tags</strong> make that possible: only the part inside <code>{…}</code> is hashed, so <code>{user:42}:cart</code> and <code>{user:42}:profile</code> share a slot (try it in section 13). Use them sparingly: putting too much under one tag creates a hot slot.</p>
+    <h3 id="dd-multikey">10.4 Multi-key operations <span class="tgt">speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A command that touches several keys only works if they live on the same server. Putting part of the key in curly braces, like <code>{user:42}:cart</code>, means only that part decides the slot, so all of user 42's keys land together.</div>
+    <p>A command touching several keys only works if they live in the same slot. <strong>Hash tags</strong> make that possible: only the part inside <code>{…}</code> is hashed, so <code>{user:42}:cart</code> and <code>{user:42}:profile</code> share a slot (try it in section 14). Use them sparingly: putting too much under one tag creates a hot slot.</p>
 
-    <h3 id="dd-hot">9.5 Hot keys, stampedes and big keys <span class="tgt">protects the database · speed</span></h3>
+    <h3 id="dd-hot">10.5 Hot keys, stampedes and big keys <span class="tgt">protects the database · speed</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Three ways one key can cause trouble. A <em>hot key</em> (a viral item) gets so many reads that its one server can't keep up: keep a tiny copy inside each app server for a few seconds. A <em>stampede</em>: a popular key expires and thousands of requests rebuild it from the database at once: let one request rebuild while the rest wait. A <em>big key</em> (a 50 MB list) blocks a server while it's processed: cap sizes.</div>
     <table class="bba">
       <thead><tr><th></th><th>Problem</th><th>Fix</th></tr></thead>
       <tbody>
@@ -3738,19 +3819,22 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
       </tbody>
     </table>
 
-    <h3 id="dd-cold">9.6 Cold starts, persistence and tenants <span class="tgt">protects the database</span></h3>
+    <h3 id="dd-cold">10.6 Cold starts, persistence and tenants <span class="tgt">protects the database</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> An empty cache is the most dangerous moment, because every read goes to the database. Restart from a saved snapshot, or pre-load popular keys before taking traffic, and restart servers one at a time so a shard is never empty. And when many teams share one cache, give each a memory budget so one team can't push out everyone else's data.</div>
     <ul>
       <li><strong>Cold starts:</strong> an empty cache sends the database 20× its normal load (section 5). Options: snapshots (RDB) to restart warm, an append-only file (AOF) for less loss, or no persistence plus a warm-up that preloads hot keys before taking traffic. Persistence costs disk I/O and fork time; many large deployments rely on replicas and warm-up instead.</li>
       <li><strong>Rolling restarts:</strong> restart replicas first, fail over, then restart the old primaries, so a shard is never empty.</li>
       <li><strong>Tenants:</strong> give large teams their own clusters, or at least separate key prefixes with per-tenant memory budgets and big-key alerts, so one team's mistakes don't evict everyone else's data.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A read from a client with an out-of-date map, a hot key answered locally, and a failover, through everything the deep dives added. Step through it and name each part's job.</div>
     <p>A read with a stale client map, a hot key absorbed locally, and a failover, through the final design.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Traffic grows 10×.</summary><p class="ans">Add primaries and move slots to them (the slot model makes this mechanical). Push the hottest keys into in-process caches. Split clusters by workload, so one service's spike can't take everyone's latency. Watch the busiest shard, not the average.</p></details>
       <details><summary>Memcached or Redis/Valkey?</summary><p class="ans">Memcached is multi-threaded and simple: strings only, no replication or clustering (clients do consistent hashing). Redis and Valkey add data structures, replication and cluster management. For a shared, self-healing cache, Redis or Valkey; for a simple, very high-throughput string cache, Memcached is still excellent.</p></details>
@@ -3763,7 +3847,8 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users notice, how it's detected, and what limits the damage. Notice how much of the right-hand column is about protecting the database.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3777,7 +3862,8 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Hash slots with an authoritative map (coordinated moves) over client-side consistent hashing.</li>
@@ -3806,18 +3892,18 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (pure cache? size? multi-key?)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers (ops/s beats memory)</td></tr>
-          <tr><td>9–12</td><td>Nouns and contract</td></tr>
+          <tr><td>9–12</td><td>Nouns, API, schema</td></tr>
           <tr><td>12–19</td><td>First working version, parked list</td></tr>
-          <tr><td>19–40</td><td>Deep dives: routing (9.1), resharding (9.2), failover (9.3), hot keys (9.5)</td></tr>
+          <tr><td>19–40</td><td>Deep dives: routing (10.1), resharding (10.2), failover (10.3), hot keys (10.5)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–15</td><td>Nouns and contract</td></tr>
+          <tr><td>11–15</td><td>Nouns, API, schema</td></tr>
           <tr><td>15–23</td><td>First working version</td></tr>
-          <tr><td>23–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>23–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: consistency with the DB, cold cluster, managed vs self-run</td></tr>
         </tbody></table></div>
     </div>
@@ -3840,7 +3926,8 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Type a key and see which of the 16,384 slots, and which server, it lands on. Try two keys with the same part in braces and watch them land together. Then test yourself with the quiz.</div>
     <p>Type a key to see its real Redis Cluster hash slot (<code>CRC16</code> in the XMODEM variant, mod 16384) and which of 4 nodes owns it. Try <code>{user:42}:cart</code> and <code>{user:42}:profile</code>.</p>
     <div class="card widget" id="slot">
       <div class="ctl"><label for="sl-k">Key</label><input id="sl-k" type="text" value="foo" style="flex:1;min-width:200px;font:.95rem var(--mono);padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)"></div>
@@ -3879,6 +3966,88 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
         <tr><td><a href="https://valkey.io/" target="_blank" rel="noopener">Valkey</a></td><td>The open-source (BSD) Redis fork, with the same cluster model.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-eviction">15.1 Eviction policies: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Policy</th><th>How it chooses</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>LRU</strong> (least recently used)<br><small>Seen at: Memcached; Redis approximates it by sampling</small></td><td data-l="How">Evict what was used longest ago.</td><td data-l="Strengths">Simple; adapts fast to new popular keys.</td><td data-l="Weaknesses">One big scan of many keys pushes out steady favourites.</td></tr>
+        <tr><td><strong>LFU</strong> (least frequently used)<br><small>Seen at: Redis <code>allkeys-lfu</code></small></td><td data-l="How">Evict what is used least often, with counts that decay over time.</td><td data-l="Strengths">Protects steady favourites from scans.</td><td data-l="Weaknesses">Slower to admit a newly popular key.</td></tr>
+        <tr><td><strong>CLOCK</strong></td><td data-l="How">A “recently used” bit per entry and a hand that sweeps around, clearing bits and evicting entries whose bit is already clear.</td><td data-l="Strengths">LRU-like with almost no bookkeeping; used in operating systems.</td><td data-l="Weaknesses">Still LRU-like under scans.</td></tr>
+        <tr><td><strong>ARC / 2Q</strong></td><td data-l="How">Keep separate lists for “seen once” and “seen again”, and balance them.</td><td data-l="Strengths">Resists scans; adapts between recency and frequency.</td><td data-l="Weaknesses">More metadata; ARC was patent-encumbered for years.</td></tr>
+        <tr><td><strong>W-TinyLFU</strong><br><small>Seen at: Caffeine (Java), Ristretto (Go)</small></td><td data-l="How">A small LRU “window” for new keys, and a compact frequency sketch that decides whether a newcomer deserves to replace an old key.</td><td data-l="Strengths">Near-optimal hit rates on many real traces.</td><td data-l="Weaknesses">More complex; tuned for in-process caches.</td></tr>
+        <tr><td><strong>S3-FIFO</strong> and <strong>SIEVE</strong><br><small>Research: SOSP 2023, NSDI 2024</small></td><td data-l="How">Simple FIFO queues that quickly drop keys seen only once (most keys in real traces are “one-hit wonders”).</td><td data-l="Strengths">Hit rates as good as or better than LRU, with less locking, so faster on many cores.</td><td data-l="Weaknesses">Newer; fewer production implementations so far.</td></tr>
+      </tbody>
+    </table>
+    <p>Twitter's study of 153 production cache clusters (OSDI 2020) found that many workloads are write-heavy and that object sizes and TTLs matter as much as the eviction algorithm. Measure your own traffic before tuning.</p>
+
+    <h3 id="deeper-write">15.2 Ways to keep a cache and a database together</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Pattern</th><th>How it works</th><th>When to use it</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Cache-aside</strong> (lazy loading)</td><td data-l="How">The app reads the cache, and on a miss reads the database and fills the cache.</td><td data-l="When">The default: only data that's actually read gets cached.</td></tr>
+        <tr><td><strong>Read-through</strong></td><td data-l="How">The cache itself loads misses from the database.</td><td data-l="When">When the cache library knows how to load (in-process caches).</td></tr>
+        <tr><td><strong>Write-through</strong></td><td data-l="How">Every write updates the cache and the database together.</td><td data-l="When">Data read right after it's written; costs a slower write.</td></tr>
+        <tr><td><strong>Write-behind</strong></td><td data-l="How">Write to the cache, flush to the database later.</td><td data-l="When">Absorbing write bursts; risks losing writes if the cache dies.</td></tr>
+        <tr><td><strong>Refresh-ahead</strong></td><td data-l="How">Refresh popular keys shortly before they expire.</td><td data-l="When">Hot keys where a miss is expensive.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>Delete, don't update, on write.</strong> If two writers update the cache in the wrong order, the stale value wins. Deleting avoids that race in most cases.</li>
+      <li><strong>The remaining race:</strong> a reader misses, reads the old value from the database, a writer commits and deletes, then the reader writes the old value into the cache. Facebook's <em>leases</em> (a token from the cache on a miss, which a later delete invalidates) close this gap.</li>
+      <li><strong>Invalidation from the database's log:</strong> Facebook's <em>mcsqueal</em> reads MySQL's commit log and sends deletes to every cache; change data capture tools such as Debezium do the same today.</li>
+    </ul>
+
+    <h3 id="deeper-scale">15.3 Scaling and protecting the database</h3>
+    <ul>
+      <li><strong>Gutter pools</strong> (Facebook): when a cache server dies, its keys go to a small spare pool with short TTLs instead of straight to the database.</li>
+      <li><strong>Request coalescing:</strong> one rebuild per key while others wait (Go's <code>singleflight</code>, Instagram's cached promises).</li>
+      <li><strong>Cold cluster warm-up:</strong> a new cluster reads misses from a warm cluster instead of the database until its hit rate recovers (described in the memcache paper).</li>
+      <li><strong>Threads:</strong> Memcached uses many threads; Redis runs commands on one thread (with I/O threads since 6.0); newer servers such as Dragonfly split data per core. More threads per server means fewer servers, but per-key ordering is still per shard.</li>
+      <li><strong>Replicating across zones:</strong> Netflix's EVCache writes to a copy in every zone so a read never leaves its zone, which trades memory for latency and resilience.</li>
+    </ul>
+
+    <h3 id="deeper-ops">15.4 Running it: licences, managed services, tenants</h3>
+    <ul>
+      <li><strong>Licensing changed:</strong> in 2024 Redis moved from the BSD licence to source-available licences; the Linux Foundation started <strong>Valkey</strong> as a BSD-licensed fork, which cloud providers adopted. In 2025 Redis 8 added the AGPLv3 as an option. Check the licence before choosing.</li>
+      <li><strong>Managed services</strong> (ElastiCache, Memorystore, Azure Managed Redis) handle failover and patching; you still own key design, hot keys and protecting the database.</li>
+      <li><strong>Tenancy:</strong> separate clusters for teams with different traffic; per-prefix memory budgets and alerts on big keys if they must share.</li>
+      <li><strong>Security:</strong> require authentication and TLS, disable dangerous commands (<code>FLUSHALL</code>, <code>KEYS</code>) for applications, and keep caches off the public internet. Exposed caches are a classic data leak.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Hit rate / miss rate</td><td data-l="Means">The share of reads the cache answers / doesn't.</td></tr>
+        <tr><td>One-hit wonder</td><td data-l="Means">A key read once and never again; most caches are full of them.</td></tr>
+        <tr><td>Admission policy</td><td data-l="Means">Deciding whether a new key deserves a place at all, before deciding what to evict.</td></tr>
+        <tr><td>Lease (cache)</td><td data-l="Means">A token handed out on a miss so a stale value can't be written after an invalidation.</td></tr>
+        <tr><td>Thundering herd</td><td data-l="Means">Many clients doing the same expensive rebuild at once.</td></tr>
+        <tr><td>TTL jitter</td><td data-l="Means">Adding a random spread to expiry times so keys don't all expire together.</td></tr>
+        <tr><td>Configuration epoch</td><td data-l="Means">A version number that makes the newest claim to a slot win.</td></tr>
+        <tr><td>Gutter pool</td><td data-l="Means">Spare cache servers that take a failed server's keys briefly.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://research.facebook.com/publications/scaling-memcache-at-facebook/" target="_blank" rel="noopener">Scaling Memcache at Facebook</a> (NSDI 2013)</td><td>Leases, gutter pools, regions and cold clusters at enormous scale.</td></tr>
+        <tr><td><a href="https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/" target="_blank" rel="noopener">Redis Cluster specification</a></td><td>Slots, redirects, failure detection and epochs.</td></tr>
+        <tr><td><a href="https://redis.io/docs/latest/develop/reference/eviction/" target="_blank" rel="noopener">Redis key eviction</a></td><td>Every eviction policy and how the sampling works.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/osdi20/presentation/yang" target="_blank" rel="noopener">A large scale analysis of hundreds of in-memory cache clusters at Twitter</a> (OSDI 2020)</td><td>What real cache traffic looks like.</td></tr>
+        <tr><td><a href="https://github.com/ben-manes/caffeine/wiki/Efficiency" target="_blank" rel="noopener">Caffeine: efficiency</a> and <a href="https://arxiv.org/abs/1512.00727" target="_blank" rel="noopener">TinyLFU</a> (2015)</td><td>Admission policies and measured hit rates.</td></tr>
+        <tr><td><a href="https://s3fifo.com/" target="_blank" rel="noopener">S3-FIFO</a> and <a href="https://cachemon.github.io/SIEVE-website/" target="_blank" rel="noopener">SIEVE</a></td><td>Recent research showing simple FIFO queues can beat LRU.</td></tr>
+        <tr><td><a href="https://github.com/Netflix/EVCache" target="_blank" rel="noopener">EVCache</a> (Netflix)</td><td>A memcached-based cache replicated across zones.</td></tr>
+        <tr><td><a href="https://github.com/facebook/mcrouter" target="_blank" rel="noopener">mcrouter</a> (Facebook)</td><td>A cache routing proxy: pools, replication and failover.</td></tr>
+        <tr><td><a href="https://valkey.io/" target="_blank" rel="noopener">Valkey</a> and the <a href="https://www.linuxfoundation.org/press/linux-foundation-launches-open-source-valkey-community" target="_blank" rel="noopener">Linux Foundation announcement</a></td><td>The open-source fork and why it exists.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="03-key-value-store.html"><small>Previous design</small>← D03 · Key-value store</a>
       <a class="next" href="05-notification-system.html"><small>Next design</small>D05 · Notification system →</a>
@@ -3898,7 +4067,7 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-v1", {
-    title: "8.1 · Cache-aside with client-side mod N", sub: "<b>Blue</b> = request, <b>gold</b> = miss, <b>green</b> = cached.",
+    title: "9.1 · Cache-aside with client-side mod N", sub: "<b>Blue</b> = request, <b>gold</b> = miss, <b>green</b> = cached.",
     nodes: [{ id: "app", x: 80, y: 90, w: 120, label: "App server", sub: "hash mod 4" }, { id: "c1", x: 320, y: 40, w: 110, label: "Cache 1" }, { id: "c2", x: 320, y: 140, w: 110, label: "Cache 2" }, { id: "db", x: 540, y: 90, w: 120, label: "Database" }],
     edges: [["app", "c1"], ["app", "c2"], ["app", "db"]], width: 620, height: 190,
     steps: [
@@ -3911,7 +4080,7 @@ CLUSTER SLOTS      → which node serves which slot range (clients cache this ma
     ],
   });
   Viz.scene("#sc-failover", {
-    title: "9.3 · A primary dies; its replica takes over", sub: "<b>Red</b> = failed, <b>teal</b> = gossip and votes, <b>green</b> = promoted.",
+    title: "10.3 · A primary dies; its replica takes over", sub: "<b>Red</b> = failed, <b>teal</b> = gossip and votes, <b>green</b> = promoted.",
     nodes: [{ id: "p", x: 90, y: 60, w: 130, label: "Primary A", sub: "slots 0–4095" }, { id: "r", x: 90, y: 180, w: 130, label: "Replica A′", sub: "other zone" }, { id: "m1", x: 380, y: 40, w: 120, label: "Primary B" }, { id: "m2", x: 380, y: 120, w: 120, label: "Primary C" }, { id: "m3", x: 380, y: 200, w: 120, label: "Primary D" }, { id: "cl", x: 600, y: 120, w: 110, label: "Clients" }],
     edges: [["m1", "p", "ping"], ["r", "m1", "vote?"], ["r", "m2"], ["r", "m3"], ["cl", "r", "MOVED → A′", { bend: -40 }]], width: 720, height: 250,
     steps: [

@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .mk { display: grid; gap: 10px; justify-items: center; font: .74rem var(--mono); }
   .mk .mlv { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
   .mk .h { padding: 4px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); min-width: 52px; text-align: center; }
@@ -3543,13 +3544,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3609,11 +3612,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A key-value store is a giant dictionary: you save a value under a name (the key) and fetch it back by that name. On one computer that's easy. Here the dictionary is too big for one computer, so it's split across hundreds of machines, each piece is copied in case a machine dies, and the whole thing must keep working while machines fail, join and leave every week. The interview is about the mechanisms that make that possible.</div>
     <p><em>"Design a distributed key-value store like DynamoDB or Cassandra. Clients put and get values by key; the store must scale out by adding machines and keep working when machines fail."</em></p>
     <p>There are no product features to discuss, so the interview is about mechanisms: how keys are spread over machines, how copies are kept, what "consistent" means when copies disagree, and how a cluster of hundreds of nodes heals itself every week without anyone touching it.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> There are no product features, so the questions are about guarantees: only lookups by key, or ranges too? Must writes work even when machines are down? If two people write the same key at once, who wins? Each answer picks a mechanism, so guess before you open each one.</div>
     <div class="qa">
       <details><summary>What operations? Just get and put, or ranges and queries too?</summary><p class="ans">Get, put and delete by key. No range scans, secondary indexes or multi-key transactions.</p><p class="why">Pure key lookups allow hash partitioning, which spreads load evenly but rules out ordered scans.</p></details>
       <details><summary>How big are values, and how much data in total?</summary><p class="ans">Values up to about 1 MB, mostly a few KB; about 500 TB of data.</p><p class="why">Storage, not throughput, will set the node count.</p></details>
@@ -3626,6 +3631,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Just three operations: put a value, get a value, delete a key, where the caller chooses how many copies must agree. Range queries and transactions would make this a very different system, so they're deliberately left out.</div>
     <ol>
       <li><strong>A client can put a value</strong> under a key, choosing how many copies must confirm.</li>
       <li><strong>A client can get the value</strong> for a key, choosing how many copies to consult.</li>
@@ -3634,12 +3640,13 @@ html.iks-open { overflow: hidden; }
     <p><strong>Not now</strong>:</p>
     <ul>
       <li><em>Range queries and secondary indexes:</em> they need ordered partitioning and a different design.</li>
-      <li><em>Multi-key transactions:</em> they need consensus per range (the CP alternative in section 12).</li>
+      <li><em>Multi-key transactions:</em> they need consensus per range (the CP alternative in section 13).</li>
       <li><em>A query language:</em> belongs in a layer above.</li>
     </ul>
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The promises: writes always succeed, even with a machine or a whole data-centre zone down; answers come back in under 10 ms for 99% of requests; capacity grows by adding machines without downtime; saved data is never lost; and routine failures fix themselves. The grey tags name where each promise comes from.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3653,18 +3660,51 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> Rough sums decide how many machines we need (storage decides it, not traffic), how often something breaks (every week, so repair must be automatic), and why the obvious way of spreading keys fails. Each row works the sum out step by step.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Data</td><td>500 TB × 3 replicas</td><td>1.5 PB raw; at ~4 TB usable SSD per node, ~400 nodes <strong>→ so storage sets the size of the cluster</strong></td></tr>
-        <tr><td>Throughput</td><td>2M operations/s; one node handles ~20–50K</td><td>~50–100 nodes' worth <strong>→ so throughput is comfortably covered by the storage-sized cluster</strong></td></tr>
-        <tr><td>Failures</td><td>400 disks, a few percent failing a year</td><td>A disk dies every week or two <strong>→ so repair must be automatic, normal operation</strong></td></tr>
-        <tr><td>Adding a node</td><td>Hash-mod-N with N = 400 → 401</td><td>Almost every key would move <strong>→ so we need consistent hashing</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many machines does the data need?</strong></td><td data-l="Working"><ol>
+          <li>500 TB of data, kept as 3 copies: 500 × 3 = <strong>1,500 TB (1.5 PB)</strong>.</li>
+          <li>One machine has about 4 TB of usable SSD, leaving free space for background merging (compaction).</li>
+          <li>1,500 TB ÷ 4 TB ≈ 375, so <strong>about 400 machines</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so storage sets the size of the cluster.</strong></td></tr>
+        <tr><td data-l="Question"><strong>Is that enough for the traffic?</strong></td><td data-l="Working"><ol>
+          <li>2 million operations a second from clients.</li>
+          <li>Each write lands on 3 copies and each quorum read asks 2, so the machines do roughly 2× the work: about 4 million machine-operations a second.</li>
+          <li>One machine handles about 20,000–50,000 operations a second.</li>
+          <li>4,000,000 ÷ 20,000–50,000 = <strong>80–200 machines</strong>' worth of work.</li></ol></td>
+          <td data-l="So we"><strong>→ so the 400 machines needed for storage easily cover the traffic.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How often does something break?</strong></td><td data-l="Working"><ol>
+          <li>Say each machine has 4 disks: 400 × 4 = 1,600 disks.</li>
+          <li>About 3% of disks fail each year: 1,600 × 3% ≈ 48 failures a year.</li>
+          <li>48 ÷ 52 weeks ≈ <strong>one disk failure a week</strong>, plus machine and network failures.</li></ol></td>
+          <td data-l="So we"><strong>→ so repair must be automatic</strong>, part of normal operation, not an emergency.</td></tr>
+        <tr><td data-l="Question"><strong>What happens to the data when we add one machine?</strong></td><td data-l="Working"><ol>
+          <li>With hash mod N, a key's machine is hash(key) mod 400. Add a machine and it becomes hash(key) mod 401.</li>
+          <li>Those two answers agree for only about 1 key in 400, so <strong>99.75% of keys move</strong>: almost all of 1.5 PB.</li>
+          <li>With consistent hashing, the new machine takes only its share: about 1 ÷ 401 ≈ <strong>0.25% of keys</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so we need consistent hashing</strong> (section 10.1).</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> network bandwidth per request. Values are mostly a few KB, so even 2 million a second is well within a cluster of 400 machines; the real costs are disk space and repair.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A store like this has more internal parts than product nouns. <em>Key</em> and <em>value</em> are what clients see. The rest are how it works: a <em>version</em> to tell copies apart, the <em>token range</em> each machine owns, the <em>replica set</em> of machines holding one key, a <em>hint</em> (a write held for a machine that was down) and a <em>tombstone</em> (a “this was deleted” marker). Section 8 shows how they're stored.</div>
     <ul>
       <li><strong>Key</strong> and <strong>value</strong>.</li>
       <li><strong>Version</strong>: a timestamp or a vector clock.</li>
@@ -3674,30 +3714,65 @@ html.iks-open { overflow: hidden; }
       <li><strong>Hint</strong>: a write held for a node that was down.</li>
       <li><strong>Tombstone</strong>: a delete marker.</li>
     </ul>
-    <pre class="schema">on each node   LSM tree: commit log → memtable → SSTables (+ Bloom filters), compaction
-per key        key → [(value, version)]           (several versions only if writes were concurrent)
-cluster state  ring: token → node, node → zone, node → status   (spread by gossip)</pre>
+    <p>Section 8 shows how these are laid out on each machine.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three calls: put, get and delete. Each request can choose its <em>consistency level</em>: ONE (ask one copy, fastest), QUORUM (ask a majority of the copies) or ALL. The <em>context</em> carries version information, so a client can say which version its write is based on.</div>
     <p>A client library (or any node, acting as coordinator) exposes three calls. The consistency level and a version context travel with them.</p>
     <pre><code>put(key, value, consistency = QUORUM, context?) → ok
 get(key, consistency = QUORUM) → [value(s)], context      // more than one value = concurrent versions
 delete(key) → ok                                          // writes a tombstone</code></pre>
     <p>The <code>context</code> carries version information (for example a vector clock), so the client can say which version its write is based on. Consistency levels: ONE (fastest), QUORUM (a majority of the N replicas), ALL.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A key-value store doesn't have tables of its own: it <em>is</em> the database. So its “schema” is how each machine lays data out on disk, and the small amount of cluster information every machine keeps about the others. Getting this layout right is what makes writes fast and lets deletes work safely.</div>
+    <p><strong>No tables here:</strong> this store is the database, so the “schema” is the layout on each machine. Clients only see keys and values; inside, each machine keeps four kinds of data.</p>
+    <pre><code>-- 1. Commit log: append-only, one record per write, replayed after a crash
+record: { key, value | TOMBSTONE, version, checksum }
+
+-- 2. Memtable: recent writes in memory, sorted by key
+key → (value | TOMBSTONE, version)          -- flushed to an SSTable when ~64 MB
+
+-- 3. SSTables: immutable sorted files on disk, merged by compaction
+data file    key → (value | TOMBSTONE, version), sorted by key
+index        every ~128th key → its offset in the data file
+bloom filter "is this key possibly in this file?" (≈ 10 bits per key, ~1% false yes)
+
+-- 4. Hints: writes held for a replica that was down
+hint: { target_node, key, value, version, created_at }   -- dropped after ~3 hours</code></pre>
+    <pre><code>-- Cluster state, on every machine, spread by gossip
+ring:   token (position on the hash ring) → node
+nodes:  node → { zone, status: up | suspected | down, heartbeat counter }
+schema version: so machines notice when settings (N, compaction) change</code></pre>
+    <p><strong>Versions:</strong> with last-write-wins the version is a timestamp from the coordinator. Where concurrent updates must be kept, it's a vector clock (a small list of “node → counter” pairs), and a key can briefly hold several versions (“siblings”) until the client merges them.</p>
+    <h3 id="schema-queries">Every request, checked against the layout</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens on each replica</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>put(key, value)</code></td><td data-l="Replica">Append to the commit log, insert into the memtable, acknowledge</td><td data-l="Uses">Sequential disk writes only: fast</td></tr>
+        <tr><td><code>get(key)</code></td><td data-l="Replica">Look in the memtable, then SSTables newest first, skipping any whose Bloom filter says “no”; return the newest version</td><td data-l="Uses">Bloom filters + the sparse index: usually one disk read</td></tr>
+        <tr><td><code>delete(key)</code></td><td data-l="Replica">Write a tombstone exactly like a put</td><td data-l="Uses">Compaction removes it after the grace period (e.g. 10 days)</td></tr>
+        <tr><td>Find a key's replicas</td><td data-l="Replica">Hash the key, find the next token clockwise in the ring, then the next 2 distinct nodes in other zones</td><td data-l="Uses">The ring, held in memory on every node and client</td></tr>
+        <tr><td>Node comes back</td><td data-l="Replica">Other nodes replay their hints for it</td><td data-l="Uses">The hints store</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> Bloom filters at ~10 bits per key: if a machine holds 4 TB of 4 KB values, that's 1 billion keys × 10 bits ≈ 1.25 GB of filters, which fits in memory. That's why reads rarely touch a file that doesn't have the key.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version that spreads data: hash each key to pick one machine, and store one copy there. Then write down everything that will go wrong instead of fixing it now. Press play on each animation.</div>
     <p>Start with the simplest store that spreads data: a client library that hashes each key to one of the nodes, and nodes that store values in a local engine.</p>
-    <h3 id="v1-put">8.1 Putting a value</h3>
+    <h3 id="v1-put">9.1 Putting a value</h3>
     <div id="sc-put"></div>
     <p>The client computes <code>hash(key) mod N</code> to pick the node and sends the write there. That node appends it to its commit log, updates its in-memory table, and acknowledges.</p>
-    <h3 id="v1-get">8.2 Getting a value</h3>
+    <h3 id="v1-get">9.2 Getting a value</h3>
     <p>The same hash finds the same node, which reads its memtable, then its on-disk files (using Bloom filters to skip files that can't contain the key), and returns the value.</p>
-    <h3 id="v1-del">8.3 Deleting a key</h3>
+    <h3 id="v1-del">9.3 Deleting a key</h3>
     <p>The node removes the key from its engine. With one copy, that's all.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Adding a node changes <code>mod N</code>, so almost every key moves.</li>
         <li>One copy per key: a dead disk loses data, and a down node makes keys unavailable.</li>
@@ -3709,9 +3784,11 @@ delete(key) → ok                                          // writes a tombston
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. This design has many named techniques; hover over a dotted word for its meaning.</div>
 
-    <h3 id="dd-ring">9.1 Spreading keys so nodes can come and go <span class="tgt">scale out</span></h3>
+    <h3 id="dd-ring">10.1 Spreading keys so nodes can come and go <span class="tgt">scale out</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Picking a machine with <em>hash mod N</em> means that adding one machine changes the answer for almost every key, so nearly all the data must move. A <em>consistent hashing ring</em> places machines and keys on a circle; each key belongs to the next machine clockwise. Adding a machine only takes over one slice of the circle. Giving every machine many small slices (<em>virtual nodes</em>) keeps the load even.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3721,7 +3798,8 @@ delete(key) → ok                                          // writes a tombston
       </tbody>
     </table>
 
-    <h3 id="dd-quorum">9.2 Copies and quorums <span class="tgt">always writable · durable · fast</span></h3>
+    <h3 id="dd-quorum">10.2 Copies and quorums <span class="tgt">always writable · durable · fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Every key is copied to 3 machines in 3 different zones. A write counts as saved once 2 copies confirm (W = 2), and a read asks 2 copies (R = 2). Because 2 + 2 is more than 3, every read reaches at least one copy that has the latest saved write. If a copy is down, another machine holds the write for it and passes it on later (<em>hinted handoff</em>), so writes never stop.</div>
     <div id="sc-quorum"></div>
     <ul>
       <li><strong>Replication:</strong> each key lives on the next N = 3 <em>distinct</em> nodes clockwise, chosen in 3 different zones, so a zone failure leaves two copies.</li>
@@ -3730,7 +3808,8 @@ delete(key) → ok                                          // writes a tombston
       <li><strong>Hinted handoff:</strong> if a replica is down, the coordinator still needs W confirmations, so another healthy node stores the write with a <em>hint</em> ("this belongs to node C") and replays it when C returns. This "sloppy quorum" keeps the store writable; the price is that a read right afterwards may miss the write unless R + W &gt; N on the proper replicas.</li>
     </ul>
 
-    <h3 id="dd-conflicts">9.3 Concurrent writes to the same key <span class="tgt">always writable · durable</span></h3>
+    <h3 id="dd-conflicts">10.3 Concurrent writes to the same key <span class="tgt">always writable · durable</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Two clients write the same key at the same moment to different copies. Who wins? The simple rule is <em>last write wins</em> by timestamp, but machine clocks drift, so the “wrong” write can win. Where every update matters (a shopping cart), the store keeps both versions and lets the application merge them, or uses data types that merge themselves.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3740,7 +3819,8 @@ delete(key) → ok                                          // writes a tombston
       </tbody>
     </table>
 
-    <h3 id="dd-repair">9.4 Finding and fixing divergence cheaply <span class="tgt">self-healing · durable</span></h3>
+    <h3 id="dd-repair">10.4 Finding and fixing divergence cheaply <span class="tgt">self-healing · durable</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> After failures, copies drift apart. Comparing every key between machines would move terabytes. A <em>Merkle tree</em> is a tree of fingerprints: compare the top fingerprint, and only if it differs look at its children, and so on down. A few hashes find the exact keys that differ.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3750,22 +3830,26 @@ delete(key) → ok                                          // writes a tombston
       </tbody>
     </table>
 
-    <h3 id="dd-gossip">9.5 Membership and failure detection without a coordinator <span class="tgt">self-healing</span></h3>
+    <h3 id="dd-gossip">10.5 Membership and failure detection without a coordinator <span class="tgt">self-healing</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Nobody is in charge, so how does each machine know who's alive? Every second, each machine chats (<em>gossips</em>) with a few random others, sharing what it knows. News reaches everyone in a few rounds, like a rumour in an office. A machine that stops answering is suspected down gradually, not after one missed beat.</div>
     <p>There's no central coordinator to fail. Each node periodically <strong>gossips</strong> its view of the cluster (who's alive, which tokens they own) with a few random peers; the information reaches every node in a few rounds. An accrual failure detector marks a node "suspected down" by how late its heartbeats are, instead of a fixed timeout. A node marked down keeps its tokens (no data moves); replicas and hints cover for it. Data moves only for planned changes: adding or removing capacity.</p>
 
-    <h3 id="dd-delete">9.6 Deletes, and the storage engine <span class="tgt">durable · fast</span></h3>
+    <h3 id="dd-delete">10.6 Deletes, and the storage engine <span class="tgt">durable · fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> You can't simply erase a deleted key: a copy that missed the delete would bring the old value back during repair. Instead you write a <em>tombstone</em> saying “deleted at time T” and only clear it out much later. Each machine stores data in an <em>LSM tree</em>: new writes go to memory and a log, then are written to disk in sorted files that are merged in the background, which makes writes very fast.</div>
     <ul>
       <li><strong>Tombstones:</strong> a delete can't simply remove the value, because a replica that missed it would bring it back during repair. Write a <strong>tombstone</strong> (a delete marker with a version) that's replicated like a write and removed by compaction only after a grace period long enough for every replica to have seen it.</li>
       <li><strong>An LSM engine on each node</strong> (Module 12): writes go to a commit log and an in-memory table, flushed as sorted immutable files and merged by compaction. Writes are sequential, so they're fast; Bloom filters keep reads from opening files that can't hold the key.</li>
       <li><strong>The cost:</strong> compaction uses disk bandwidth in the background and must be throttled, and many tombstones slow down reads until they're compacted away.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A write while one copy is down, then a read that notices and fixes a stale copy, through everything the deep dives added. Step through it and name each part's job.</div>
     <p>A write while one replica is down, then a read that repairs the stale copy, through the final design.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change a requirement to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before you open it.</div>
     <div class="qa">
       <details><summary>A customer needs strongly consistent reads and compare-and-set.</summary><p class="ans">Quorum reads and writes give read-your-writes for acknowledged writes, but not linearizable compare-and-set under concurrency. For that, run a consensus group (Raft or Paxos) per token range, as TiKV and CockroachDB do, or offer a lightweight-transaction mode that uses Paxos for those operations only, as Cassandra does. It is slower and gives up availability when a range has no majority.</p></details>
       <details><summary>One key is read 100,000 times a second.</summary><p class="ans">Consistent hashing balances keys, not traffic, so that key's three replicas are overwhelmed. Let clients cache it briefly, read from any replica with consistency ONE, or split the key into several sub-keys and combine (Module 15).</p></details>
@@ -3778,7 +3862,8 @@ delete(key) → ok                                          // writes a tombston
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> With hundreds of machines, failures are routine. For each one: what users notice (usually nothing), how it's detected, and what contains it.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3792,7 +3877,8 @@ delete(key) → ok                                          // writes a tombston
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, especially availability over consistency, what you'd watch, and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Availability over consistency (AP), with tunable quorums per request.</li>
@@ -3821,18 +3907,18 @@ delete(key) → ok                                          // writes a tombston
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (operations, AP vs CP, size)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–12</td><td>Nouns and contract</td></tr>
+          <tr><td>9–12</td><td>Nouns, API, schema</td></tr>
           <tr><td>12–19</td><td>First working version, parked list</td></tr>
-          <tr><td>19–40</td><td>Deep dives: ring (9.1), quorums and hints (9.2), conflicts (9.3), repair (9.4)</td></tr>
+          <tr><td>19–40</td><td>Deep dives: ring (10.1), quorums and hints (10.2), conflicts (10.3), repair (10.4)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–15</td><td>Nouns and contract</td></tr>
+          <tr><td>11–15</td><td>Nouns, API, schema</td></tr>
           <tr><td>15–23</td><td>First working version</td></tr>
-          <tr><td>23–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>23–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: strong consistency, hot keys, adding nodes; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3855,7 +3941,8 @@ delete(key) → ok                                          // writes a tombston
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Make two copies differ in the lab and watch the Merkle tree find the difference by comparing only a few hashes. Then test yourself with the quiz.</div>
     <p>Two replicas each hold 8 keys, hashed into a Merkle tree. Click keys to make replica B's copy differ, then compare: matching hashes (green) are skipped entirely; only branches with a difference (red) are explored.</p>
     <div class="card widget" id="mk">
       <div class="keys8 no-gl" id="mk-keys"></div>
@@ -3892,6 +3979,100 @@ delete(key) → ok                                          // writes a tombston
         <tr><td><a href="https://dataintensive.net/" target="_blank" rel="noopener">Designing Data-Intensive Applications</a>, chapters 5–6</td><td>Leaderless replication and partitioning in depth.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-partition">15.1 Spreading keys: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Scheme</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>hash mod N</strong></td><td data-l="How">Machine = hash(key) mod number of machines.</td><td data-l="Strengths">Trivial; even.</td><td data-l="Weaknesses">Changing N moves almost every key.</td></tr>
+        <tr><td><strong>Consistent hashing + virtual nodes</strong><br><small>Seen at: Dynamo, Cassandra, Riak</small></td><td data-l="How">Machines own many arcs of a ring; a key goes to the next arc clockwise.</td><td data-l="Strengths">Adding a machine moves ~1/N of keys; bigger machines take more arcs.</td><td data-l="Weaknesses">A ring to keep in sync; balance depends on the number of virtual nodes.</td></tr>
+        <tr><td><strong>Fixed partitions</strong><br><small>Seen at: Couchbase (1,024 vBuckets), Elasticsearch shards</small></td><td data-l="How">Split the key space into many more partitions than machines up front; move whole partitions.</td><td data-l="Strengths">Simple bookkeeping; moving data is moving files.</td><td data-l="Weaknesses">The partition count is hard to change later.</td></tr>
+        <tr><td><strong>Rendezvous (highest random weight) hashing</strong></td><td data-l="How">Score every machine with hash(key, machine); the highest score wins.</td><td data-l="Strengths">No ring; minimal movement; easy weighting.</td><td data-l="Weaknesses">O(N) per lookup without tricks.</td></tr>
+        <tr><td><strong>Jump consistent hash</strong><br><small>Seen at: Google (2014 paper)</small></td><td data-l="How">A few lines of arithmetic map a key to one of N buckets.</td><td data-l="Strengths">No memory, perfectly even, fast.</td><td data-l="Weaknesses">Buckets are numbered 0..N−1, so you can only add or remove at the end.</td></tr>
+        <tr><td><strong>Range partitioning</strong><br><small>Seen at: Bigtable, HBase, CockroachDB, TiKV</small></td><td data-l="How">Keys stay sorted; each machine owns a key range that splits when it grows.</td><td data-l="Strengths">Range scans work; hot ranges can split.</td><td data-l="Weaknesses">Sequential keys (timestamps) all hit the last range.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-replication">15.2 Replication and consistency: AP, CP and what's between</h3>
+    <ul>
+      <li><strong>Leaderless quorums</strong> (Dynamo, Cassandra, Riak): any replica takes writes; W + R &gt; N makes reads overlap writes. Always writable; conflicts are possible.</li>
+      <li><strong>A consensus group per partition</strong> (Raft or Multi-Paxos: TiKV, CockroachDB, Spanner): one leader per range orders all writes. Linearizable, but a range without a majority stops writing. <strong>Amazon DynamoDB itself works this way:</strong> its 2022 paper describes Multi-Paxos replication groups with a leader per partition, which differs from the original 2007 Dynamo design.</li>
+      <li><strong>PACELC</strong> sharpens CAP: if there's a <em>P</em>artition, choose <em>A</em>vailability or <em>C</em>onsistency; <em>E</em>lse, choose <em>L</em>atency or <em>C</em>onsistency. Cassandra is PA/EL; a Raft store is PC/EC.</li>
+      <li><strong>Consistency levels people actually ask for:</strong> read-your-writes, monotonic reads (never go back in time) and linearizable (one global order). Quorums give the first two in the normal case, not the last.</li>
+      <li><strong>Sloppy quorums</strong> (hinted handoff) keep writes working but weaken W + R &gt; N: the confirmed copies may not be the key's proper replicas.</li>
+    </ul>
+
+    <h3 id="deeper-conflicts">15.3 Conflicts and versions</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technique</th><th>What it does</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Last-write-wins</strong> (timestamps)</td><td data-l="Does">The highest timestamp survives.</td><td data-l="Cost">Silently drops concurrent updates; depends on clocks.</td></tr>
+        <tr><td><strong>Vector clocks</strong></td><td data-l="Does">Each version carries a counter per node; you can tell “newer” from “concurrent”.</td><td data-l="Cost">Clocks grow with many writers; clients must merge siblings.</td></tr>
+        <tr><td><strong>Dotted version vectors</strong><br><small>Seen at: Riak</small></td><td data-l="Does">A fix for vector clocks that stops siblings multiplying when many clients write.</td><td data-l="Cost">More complex to implement.</td></tr>
+        <tr><td><strong>CRDTs</strong> (counters, sets, maps)</td><td data-l="Does">Data types whose copies always merge to the same result, in any order.</td><td data-l="Cost">Only for data that fits those types; metadata overhead.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-engine">15.4 Inside each machine: storage engines</h3>
+    <ul>
+      <li><strong>LSM tree vs B-tree.</strong> An LSM tree turns random writes into sequential ones (fast writes) and pays later in compaction. A B-tree updates pages in place (fast reads, slower writes). Write-heavy stores choose LSM; read-heavy relational databases mostly use B-trees.</li>
+      <li><strong>Amplification is the vocabulary:</strong> <em>write amplification</em> (bytes written to disk per byte stored), <em>read amplification</em> (files read per lookup) and <em>space amplification</em> (disk used per byte of live data). Every compaction strategy trades these.</li>
+      <li><strong>Compaction strategies:</strong> size-tiered (cheap writes, more space), leveled (fewer files per read, more rewriting), time-window (for data that expires by age). RocksDB's documentation describes each.</li>
+      <li><strong>Tombstone pile-ups</strong> slow reads, because a range read must skip every tombstone. A queue-like access pattern (insert, then delete) is a classic way to hurt an LSM store.</li>
+    </ul>
+
+    <h3 id="deeper-membership">15.5 Membership and failure detection</h3>
+    <ul>
+      <li><strong>Gossip</strong> spreads state in O(log N) rounds with constant load per node.</li>
+      <li><strong>Phi accrual failure detector</strong> (used by Cassandra and Akka): instead of “dead after 5 s”, it outputs a suspicion level from the history of heartbeat gaps, so a briefly slow node isn't declared dead.</li>
+      <li><strong>SWIM</strong> (used by HashiCorp's memberlist and Consul): probes a random member, and if it doesn't answer, asks a few others to probe it indirectly before suspecting it.</li>
+    </ul>
+
+    <h3 id="deeper-companies">15.6 How companies run it</h3>
+    <ul>
+      <li><strong>Amazon</strong> built Dynamo (2007) for shopping carts that must always accept writes, and merged conflicting carts on read. DynamoDB later chose leader-based replication per partition for simpler consistency (2022 paper).</li>
+      <li><strong>Facebook</strong> built Cassandra (2008) for inbox search, combining Dynamo's distribution with Bigtable's data model.</li>
+      <li><strong>Discord</strong> moved trillions of messages from Cassandra to ScyllaDB (a C++ re-implementation) in 2023, citing tail latency from garbage collection and hot partitions, and added a data service that merges duplicate requests in front of it.</li>
+      <li><strong>Jepsen</strong> analyses test real databases' claims under network partitions. Reading a few shows how often “consistent” in marketing means less than it says.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.7 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Virtual node (vnode)</td><td data-l="Means">One of many ring positions owned by a physical machine.</td></tr>
+        <tr><td>Sloppy quorum</td><td data-l="Means">A quorum that may count stand-in nodes, not just the key's proper replicas.</td></tr>
+        <tr><td>Anti-entropy</td><td data-l="Means">Background comparison and repair of replicas.</td></tr>
+        <tr><td>Linearizable</td><td data-l="Means">Every operation appears to happen at one instant, in one global order.</td></tr>
+        <tr><td>PACELC</td><td data-l="Means">CAP plus the latency-vs-consistency choice when there's no partition.</td></tr>
+        <tr><td>Write / read / space amplification</td><td data-l="Means">The extra disk work and space a storage engine costs per byte of real data.</td></tr>
+        <tr><td>Phi accrual detector</td><td data-l="Means">A failure detector that outputs how suspicious a silence is.</td></tr>
+        <tr><td>CRDT</td><td data-l="Means">A data type whose replicas merge without conflicts.</td></tr>
+        <tr><td>Hinted handoff</td><td data-l="Means">Holding a write for a down replica and delivering it later.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.8 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf" target="_blank" rel="noopener">Dynamo</a> (Amazon, SOSP 2007)</td><td>The design this page follows.</td></tr>
+        <tr><td><a href="https://www.usenix.org/conference/atc22/presentation/elhemali" target="_blank" rel="noopener">Amazon DynamoDB: a scalable, predictably performant, fully managed NoSQL database service</a> (USENIX ATC 2022)</td><td>What Amazon changed 15 years later, and why.</td></tr>
+        <tr><td><a href="https://www.cs.cornell.edu/projects/ladis2009/papers/lakshman-ladis2009.pdf" target="_blank" rel="noopener">Cassandra: a decentralized structured storage system</a> (Facebook, 2009)</td><td>Dynamo's ideas plus a column-family data model.</td></tr>
+        <tr><td><a href="https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html" target="_blank" rel="noopener">Cassandra's Dynamo architecture</a></td><td>The same ideas in today's production system.</td></tr>
+        <tr><td><a href="https://discord.com/blog/how-discord-stores-trillions-of-messages" target="_blank" rel="noopener">How Discord stores trillions of messages</a> (Discord, 2023)</td><td>A real migration between two Dynamo-style stores.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/1406.2294" target="_blank" rel="noopener">A fast, minimal memory, consistent hash algorithm</a> (Google, 2014) and <a href="https://en.wikipedia.org/wiki/Rendezvous_hashing" target="_blank" rel="noopener">rendezvous hashing</a></td><td>Alternatives to the hash ring.</td></tr>
+        <tr><td><a href="https://inria.hal.science/inria-00609399" target="_blank" rel="noopener">Conflict-free replicated data types</a> (Shapiro et al., 2011)</td><td>The theory behind merge-without-conflict values.</td></tr>
+        <tr><td><a href="https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf" target="_blank" rel="noopener">SWIM</a> (Cornell, 2002)</td><td>Scalable membership and failure detection.</td></tr>
+        <tr><td><a href="https://github.com/facebook/rocksdb/wiki/Compaction" target="_blank" rel="noopener">RocksDB compaction</a></td><td>Compaction strategies and their amplification trade-offs.</td></tr>
+        <tr><td><a href="https://www.cs.umd.edu/~abadi/papers/abadi-pacelc.pdf" target="_blank" rel="noopener">Consistency trade-offs in modern distributed database design</a> (Abadi, 2012)</td><td>PACELC, explained by its author.</td></tr>
+        <tr><td><a href="https://jepsen.io/analyses" target="_blank" rel="noopener">Jepsen analyses</a></td><td>How real databases behave under partitions.</td></tr>
+        <tr><td><a href="https://dataintensive.net/" target="_blank" rel="noopener">Designing Data-Intensive Applications</a>, chapters 3, 5 and 6</td><td>Storage engines, replication and partitioning in depth.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="02-rate-limiter.html"><small>Previous design</small>← D02 · Rate limiter</a>
       <a class="next" href="04-distributed-cache.html"><small>Next design</small>D04 · Distributed cache →</a>
@@ -3911,7 +4092,7 @@ delete(key) → ok                                          // writes a tombston
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-put", {
-    title: "8.1 · put(\"cart:881\", …) in version one", sub: "One copy per key, picked by hash mod N.",
+    title: "9.1 · put(\"cart:881\", …) in version one", sub: "One copy per key, picked by hash mod N.",
     nodes: [{ id: "c", x: 70, y: 90, w: 110, label: "Client library" }, { id: "n1", x: 330, y: 30, w: 120, label: "Node 1" }, { id: "n2", x: 330, y: 90, w: 120, label: "Node 2" }, { id: "n3", x: 330, y: 150, w: 120, label: "Node 3" }],
     edges: [["c", "n1"], ["c", "n2"], ["c", "n3"]], width: 520, height: 190,
     steps: [
@@ -3924,7 +4105,7 @@ delete(key) → ok                                          // writes a tombston
     ],
   });
   Viz.scene("#sc-quorum", {
-    title: "9.2 · A quorum write with one replica down", sub: "N = 3, W = 2. <b>Blue</b> = write, <b>green</b> = stored, <b>gold</b> = hint.",
+    title: "10.2 · A quorum write with one replica down", sub: "N = 3, W = 2. <b>Blue</b> = write, <b>green</b> = stored, <b>gold</b> = hint.",
     nodes: [{ id: "c", x: 70, y: 110, w: 100, label: "Client" }, { id: "co", x: 260, y: 110, w: 130, label: "Coordinator", sub: "any node" }, { id: "a", x: 480, y: 40, w: 120, label: "Replica A", sub: "zone 1" }, { id: "b", x: 480, y: 110, w: 120, label: "Replica B", sub: "zone 2" }, { id: "cc", x: 480, y: 180, w: 120, label: "Replica C", sub: "zone 3 · down" }, { id: "h", x: 260, y: 200, w: 130, label: "Node D", sub: "holds the hint" }],
     edges: [["c", "co"], ["co", "a"], ["co", "b"], ["co", "cc"], ["co", "h"], ["h", "cc", "replay"]], width: 640, height: 240,
     steps: [

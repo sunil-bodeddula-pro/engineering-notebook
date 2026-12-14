@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .lane2 { display: grid; gap: 6px; }
   .lane2 .lr { display: grid; grid-template-columns: 17ch minmax(0, 1fr) 15ch; gap: 8px; align-items: center; font: .8rem var(--mono); }
   .lane2 .ticks { position: relative; height: 22px; background: var(--surface-2); border-radius: 5px; }
@@ -3537,13 +3538,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3603,11 +3606,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A rate limiter is a bouncer for an API: each customer may send only so many requests a second, and the rest are turned away politely. On one server that's just a counter in memory. The hard part is that there are 100 servers and a customer's requests land on any of them, so the servers must share one count, agree on it at the same instant, and check it so quickly that nobody notices, all without the limiter ever becoming the thing that breaks the API.</div>
     <p><em>"Design a rate limiter for our public API. Each API key may make at most N requests per period; different endpoints and plans have different limits."</em></p>
     <p>There's no product UI here: the "users" are other services. Interviewers want to see an algorithm chosen for a reason, counters that stay correct when 100 servers update them at once, a check that adds almost no latency, and a clear answer to "what happens when the limiter itself breaks?".</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Every answer here changes the design. Allowing short bursts points to one algorithm; “a few percent over is fine” lets us count cheaply instead of perfectly; “the API must keep working if the limiter breaks” decides what happens on failure. Guess each answer and what it changes before you open it.</div>
     <div class="qa">
       <details><summary>Where is the limit enforced: one gateway tier, or inside every service?</summary><p class="ans">In the API gateway tier, in front of all services (about 100 gateway servers).</p><p class="why">The limiter is a library or sidecar in the gateway, not a separate hop. Services may add their own limits later.</p></details>
       <details><summary>Limit by what: API key, user or IP address?</summary><p class="ans">By API key for authenticated traffic, by IP for unauthenticated endpoints such as login.</p><p class="why">The counter key is configurable per rule.</p></details>
@@ -3621,6 +3626,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: decide allow-or-reject for every request, tell rejected clients clearly when to try again, and let operators change limits without redeploying. Billing quotas and DDoS protection sound similar but are different systems, so we say so and leave them out.</div>
     <ol>
       <li><strong>The gateway can allow or reject each request</strong> against the rules that match it (per client key, per endpoint and plan), allowing short bursts.</li>
       <li><strong>A rejected client gets a clear answer</strong>: <code>429 Too Many Requests</code> with <code>Retry-After</code> and the remaining quota.</li>
@@ -3635,6 +3641,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The limiter runs on every single API call, so its promises are about being invisible: it adds under 2 milliseconds, handles a million checks a second, is accurate to within about 5%, and never takes the API down. The grey tags name the concern each promise comes from; section 10 keeps each one.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3648,31 +3655,68 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> A few rough sums tell us whether one Redis server is enough (it isn't), whether all the counters fit in memory (they do), and how many network round trips we can afford per request (one). Each row works the sum out step by step and ends with the decision it forces.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Checks</td><td>One per request, 1M/s; a Redis node does roughly 100–200K simple ops/s</td><td><strong>→ so a Redis cluster of ~10–20 shards</strong>, or local counting for most checks</td></tr>
-        <tr><td>State</td><td>10M active keys × a few counters × ~100 bytes</td><td>~1–3 GB <strong>→ so it all fits in memory</strong></td></tr>
-        <tr><td>Latency budget</td><td>A same-zone round trip to Redis ≈ 0.3–1 ms</td><td><strong>→ so exactly one round trip per check: a single atomic script</strong></td></tr>
-        <tr><td>Rules</td><td>A few thousand rules × ~200 bytes</td><td>&lt; 1 MB <strong>→ so every gateway caches all rules in memory</strong></td></tr>
-        <tr><td>One abusive key</td><td>100,000 requests a second from one key</td><td>All on one Redis shard <strong>→ so we need a local "blocked" cache for hot keys</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many checks a second, and can one Redis server do them?</strong></td><td data-l="Working"><ol>
+          <li>Every API request needs one check, so at the 1 million requests a second peak that's <strong>1 million checks a second</strong>.</li>
+          <li>One Redis server runs roughly 100,000–200,000 simple commands a second, and fewer of the small scripts we need.</li>
+          <li>Keep each server around half busy for safety: about 50,000–100,000 checks each.</li>
+          <li>1,000,000 ÷ 50,000–100,000 = <strong>10–20 Redis servers</strong> (shards).</li></ol></td>
+          <td data-l="So we"><strong>→ so a Redis cluster of 10–20 shards</strong>, or counting locally for the busiest clients (section 10.3).</td></tr>
+        <tr><td data-l="Question"><strong>How much memory do the counters need?</strong></td><td data-l="Working"><ol>
+          <li>About 10 million API keys are active at once.</li>
+          <li>Each key matches a few rules (say 3: per endpoint, per plan, global), and each rule has one counter: 30 million counters.</li>
+          <li>One counter in Redis (key name, two numbers, bookkeeping) ≈ 100 bytes.</li>
+          <li>30 million × 100 bytes = 3,000 million bytes ≈ <strong>3 GB</strong>.</li></ol></td>
+          <td data-l="So we">~1–3 GB <strong>→ so every counter fits in memory</strong>; no disk needed.</td></tr>
+        <tr><td data-l="Question"><strong>How many network round trips can a check afford?</strong></td><td data-l="Working"><ol>
+          <li>The budget is 2 ms added per request (section 4).</li>
+          <li>One round trip to Redis in the same data centre takes about 0.3–1 ms.</li>
+          <li>Two round trips (read, then write) could use the whole budget; one leaves room to spare.</li></ol></td>
+          <td data-l="So we"><strong>→ so exactly one round trip per check:</strong> a single script that reads, decides and updates at once (section 10.2).</td></tr>
+        <tr><td data-l="Question"><strong>How big is the rule set?</strong></td><td data-l="Working"><ol>
+          <li>A few thousand rules (endpoints × plans), say 5,000.</li>
+          <li>Each rule is ~200 bytes of settings.</li>
+          <li>5,000 × 200 bytes = 1,000,000 bytes = <strong>1 MB</strong>.</li></ol></td>
+          <td data-l="So we">< 1 MB <strong>→ so every gateway keeps all rules in memory</strong> and never looks one up per request.</td></tr>
+        <tr><td data-l="Question"><strong>What does one abusive client do to Redis?</strong></td><td data-l="Working"><ol>
+          <li>One API key sends 100,000 requests a second.</li>
+          <li>Counters are spread over shards by client key, so all of that client's checks hit <strong>one shard</strong>.</li>
+          <li>100,000 checks a second is roughly a whole shard's safe capacity, so one client could swamp it for everyone else on it.</li></ol></td>
+          <td data-l="So we"><strong>→ so we cache “blocked” decisions on each gateway</strong> for hot keys (section 10.5).</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> storage durability and network bandwidth. A lost counter only gives one client a fresh allowance, and each check sends under 200 bytes, so neither changes the design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The things the limiter keeps track of: the <em>rules</em> (who is limited, to what), the <em>client key</em> being limited (an API key, a user or an IP address), the <em>bucket</em> (the live counter for one rule and one client) and the <em>decision</em> it returns. Section 8 decides where each one is stored.</div>
     <ul>
       <li><strong>Rule</strong>: what to match, which algorithm, the numbers, and the failure mode.</li>
       <li><strong>Client key</strong>: the API key, user or IP being limited.</li>
       <li><strong>Bucket</strong>: the counter state per (rule, client).</li>
       <li><strong>Decision</strong>: allow or reject, with remaining quota and reset time.</li>
     </ul>
-    <pre class="schema">rules     rule_id, match (endpoint, plan), algorithm (token_bucket | sliding_window), rate, burst, window,
-          key_by (api_key | user | ip), fail_mode (open | closed), version
-redis     rl:{rule_id}:{client_key} → {tokens, last_refill_ms}     TTL ≈ time to refill completely</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The API here has three faces. The gateway calls the limiter as a function inside its own process (no network hop). Clients see standard HTTP: status <code>429 Too Many Requests</code> plus headers saying when to retry. Operators change rules through a small admin API, and <code>If-Match: version</code> stops two operators overwriting each other's change.</div>
     <p>The limiter has three faces: an in-process call the gateway makes, the headers clients see, and an admin API for rules.</p>
     <pre><code>// inside the gateway (a library call, not a network hop)
 allow(client_key, request) → {allowed, remaining, reset_after_ms, rule_id}
@@ -3687,18 +3731,69 @@ RateLimit-Remaining: 0
 PUT /v1/rules/{rule_id}   {match, algorithm, rate, burst, key_by, fail_mode}   If-Match: version</code></pre>
     <p class="idx"><code>Retry-After</code> is standard HTTP. The <code>RateLimit-*</code> header fields are being standardised by the IETF (still a draft in October 2026); many APIs use <code>X-RateLimit-*</code> names.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> There are two very different kinds of data, so they go in two different stores. <em>Rules</em> are few, change rarely and must never be lost, so they live in an ordinary database. <em>Counters</em> change on every request and are worthless a minute later, so they live in memory in Redis, where losing one only means a client gets a fresh allowance.</div>
+    <p><strong>Which stores?</strong> Rules go in PostgreSQL (or the company's config store such as etcd): a few thousand rows, changed by people, versioned and audited. Counters go in a Redis cluster: in memory, one atomic script per check, and nothing lost that matters if a node restarts.</p>
+    <pre><code>-- rate_rules: who is limited, how, and what to do if Redis fails
+CREATE TABLE rate_rules (
+  rule_id      VARCHAR(64)  PRIMARY KEY,
+  endpoint     VARCHAR(200) NOT NULL,  -- '/v1/search', or '*'
+  plan         VARCHAR(32)  NOT NULL,  -- 'free', 'pro', or '*'
+  algorithm    SMALLINT     NOT NULL,  -- 1 token bucket, 2 sliding window
+  rate_per_sec NUMERIC      NOT NULL,  -- refill rate
+  burst        INTEGER      NOT NULL,  -- bucket size
+  window_sec   INTEGER,                -- sliding window only
+  key_by       SMALLINT     NOT NULL,  -- 1 API key, 2 user, 3 IP
+  fail_mode    SMALLINT     NOT NULL,  -- 1 open, 2 closed
+  enforce      BOOLEAN      NOT NULL,  -- false = shadow mode (log only)
+  version      BIGINT       NOT NULL,  -- from one global sequence
+  updated_by   VARCHAR(64)  NOT NULL,
+  updated_at   TIMESTAMPTZ  NOT NULL
+);
+-- gateways ask "what changed since version N?"
+CREATE INDEX rate_rules_by_version ON rate_rules (version);
+
+-- rule_history: every change, so a bad rule rolls back in one step
+CREATE TABLE rule_history (
+  version      BIGINT       PRIMARY KEY,
+  rule_id      VARCHAR(64)  NOT NULL,
+  old_rule     JSONB,
+  new_rule     JSONB        NOT NULL,
+  changed_by   VARCHAR(64)  NOT NULL,
+  changed_at   TIMESTAMPTZ  NOT NULL
+);</code></pre>
+    <p><strong>Counters in Redis</strong> are keys, not tables:</p>
+    <pre><code>rl:{api_key_123}:search_pro          → hash {tokens: 7.4, ts: 1765700000123}
+                                       expires after a full refill (burst ÷ rate)
+rl:{api_key_123}:global:1765699980   → integer count for one window (sliding window)
+                                       expires after two windows</code></pre>
+    <p>The part in braces is a Redis Cluster <em>hash tag</em>: only that part decides the shard, so every counter for one client sits on the same shard and one script can check all its rules at once. Each key expires by itself, so idle clients cost nothing.</p>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>allow(client_key, request)</code></td><td data-l="Query"><code>EVALSHA token_bucket 1 rl:{key}:rule rate burst now_ms</code></td><td data-l="Uses">One key on one shard; one round trip; runs atomically</td></tr>
+        <tr><td>Gateway rule refresh (every 30 s)</td><td data-l="Query"><code>SELECT * FROM rate_rules WHERE version &gt; ?</code></td><td data-l="Uses"><code>rate_rules_by_version</code>; usually returns nothing</td></tr>
+        <tr><td><code>PUT /v1/rules/{rule_id}</code></td><td data-l="Query"><code>UPDATE rate_rules SET …, version = nextval('rule_version') WHERE rule_id = ? AND version = ?</code>, plus an <code>INSERT</code> into <code>rule_history</code> in the same transaction</td><td data-l="Uses">The primary key. 0 rows updated means someone else changed it first, so answer 412</td></tr>
+        <tr><td>Roll back a bad rule</td><td data-l="Query"><code>SELECT old_rule FROM rule_history WHERE version = ?</code>, then write it back as a new version</td><td data-l="Uses"><code>rule_history</code> primary key</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 10 million clients × 3 counters × ~100 bytes ≈ 3 GB in Redis, matching section 5, spread over 10–20 shards: well under 1 GB each.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Build the simplest limiter that works: a library in each gateway, one shared Redis for the counts, and a store for the rules. Then list what will go wrong instead of fixing it immediately. The animations show each request moving through the boxes.</div>
     <p>A limiter library in every gateway, a shared Redis for counters, and a config store for rules. Build each request.</p>
-    <h3 id="v1-check">8.1 Checking a request</h3>
+    <h3 id="v1-check">9.1 Checking a request</h3>
     <div id="sc-check"></div>
     <p>The gateway finds the matching rule in its cached copy, reads the client's counter from Redis, and if it's under the limit, writes it back incremented and lets the request through.</p>
-    <h3 id="v1-reject">8.2 Rejecting a request</h3>
+    <h3 id="v1-reject">9.2 Rejecting a request</h3>
     <p>When the count is at the limit, the gateway answers <code>429</code> at once with <code>Retry-After</code>. The services behind it never see the request, which is the point.</p>
-    <h3 id="v1-rules">8.3 Changing a rule</h3>
+    <h3 id="v1-rules">9.3 Changing a rule</h3>
     <p>An operator updates a rule through the admin API. It's stored in the config store with a new version; each gateway polls for changes every 30 seconds (or subscribes to change notifications) and swaps its cached copy.</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Which algorithm? A simple counter per minute lets twice the limit through at a minute boundary.</li>
         <li>Read, then write: two gateways can both read 99 and both allow the 100th request.</li>
@@ -3710,13 +3805,15 @@ PUT /v1/rules/{rule_id}   {match, algorithm, rate, burst, key_by, fail_mode}   I
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each item on the parked list. Each part starts from a promise in section 4, compares a bad, a good and a great option, and says what the choice costs. Focus on the “Why” column: that reasoning is what interviewers listen for.</div>
 
-    <h3 id="dd-algo">9.1 Choosing the algorithm <span class="tgt">accurate enough · cheap</span></h3>
+    <h3 id="dd-algo">10.1 Choosing the algorithm <span class="tgt">accurate enough · cheap</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> There are four classic ways to count. A <em>fixed window</em> counts per clock minute, which is simple but lets a client send double at the boundary (59 s and 61 s fall in different minutes). A <em>sliding log</em> remembers every request's time: exact, but memory-hungry. A <em>sliding window counter</em> blends this minute's count with last minute's: nearly exact with two numbers. A <em>token bucket</em> is a jar that refills with tokens at a steady rate; each request takes one, and a full jar allows a short burst. Bursts are allowed here, so the token bucket wins.</div>
     <table class="algos">
       <thead><tr><th>Algorithm</th><th>How</th><th>Good</th><th>Bad</th></tr></thead>
       <tbody>
-        <tr><td>Fixed window</td><td>Count per clock window (this minute); reset each minute</td><td>One counter per key; simplest</td><td>Allows up to 2× the limit across a window boundary (try it in section 13)</td></tr>
+        <tr><td>Fixed window</td><td>Count per clock window (this minute); reset each minute</td><td>One counter per key; simplest</td><td>Allows up to 2× the limit across a window boundary (try it in section 14)</td></tr>
         <tr><td>Sliding log</td><td>Store a timestamp per request; count those in the last 60 s</td><td>Exact</td><td>Memory grows with the limit; expensive at high limits</td></tr>
         <tr><td>Sliding window counter</td><td>Current window count + previous window count × the fraction of it still inside the last 60 s</td><td>Two counters; close to exact; smooth</td><td>An approximation (assumes the previous window's requests were spread evenly)</td></tr>
         <tr><td>Token bucket</td><td>Tokens refill at rate R up to burst B; each request takes one (Module 24)</td><td>Allows controlled bursts; two numbers per key; the common choice</td><td>Two parameters to tune per rule</td></tr>
@@ -3724,7 +3821,8 @@ PUT /v1/rules/{rule_id}   {match, algorithm, rate, burst, key_by, fail_mode}   I
     </table>
     <p>The requirements allow bursts and a few percent of error, so <strong>token bucket</strong> is the default, with a sliding window counter for rules that must be strict over a window ("100 per minute, no bursts"). Cloudflare has described using the sliding window counter at very large scale.</p>
 
-    <h3 id="dd-atomic">9.2 Counting correctly with 100 servers <span class="tgt">accurate enough</span></h3>
+    <h3 id="dd-atomic">10.2 Counting correctly with 100 servers <span class="tgt">accurate enough</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If two servers each read “99 used”, both decide the 100th request is fine, and both let one through: now 101 got in. The fix is to make “read, check, update” a single step that nothing can interrupt. Redis runs a small Lua script as one indivisible step, so only one server can take the last token.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3745,7 +3843,8 @@ redis.call("PEXPIRE", KEYS[1], math.ceil(tonumber(ARGV[2]) / tonumber(ARGV[1]) *
 return ok and 1 or 0</code></pre>
     <p class="idx">Pass the time in from one clock (or read Redis's own <code>TIME</code>), so gateways with slightly different clocks can't refill a bucket twice.</p>
 
-    <h3 id="dd-cheap">9.3 Keeping the overhead tiny <span class="tgt">cheap · scale</span></h3>
+    <h3 id="dd-cheap">10.3 Keeping the overhead tiny <span class="tgt">cheap · scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A network trip to Redis on every request costs about a millisecond. For the busiest clients, each gateway keeps a small local allowance in memory and reports its usage to Redis ten times a second, like shop tills that report to head office in batches instead of after every sale. Most checks then never leave the server, at the price of a few percent of accuracy.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3755,7 +3854,8 @@ return ok and 1 or 0</code></pre>
       </tbody>
     </table>
 
-    <h3 id="dd-fail">9.4 When the limiter itself fails <span class="tgt">never the outage</span></h3>
+    <h3 id="dd-fail">10.4 When the limiter itself fails <span class="tgt">never the outage</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> If Redis breaks and every request waits for it, the limiter has broken the API it was protecting. So every call to Redis has a short time limit, and each rule says what to do when Redis can't answer: <em>fail open</em> (let traffic through, the normal choice) or <em>fail closed</em> (block it, for sensitive endpoints like login).</div>
     <p>If Redis is slow or down, every API request waits on it. Give the call a tight timeout (a few milliseconds) and a circuit breaker (Module 24), and decide the fallback per rule:</p>
     <ul>
       <li><strong>Fail open</strong> (allow, with a generous local limit per gateway) keeps the API up for paying customers. The right default for most endpoints.</li>
@@ -3763,14 +3863,16 @@ return ok and 1 or 0</code></pre>
     </ul>
     <p>Alert when the breaker opens: running without the limiter is a risk that someone should know about.</p>
 
-    <h3 id="dd-hot">9.5 Hot keys and abuse <span class="tgt">scale · cheap</span></h3>
+    <h3 id="dd-hot">10.5 Hot keys and abuse <span class="tgt">scale · cheap</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One misbehaving client sending 100,000 requests a second would hammer the single Redis server that holds its counter. So once a client is blocked, every gateway remembers “blocked until 10:04:05” for a few seconds and rejects it without asking Redis at all. Truly huge floods are stopped even earlier, at the CDN.</div>
     <ul>
       <li>One abusive key sending 100,000 requests a second is a hot key on one Redis shard. Cache its "blocked until" decision <strong>locally</strong> on every gateway for a few seconds, so its requests are rejected without touching Redis.</li>
       <li>Limit on several dimensions: per API key, per user, per IP (for unauthenticated traffic), and globally per endpoint to protect the backend.</li>
       <li>Very large floods belong at the edge: CDN and WAF rate limits drop them before they reach your gateways.</li>
     </ul>
 
-    <h3 id="dd-regions">9.6 Several regions, and pushing rules <span class="tgt">accurate enough · live rules</span></h3>
+    <h3 id="dd-regions">10.6 Several regions, and pushing rules <span class="tgt">accurate enough · live rules</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> With servers in three regions, an exact worldwide count would need a call across the world on every request, which is far too slow. So either each region gets a share of the limit, or regions swap their counts every second and accept a small overshoot. Most APIs choose per-region limits.</div>
     <p>A global limit across regions needs either a cross-region round trip per request (far too slow) or an approximation:</p>
     <ul>
       <li><strong>Split the limit:</strong> give each region a share. Simple, but slightly unfair if a client's traffic shifts between regions.</li>
@@ -3778,12 +3880,14 @@ return ok and 1 or 0</code></pre>
     </ul>
     <p>Most APIs accept per-region limits. Rules are versioned in the config store and pushed to gateways with a notification, plus a periodic poll as a backstop; gateways keep the last good copy if the store is down.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The same requests as in section 9, now through everything the deep dives added: a normal request, an abusive client and a Redis outage. Step through it and say what each box does and what happens if it fails.</div>
     <p>A normal request, an abusive client, and a Redis outage, through the final design.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now push on the design with “what if…” questions. A good answer has three parts: what breaks, what you change, and what it costs. Try answering each one aloud before you open it.</div>
     <div class="qa">
       <details><summary>Traffic grows 10×: 10M requests a second.</summary><p class="ans">Add Redis shards (keys are spread by client) and move more keys to the two-tier scheme, so most checks stay in process. The rules cache and the algorithms don't change. Watch the hottest shard, not the average.</p></details>
       <details><summary>Rejected clients retry immediately and make it worse.</summary><p class="ans">Always send <code>Retry-After</code>, and publish client libraries that honour it with exponential backoff and jitter. Rejections are answered from the local "blocked" cache, so retries cost almost nothing. Persistent offenders can be blocked at the edge.</p></details>
@@ -3796,7 +3900,8 @@ return ok and 1 or 0</code></pre>
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Every part fails sooner or later. For each failure: what users notice, how we find out, and what stops it getting worse. Notice how often the answer is “nothing, for normal customers”: that's the fail-open promise from section 4.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3809,7 +3914,8 @@ return ok and 1 or 0</code></pre>
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the choices and what each one cost, what you'd watch in production, and what changes at 10× traffic. The time plans show how to spend the interview minutes; the level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Token bucket by default (bursts allowed, two numbers per key).</li>
@@ -3836,18 +3942,18 @@ return ok and 1 or 0</code></pre>
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (where, by what, bursts, accuracy, failure)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–13</td><td>Nouns and contract</td></tr>
+          <tr><td>9–13</td><td>Nouns, API, schema</td></tr>
           <tr><td>13–22</td><td>First working version, parked list</td></tr>
-          <tr><td>22–40</td><td>Deep dives: algorithm (9.1), atomicity (9.2), overhead (9.3), failure (9.4)</td></tr>
+          <tr><td>22–40</td><td>Deep dives: algorithm (10.1), atomicity (10.2), overhead (10.3), failure (10.4)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–16</td><td>Nouns and contract</td></tr>
+          <tr><td>11–16</td><td>Nouns, API, schema</td></tr>
           <tr><td>16–26</td><td>First working version</td></tr>
-          <tr><td>26–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>26–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: retries, cost-based limits, testing; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3870,7 +3976,8 @@ return ok and 1 or 0</code></pre>
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Pick a traffic pattern in the lab and watch how each algorithm treats it: the fixed window's double burst at the boundary is easy to see. Then test yourself with the quiz.</div>
     <p>Limit: 10 requests per 10 seconds (token bucket: burst 10, refill 1 per second). Pick a traffic pattern and compare the algorithms. Green = allowed, faded red = rejected.</p>
     <div class="card widget" id="alg">
       <div class="ctl"><label>Traffic</label><span class="seg" id="al-pat"></span></div>
@@ -3907,6 +4014,85 @@ return ok and 1 or 0</code></pre>
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/distributed-rate-limiter" target="_blank" rel="noopener">Design a distributed rate limiter</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-algos">15.1 Rate-limiting algorithms: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Algorithm</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Fixed window</strong><br><small>Seen at: many simple APIs</small></td><td data-l="How">One counter per clock window (this minute), reset at the boundary.</td><td data-l="Strengths">One number per key; trivial with <code>INCR</code> + <code>EXPIRE</code>.</td><td data-l="Weaknesses">Up to 2× the limit across a boundary.</td></tr>
+        <tr><td><strong>Sliding log</strong></td><td data-l="How">Store a timestamp per request (a Redis sorted set); count those in the last window.</td><td data-l="Strengths">Exact.</td><td data-l="Weaknesses">Memory grows with the limit: a 10,000-per-hour limit stores 10,000 timestamps per client.</td></tr>
+        <tr><td><strong>Sliding window counter</strong><br><small>Seen at: Cloudflare</small></td><td data-l="How">This window's count + last window's count × the share of it still inside the last 60 s.</td><td data-l="Strengths">Two numbers; smooth; very close to exact.</td><td data-l="Weaknesses">Assumes last window's requests were evenly spread.</td></tr>
+        <tr><td><strong>Token bucket</strong><br><small>Seen at: AWS API Gateway, Stripe, Envoy's local limiter</small></td><td data-l="How">Tokens refill at rate R up to a cap B; a request takes one (or more, by cost).</td><td data-l="Strengths">Controlled bursts; two numbers per key; costs per request are easy.</td><td data-l="Weaknesses">Two knobs to tune per rule.</td></tr>
+        <tr><td><strong>Leaky bucket</strong> (as a queue)</td><td data-l="How">Requests join a queue that drains at a fixed rate; a full queue rejects.</td><td data-l="Strengths">Perfectly smooth output; protects fragile backends.</td><td data-l="Weaknesses">Adds waiting time; bursts are delayed rather than served.</td></tr>
+        <tr><td><strong>GCRA</strong> (generic cell rate algorithm)<br><small>Seen at: ATM networks, the redis-cell module</small></td><td data-l="How">Stores one timestamp per key, the “theoretical arrival time”, and compares each request with it.</td><td data-l="Strengths">Same behaviour as a token bucket with a single number and no refill loop.</td><td data-l="Weaknesses">Harder to explain and debug.</td></tr>
+        <tr><td><strong>Concurrency limiter</strong><br><small>Seen at: Stripe</small></td><td data-l="How">Counts requests in flight, not requests per second.</td><td data-l="Strengths">Protects against slow, expensive requests that a rate limit misses.</td><td data-l="Weaknesses">Needs a decrement on every finish, plus TTLs for crashed requests.</td></tr>
+        <tr><td><strong>Adaptive concurrency</strong> (AIMD, Vegas, gradient)<br><small>Seen at: Netflix concurrency-limits</small></td><td data-l="How">The limit itself moves with measured latency: grow while latency is fine, cut sharply when it rises.</td><td data-l="Strengths">No hand-tuned numbers; reacts to the backend's real health.</td><td data-l="Weaknesses">Protects the server, not fairness between clients; combine it with per-client limits.</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Rate limiting vs load shedding.</strong> A rate limiter enforces a <em>contract</em> with each client (“100 a second”). Load shedding protects the <em>server</em> when it's overloaded, whatever each client's contract says, dropping the least important traffic first. Stripe describes running four layers: a request rate limiter, a concurrent requests limiter, a fleet usage load shedder that keeps capacity for critical requests, and a worker utilization load shedder.</p>
+
+    <h3 id="deeper-maths">15.2 The maths behind “accurate enough”</h3>
+    <ul>
+      <li><strong>Token bucket worst case:</strong> in any period T a client gets at most B + R × T requests. With B = 10 and R = 1 a second, that's at most 70 in any minute, not 60. Choose B with that in mind.</li>
+      <li><strong>Fixed window boundary:</strong> a limit of 100 a minute allows 100 at 0:59 and 100 at 1:00: 200 in two seconds.</li>
+      <li><strong>Sliding window counter error:</strong> Cloudflare measured it on 400 million requests from 270,000 sources: 0.003% of requests were wrongly allowed or limited.</li>
+      <li><strong>Two-tier (local + global) overshoot:</strong> with N gateways each allowed a local share and syncing every T seconds, the worst case is about N × local rate × T extra requests. 100 gateways × 1 request a second each × 0.1 s = 10 extra per sync: a few percent of a 1,000-a-second limit.</li>
+      <li><strong>Little's law</strong> links rate and concurrency: requests in flight = arrival rate × time each takes. 200 a second × 0.5 s = 100 in flight, which is why a slow backend fills a concurrency limit long before a rate limit notices.</li>
+    </ul>
+
+    <h3 id="deeper-companies">15.3 How companies run it</h3>
+    <ul>
+      <li><strong>Envoy</strong> (used by Lyft and many service meshes) has two limiters: a <em>local</em> token bucket in each proxy, and a <em>global</em> rate-limit service it calls over gRPC, backed by Redis. That is the same two-tier split as section 10.3.</li>
+      <li><strong>Google's Doorman</strong> (open-sourced from YouTube) hands each client a share of a global capacity that clients then enforce themselves, so most requests need no central check at all.</li>
+      <li><strong>GitHub</strong> publishes its limits and returns <code>x-ratelimit-limit</code>, <code>x-ratelimit-remaining</code> and <code>x-ratelimit-reset</code> on every response, so well-behaved clients slow down before they're rejected.</li>
+      <li><strong>AWS</strong> argues for limits per tenant as a fairness tool in multi-tenant services: one noisy customer must not use up shared capacity (Builders' Library).</li>
+    </ul>
+
+    <h3 id="deeper-ops">15.4 Operating limits safely</h3>
+    <ul>
+      <li><strong>Shadow mode first.</strong> A new rule logs what it <em>would</em> reject for a day before it enforces anything.</li>
+      <li><strong>Headers are part of the API.</strong> <code>429</code> comes from RFC 6585; <code>Retry-After</code> from RFC 9110. The IETF <code>RateLimit</code> header draft standardises remaining quota. Clients that see their quota fall slow down gracefully.</li>
+      <li><strong>Retries make overload worse.</strong> Rejected clients that retry at once double the load. Client libraries should honour <code>Retry-After</code> and back off with jitter (random spreading).</li>
+      <li><strong>Watch the hottest shard, not the average.</strong> One popular client can saturate one Redis shard while the cluster looks 10% busy.</li>
+      <li><strong>Limits are product decisions.</strong> Publish them, alert account teams when a paying customer is throttled for long, and offer burst allowances. Silent throttling generates support tickets.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Token bucket / leaky bucket</td><td data-l="Means">Allow bursts up to a cap / smooth traffic into a fixed rate.</td></tr>
+        <tr><td>GCRA</td><td data-l="Means">A token bucket stored as one timestamp per key.</td></tr>
+        <tr><td>Fail open / fail closed</td><td data-l="Means">When the limiter can't decide: let traffic through / block it.</td></tr>
+        <tr><td>Load shedding</td><td data-l="Means">Dropping the least important work when the server itself is overloaded.</td></tr>
+        <tr><td>Backpressure</td><td data-l="Means">A slow part of the system telling faster parts to send less.</td></tr>
+        <tr><td>AIMD</td><td data-l="Means">Additive increase, multiplicative decrease: grow a limit slowly, cut it fast (as TCP does).</td></tr>
+        <tr><td>Little's law</td><td data-l="Means">Items in a system = arrival rate × time each spends there.</td></tr>
+        <tr><td>Hash tag (Redis Cluster)</td><td data-l="Means">The part of a key in <code>{…}</code> that alone picks the shard, so related keys stay together.</td></tr>
+        <tr><td>Jitter</td><td data-l="Means">Random spread added to retry delays so clients don't retry in lockstep.</td></tr>
+        <tr><td>Shadow mode</td><td data-l="Means">Running a new rule that only logs, to see its effect before enforcing it.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://stripe.com/blog/rate-limiters" target="_blank" rel="noopener">Scaling your API with rate limiters</a> (Stripe)</td><td>Four limiters and load shedders in production, with code.</td></tr>
+        <tr><td><a href="https://blog.cloudflare.com/counting-things-a-lot-of-different-things/" target="_blank" rel="noopener">Counting things, a lot of different things</a> (Cloudflare)</td><td>The sliding window counter and its measured accuracy.</td></tr>
+        <tr><td><a href="https://github.com/envoyproxy/ratelimit" target="_blank" rel="noopener">envoyproxy/ratelimit</a> and <a href="https://www.envoyproxy.io/docs/envoy/latest/configuration/http/http_filters/local_rate_limit_filter" target="_blank" rel="noopener">Envoy's local rate limit filter</a></td><td>A real global + local design you can run.</td></tr>
+        <tr><td><a href="https://github.com/youtube/doorman" target="_blank" rel="noopener">Doorman</a> (YouTube)</td><td>Global capacity handed out to cooperating clients.</td></tr>
+        <tr><td><a href="https://github.com/Netflix/concurrency-limits" target="_blank" rel="noopener">concurrency-limits</a> (Netflix)</td><td>Adaptive limits that follow latency instead of fixed numbers.</td></tr>
+        <tr><td><a href="https://brandur.org/rate-limiting" target="_blank" rel="noopener">Rate limiting, cells and GCRA</a> (Brandur Leach) and <a href="https://github.com/brandur/redis-cell" target="_blank" rel="noopener">redis-cell</a></td><td>GCRA explained and implemented as a Redis module.</td></tr>
+        <tr><td><a href="https://aws.amazon.com/builders-library/fairness-in-multi-tenant-systems/" target="_blank" rel="noopener">Fairness in multi-tenant systems</a> (AWS Builders' Library)</td><td>Why per-tenant limits matter, from Amazon's experience.</td></tr>
+        <tr><td><a href="https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api" target="_blank" rel="noopener">Rate limits for the REST API</a> (GitHub)</td><td>A public API's limits and headers, documented for clients.</td></tr>
+        <tr><td><a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/" target="_blank" rel="noopener">RateLimit header fields</a> (IETF draft) and <a href="https://www.rfc-editor.org/rfc/rfc6585" target="_blank" rel="noopener">RFC 6585</a> (429)</td><td>The standard way to tell clients their quota.</td></tr>
+        <tr><td><a href="https://redis.io/docs/latest/operate/oss_and_stack/reference/cluster-spec/" target="_blank" rel="noopener">Redis Cluster specification</a></td><td>Hash slots and hash tags, which decide where each counter lives.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="01-url-shortener.html"><small>Previous design</small>← D01 · URL shortener</a>
       <a class="next" href="03-key-value-store.html"><small>Next design</small>D03 · Distributed key-value store →</a>
@@ -3926,7 +4112,7 @@ return ok and 1 or 0</code></pre>
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-check", {
-    title: "8.1 · Checking a request (version one)", sub: "<b>Blue</b> = request, <b>green</b> = allowed.",
+    title: "9.1 · Checking a request (version one)", sub: "<b>Blue</b> = request, <b>green</b> = allowed.",
     nodes: [{ id: "c", x: 70, y: 70, w: 100, label: "API client" }, { id: "gw", x: 270, y: 70, w: 130, label: "Gateway", sub: "rules cached" }, { id: "r", x: 470, y: 30, w: 120, label: "Redis" }, { id: "api", x: 470, y: 120, w: 120, label: "API services" }],
     edges: [["c", "gw"], ["gw", "r"], ["gw", "api"]], width: 600, height: 160,
     steps: [
@@ -3939,7 +4125,7 @@ return ok and 1 or 0</code></pre>
     ],
   });
   Viz.scene("#sc-race", {
-    title: "9.2 · Why read-then-write lets too much through", sub: "<b>Red</b> = the race; <b>green</b> = the atomic fix.",
+    title: "10.2 · Why read-then-write lets too much through", sub: "<b>Red</b> = the race; <b>green</b> = the atomic fix.",
     nodes: [{ id: "a", x: 80, y: 50, w: 110, label: "Gateway A" }, { id: "b", x: 80, y: 170, w: 110, label: "Gateway B" }, { id: "r", x: 360, y: 110, w: 150, label: "Redis", sub: "count = 99 · limit 100" }],
     edges: [["a", "r"], ["b", "r"]], width: 560, height: 220,
     steps: [

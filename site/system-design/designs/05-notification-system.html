@@ -3528,13 +3528,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3594,11 +3596,13 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Other teams' services (orders, security, marketing) want to tell users things: “your code is 482913”, “your parcel has shipped”, “20% off today”. This system takes those requests and gets each message to the user by push notification, email, SMS or an in-app inbox. The actual sending is done by outside companies (Apple, Google, email and SMS providers). Our job is everything around that: urgent messages first, never twice, never at 3 a.m. against the user's wishes, and huge marketing sends without slowing anything else.</div>
     <p><em>"Design a system that sends notifications to users across channels. Internal services (orders, security, marketing) call it; it decides how and when to reach each user."</em></p>
     <p>The hard parts are not the sending itself, which external providers do, but everything around it: separating urgent from bulk traffic, never sending twice, surviving providers that fail and throttle, respecting each user's preferences and time zone, and pushing a 20-million-person campaign without hurting anything else.</p>
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The key questions sort messages by urgency (a login code vs a sale announcement), find the peak (a 20-million-user campaign in an hour) and decide which mistake is worse: sending twice or not at all. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Which channels?</summary><p class="ans">Push (iOS and Android), email, SMS and an in-app inbox.</p><p class="why">Each channel has its own provider, limits and failure modes, so each gets its own worker pool.</p></details>
       <details><summary>What kinds of messages, and how urgent?</summary><p class="ans">Transactional (login codes, receipts), product (reminders, social activity) and marketing campaigns.</p><p class="why">Priorities must be isolated: a campaign must never delay a login code.</p></details>
@@ -3611,6 +3615,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: send one notification through the right channels, respect what each user has asked for (opt-outs, quiet hours, limits), and send large campaigns, even at 9 a.m. in each user's own time zone, with delivery status. The segment builder and template editor are separate tools.</div>
     <ol>
       <li><strong>A service can send a notification</strong> to a user by type and data; the system picks channels, renders the template and delivers it.</li>
       <li><strong>The system respects each user's preferences</strong>: opt-outs, quiet hours, frequency caps.</li>
@@ -3625,6 +3630,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Login codes reach the provider within 5 seconds whatever else is happening; duplicates are very rare and nothing is lost silently; 100 million a day with campaign bursts; provider outages and rate limits survived; unsubscribes honoured immediately. The grey tags name the concern each promise comes from.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3638,19 +3644,54 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The average rate is small. The sums that matter are the campaign burst (six times the average) and one simple division showing a login code would wait five minutes behind a campaign in a shared queue. That one number drives the main design decision.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Average rate</td><td>100M ÷ 10⁵ s</td><td>~1,000/s: modest</td></tr>
-        <tr><td>Campaign burst</td><td>20M in 3,600 s</td><td>~5,500/s on top <strong>→ so queues absorb bursts, and workers scale on queue depth</strong></td></tr>
-        <tr><td>A login code behind a campaign</td><td>600,000 queued messages ÷ 2,000/s</td><td>5 minutes of waiting <strong>→ so priorities need separate lanes</strong> (try the lab)</td></tr>
-        <tr><td>Status records</td><td>100M a day × ~300 bytes, kept 90 days</td><td>~3 TB <strong>→ so a write-heavy wide-column store, partitioned by user</strong></td></tr>
-        <tr><td>Device tokens</td><td>200M users × ~2 devices</td><td>400M tokens looked up by user: a key-value or relational table</td></tr>
+        <tr><td data-l="Question"><strong>What's the average rate?</strong></td><td data-l="Working"><ol>
+          <li>100 million notifications a day.</li>
+          <li>A day ≈ 86,400 seconds, about 100,000 for quick sums.</li>
+          <li>100,000,000 ÷ 100,000 = <strong>about 1,000 a second</strong>.</li></ol></td>
+          <td data-l="So we">~1,000/s: modest for any queue.</td></tr>
+        <tr><td data-l="Question"><strong>What does a big campaign add?</strong></td><td data-l="Working"><ol>
+          <li>A campaign of 20 million messages sent within one hour.</li>
+          <li>One hour = 3,600 seconds.</li>
+          <li>20,000,000 ÷ 3,600 ≈ <strong>5,500 a second</strong>, on top of the normal 1,000: about 6× the average.</li></ol></td>
+          <td data-l="So we"><strong>→ so queues absorb the burst, and workers scale with queue length.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How long would a login code wait behind a campaign?</strong></td><td data-l="Working"><ol>
+          <li>At 9:00 a campaign puts 600,000 messages in the queue.</li>
+          <li>Workers can send 2,000 messages a second in total.</li>
+          <li>A login code arriving at 9:00 waits for everything ahead of it: 600,000 ÷ 2,000 = 300 seconds = <strong>5 minutes</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so priorities need separate lanes</strong> (section 10.1; try it in the lab).</td></tr>
+        <tr><td data-l="Question"><strong>How much status data do we keep?</strong></td><td data-l="Working"><ol>
+          <li>100 million notifications a day, each with a status record of ~300 bytes (ids, channel, status, times).</li>
+          <li>100,000,000 × 300 bytes = 30 GB a day.</li>
+          <li>Kept for 90 days: 30 GB × 90 = 2,700 GB ≈ <strong>3 TB</strong>.</li></ol></td>
+          <td data-l="So we">~3 TB <strong>→ so a write-heavy store split by user</strong> (section 8).</td></tr>
+        <tr><td data-l="Question"><strong>How many push tokens?</strong></td><td data-l="Working"><ol>
+          <li>200 million users × about 2 devices each = <strong>400 million tokens</strong>.</li>
+          <li>Each is ~200 bytes with its platform and last-seen time: 400 million × 200 bytes = 80 GB.</li></ol></td>
+          <td data-l="So we">~80 GB, looked up by user <strong>→ so an ordinary indexed table</strong> with a cache in front.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> the size of message bodies and the bandwidth to providers. They are small and the providers carry the delivery; our limits are provider quotas, not our network.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A <em>notification</em> is one message to one user. A <em>delivery</em> is that message on one channel (push, email…), with its status. Plus each user's <em>preferences</em>, their <em>devices</em> (push tokens), the <em>templates</em> messages are rendered from, and <em>campaigns</em>. Section 8 turns these into tables.</div>
     <ul>
       <li><strong>Notification</strong>: one message to one user.</li>
       <li><strong>Delivery</strong>: one notification on one channel, with its status.</li>
@@ -3659,14 +3700,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Template</strong>.</li>
       <li><strong>Campaign</strong>: a batch of notifications to a segment.</li>
     </ul>
-    <pre class="schema">notifications  notification_id, user_id, type, priority, data, idempotency_key, created_at
-deliveries     (notification_id, channel) → status (pending | sending | sent | delivered | failed), provider_msg_id
-preferences    user_id → per (channel, type) opted_in, quiet_hours, time_zone, caps
-devices        user_id → [platform, push_token, last_seen]
-campaigns      campaign_id, segment, template, send_at_local, progress (last batch done)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Other services call a REST API to send. The <code>Idempotency-Key</code> header means a caller can safely retry after a timeout: the same key returns the original notification instead of creating a second one. The answer is <code>202 Accepted</code> (“got it, will send”), not “sent”, because sending happens later. The numbered data flow shows the six steps every message goes through.</div>
     <p>REST for internal callers, with the calling service identified by its credentials. An idempotency key lets callers retry safely.</p>
     <pre><code>POST /v1/notifications            Idempotency-Key: order-881-shipped
 { "user_id": 42, "type": "order_shipped", "priority": "transactional",
@@ -3678,18 +3716,108 @@ GET  /v1/notifications/{id}       → {status per channel}
 PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from their session)</code></pre>
     <p><strong>Data flow:</strong> (1) accept and dedupe → (2) check preferences and choose channels → (3) render the template → (4) enqueue per channel and priority → (5) a channel worker calls the provider → (6) status events come back and update the delivery.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Different data has very different shapes and traffic, so it lives in different stores. Preferences, devices, templates and campaigns are modest, relational and read constantly: a normal database with a cache. Notifications and their statuses are a flood of writes (hundreds of millions a day) that are mostly read per user, so they go in a store built for that. Short-lived counters live in Redis.</div>
+    <p><strong>Which stores?</strong> PostgreSQL for preferences, devices, templates and campaigns (small, relational, cached). A wide-column store such as Cassandra for notifications and deliveries (about 2,000 writes a second, read per user, expiring after 90 days). Redis for idempotency keys and frequency caps. Kafka for the queues.</p>
+    <pre><code>-- PostgreSQL ---------------------------------------------------------
+CREATE TABLE user_settings (
+  user_id      BIGINT       PRIMARY KEY,
+  time_zone    VARCHAR(64)  NOT NULL,    -- 'Asia/Kolkata'
+  quiet_start  TIME,                     -- 22:00
+  quiet_end    TIME                      -- 08:00
+);
+CREATE TABLE preferences (
+  user_id    BIGINT       NOT NULL,
+  channel    SMALLINT     NOT NULL,      -- 1 push, 2 email, 3 sms, 4 in-app
+  type       VARCHAR(64)  NOT NULL,      -- 'order_shipped', 'marketing'
+  opted_in   BOOLEAN      NOT NULL,
+  PRIMARY KEY (user_id, channel, type)
+);
+-- append-only proof of consent, kept for audits
+CREATE TABLE consent_log (
+  user_id    BIGINT       NOT NULL,
+  at         TIMESTAMPTZ  NOT NULL,
+  channel    SMALLINT     NOT NULL,
+  type       VARCHAR(64)  NOT NULL,
+  action     SMALLINT     NOT NULL,      -- 1 opt in, 2 opt out
+  source     VARCHAR(64)  NOT NULL,      -- 'settings page', 'email footer'
+  PRIMARY KEY (user_id, at, channel, type)
+);
+CREATE TABLE devices (
+  device_id   BIGINT       PRIMARY KEY,
+  user_id     BIGINT       NOT NULL,
+  platform    SMALLINT     NOT NULL,     -- 1 iOS, 2 Android, 3 web
+  push_token  TEXT         NOT NULL UNIQUE,
+  last_seen   TIMESTAMPTZ  NOT NULL
+);
+CREATE INDEX devices_by_user ON devices (user_id);
+CREATE TABLE templates (
+  template_id VARCHAR(64)  NOT NULL,
+  locale      VARCHAR(16)  NOT NULL,     -- 'en', 'hi-IN'
+  version     INTEGER      NOT NULL,
+  channel     SMALLINT     NOT NULL,
+  subject     TEXT,
+  body        TEXT         NOT NULL,
+  PRIMARY KEY (template_id, locale, version)
+);
+CREATE TABLE campaign_batches (
+  campaign_id BIGINT       NOT NULL,
+  batch_no    INTEGER      NOT NULL,
+  time_zone   VARCHAR(64)  NOT NULL,
+  send_at     TIMESTAMPTZ  NOT NULL,     -- 09:00 in that zone, as an instant
+  status      SMALLINT     NOT NULL,     -- 1 waiting, 2 queued, 3 done
+  PRIMARY KEY (campaign_id, batch_no)
+);
+
+-- Cassandra (CQL) ----------------------------------------------------
+CREATE TABLE notifications_by_user (
+  user_id          bigint,
+  created_at       timeuuid,
+  notification_id  uuid,
+  type text, priority tinyint, data text,
+  PRIMARY KEY ((user_id), created_at)       -- one partition per user, newest first
+) WITH CLUSTERING ORDER BY (created_at DESC) AND default_time_to_live = 7776000;  -- 90 days
+CREATE TABLE deliveries (
+  notification_id  uuid,
+  channel          tinyint,
+  status           tinyint,                 -- pending, sending, sent, delivered, failed
+  provider_msg_id  text,
+  updated_at       timestamp,
+  PRIMARY KEY ((notification_id), channel)
+) WITH default_time_to_live = 7776000;
+
+-- Redis ---------------------------------------------------------------
+idem:{caller}:{idempotency_key} → notification_id      (SET NX, expires in 24 h)
+cap:{user_id}:marketing:2026-W50 → count                (INCR, expires in 8 days)</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/notifications</code></td><td data-l="Query"><code>SET idem:… NX</code>; if it already existed, return the stored id. Otherwise insert into <code>notifications_by_user</code> and one <code>deliveries</code> row per allowed channel</td><td data-l="Uses">Redis key; Cassandra partition per user</td></tr>
+        <tr><td>Preference check (every message)</td><td data-l="Query"><code>SELECT channel, type, opted_in FROM preferences WHERE user_id = ?</code> and <code>user_settings</code>, cached per user</td><td data-l="Uses">Both primary keys; the cache answers most</td></tr>
+        <tr><td>Worker claims a delivery</td><td data-l="Query"><code>UPDATE deliveries SET status = sending WHERE notification_id = ? AND channel = ? IF status = pending</code></td><td data-l="Uses">A conditional write: only one worker wins</td></tr>
+        <tr><td>Push send</td><td data-l="Query"><code>SELECT platform, push_token FROM devices WHERE user_id = ?</code></td><td data-l="Uses"><code>devices_by_user</code></td></tr>
+        <tr><td>Marketing frequency cap</td><td data-l="Query"><code>INCR cap:{user}:marketing:2026-W50</code>; skip the message if the result is above 3</td><td data-l="Uses">One Redis key per user per week</td></tr>
+        <tr><td>In-app inbox</td><td data-l="Query"><code>SELECT … FROM notifications_by_user WHERE user_id = ? LIMIT 50</code></td><td data-l="Uses">One partition, already newest first</td></tr>
+        <tr><td>Unsubscribe</td><td data-l="Query">Update <code>preferences</code>, insert into <code>consent_log</code> (one transaction), publish a change event that clears the cache</td><td data-l="Uses">Primary keys</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> ~300 bytes per delivery × 100 million a day × 90 days ≈ 3 TB in Cassandra, matching section 5; the table expires rows by itself after 90 days.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest pipeline: an API, a database, one queue and one pool of workers that call the providers. Then write down what will break instead of fixing it now. Press play on each animation.</div>
     <p>An API service, a database, one queue, and one worker pool that sends through each provider.</p>
-    <h3 id="v1-send">8.1 Sending one notification</h3>
+    <h3 id="v1-send">9.1 Sending one notification</h3>
     <div id="sc-send"></div>
     <p>The API stores the notification, checks preferences, renders the template for each allowed channel, and enqueues one message per channel. Workers take messages from the queue, call the provider, and record the result.</p>
-    <h3 id="v1-camp">8.2 Sending a campaign</h3>
+    <h3 id="v1-camp">9.2 Sending a campaign</h3>
     <p>The campaign API loops over the segment and calls the same path for each user.</p>
-    <h3 id="v1-status">8.3 Showing status</h3>
+    <h3 id="v1-status">9.3 Showing status</h3>
     <p>Workers write "sent" to the deliveries table; provider webhooks update it to "delivered" or "failed".</p>
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>One queue: a 600,000-message campaign puts every login code five minutes behind it.</li>
         <li>Retries on timeouts send duplicates; a worker crash after sending sends again.</li>
@@ -3701,19 +3829,22 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-priority">9.1 Login codes must not wait behind a campaign <span class="tgt">urgent is fast</span></h3>
+    <h3 id="dd-priority">10.1 Login codes must not wait behind a campaign <span class="tgt">urgent is fast</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> With one shared queue, a campaign of 600,000 messages queued at 9:00 puts every login code behind it, and users can't sign in. The fix is separate lanes, like a bus lane: urgent, normal and bulk messages each get their own queue and workers, and part of each provider's capacity is kept for urgent messages.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
-        <tr><td class="bad">✗ Bad</td><td>One queue for everything</td><td>A 20M-message campaign queued at 9:00 puts every login code behind it: users can't sign in for an hour (try it in section 13).</td></tr>
+        <tr><td class="bad">✗ Bad</td><td>One queue for everything</td><td>A 20M-message campaign queued at 9:00 puts every login code behind it: users can't sign in for an hour (try it in section 14).</td></tr>
         <tr><td class="ok">~ Good</td><td>A priority field in one queue; workers pick the highest first</td><td>Better, but most queues don't reorder cheaply, and campaign floods still compete for workers and provider quota.</td></tr>
         <tr><td class="great">✓ Great</td><td><strong>Separate queues and worker pools per priority</strong> (transactional, standard, bulk), with provider rate limits reserved for transactional traffic</td><td>A bulkhead (Module 24): campaigns can't starve critical messages, and each class scales on its own queue depth.</td></tr>
       </tbody>
     </table>
 
-    <h3 id="dd-once">9.2 Once, from the user's point of view <span class="tgt">once, not lost</span></h3>
+    <h3 id="dd-once">10.2 Once, from the user's point of view <span class="tgt">once, not lost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Duplicates sneak in from retries: a caller retries after a timeout, a queue redelivers, a worker crashes just after sending. Two guards: the idempotency key at the front door, and a record per message per channel that says “sending” before the provider call and “sent” after, so a retry can see it was already done. Perfect “exactly once” to an outside company is impossible, so we choose per type which mistake to prefer.</div>
     <div id="sc-dedupe"></div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3724,7 +3855,8 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
       </tbody>
     </table>
 
-    <h3 id="dd-providers">9.3 Providers fail and throttle <span class="tgt">provider-proof</span></h3>
+    <h3 id="dd-providers">10.3 Providers fail and throttle <span class="tgt">provider-proof</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Outside providers go down and limit how fast you may send. So each provider call has a time limit, retries with growing waits, and a circuit breaker that stops calling a failing provider. SMS and email have a backup provider. Our own rate limiter keeps us under each provider's limit, so a campaign slows down instead of getting our account blocked.</div>
     <ul>
       <li>Each channel worker wraps its provider (APNs for iOS, Firebase Cloud Messaging for Android and web, an email service, an SMS gateway) with timeouts, retries with backoff and jitter, and a circuit breaker.</li>
       <li>Keep a <strong>second provider</strong> for SMS and email, and fail over when the first's breaker opens.</li>
@@ -3732,7 +3864,8 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
       <li>Messages that fail permanently (invalid number, uninstalled app) aren't retried: they update the device or contact record. Expired push tokens are removed.</li>
     </ul>
 
-    <h3 id="dd-prefs">9.4 Preferences, quiet hours and frequency caps <span class="tgt">compliant · once, not lost</span></h3>
+    <h3 id="dd-prefs">10.4 Preferences, quiet hours and frequency caps <span class="tgt">compliant · once, not lost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Before anything is sent, check what the user wants: are they opted out of this type or channel? Is it night where they live? Have they had their three marketing messages this week? This check runs for every message, so preferences are cached, and an unsubscribe clears the cache straight away.</div>
     <p>Before sending, check the user's preferences (cached, since they're read for every message):</p>
     <ul>
       <li><strong>Opt-outs and unsubscribes:</strong> unsubscribing is legally required for marketing email.</li>
@@ -3742,18 +3875,22 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
     </ul>
     <p>When a user unsubscribes, the change event invalidates the cached preferences at once, so the next message respects it.</p>
 
-    <h3 id="dd-campaign">9.5 A campaign to 20 million users <span class="tgt">scale</span></h3>
+    <h3 id="dd-campaign">10.5 A campaign to 20 million users <span class="tgt">scale</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Never send 20 million messages from one request: if it crashes halfway, you don't know who got one. A campaign job reads the audience in pages, makes batches of 1,000, and records which batches are done, so it can resume. For “9 a.m. local time”, each time zone's batches are scheduled separately.</div>
     <p>Don't enqueue 20 million messages in one API call. A campaign job reads the segment in pages, creates <strong>batches</strong> (say 1,000 users each) as jobs on the bulk queue, and records progress, so a crash resumes where it stopped. For "9:00 in each user's time zone", group users by time zone and schedule each group's batches separately (a scheduler like Design D21 does this well). Throttle to the provider quota left over after transactional traffic.</p>
 
-    <h3 id="dd-status">9.6 Tracking delivery <span class="tgt">once, not lost</span></h3>
+    <h3 id="dd-status">10.6 Tracking delivery <span class="tgt">once, not lost</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Providers report back later: accepted, delivered, bounced, opened. These reports are written as events to a log and used to update each delivery's status. Reports like “open rate per campaign” are computed from the event stream, never by querying the live status table.</div>
     <p>Statuses arrive asynchronously: provider responses ("accepted"), delivery receipts and webhooks ("delivered", "bounced"), and opens and clicks from tracking links or the app. Write them as events to a log, and update a per-delivery status record. Analytics (open rates per campaign) comes from the event stream, not from querying the status table. The in-app inbox is a per-user list in a database, read when the app opens, plus a real-time nudge over WebSocket or SSE if the app is open (Module 19).</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A login code and a campaign arriving at the same moment, through everything the deep dives added. Watch the login code overtake the campaign in its own lane.</div>
     <p>A login code and a campaign at the same moment, through the final design.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Traffic grows 10×.</summary><p class="ans">Partition queues by user id (which also keeps per-user order), shard the status store, cache preferences locally on workers with change-event invalidation, and add provider accounts. Watch provider quotas: they often run out before your servers do.</p></details>
       <details><summary>The SMS provider has an outage.</summary><p class="ans">The breaker opens; transactional SMS fails over to the second provider; bulk SMS waits in its queue. For login codes, the product can also offer another channel (email or an authenticator app).</p></details>
@@ -3766,7 +3903,8 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what users notice, how it's detected, and what limits the damage. Notice that provider problems are the most common, because they're outside our control.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3780,7 +3918,8 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Separate lanes per priority (more infrastructure, guaranteed latency for urgent messages).</li>
@@ -3808,18 +3947,18 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
         <table><tbody>
           <tr><td>0–4</td><td>Frame the problem (channels, priorities, duplicates vs losses)</td></tr>
           <tr><td>4–9</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>9–13</td><td>Nouns and contract</td></tr>
+          <tr><td>9–13</td><td>Nouns, API, schema</td></tr>
           <tr><td>13–21</td><td>First working version, parked list</td></tr>
-          <tr><td>21–40</td><td>Deep dives: priorities (9.1), dedup (9.2), providers (9.3), campaigns (9.5)</td></tr>
+          <tr><td>21–40</td><td>Deep dives: priorities (10.1), dedup (10.2), providers (10.3), campaigns (10.5)</td></tr>
           <tr><td>40–45</td><td>Follow-ups and wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 60-minute interview</h4>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem</td></tr>
           <tr><td>5–11</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>11–16</td><td>Nouns and contract</td></tr>
+          <tr><td>11–16</td><td>Nouns, API, schema</td></tr>
           <tr><td>16–25</td><td>First working version</td></tr>
-          <tr><td>25–50</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>25–50</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>50–60</td><td>Follow-ups: grouping, ordering, bad campaigns; wrap-up</td></tr>
         </tbody></table></div>
     </div>
@@ -3842,7 +3981,8 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Queue a 600,000-message campaign in the lab and watch how long login codes wait with one queue versus separate lanes. Then test yourself with the quiz.</div>
     <p>At 9:00 a campaign of 600,000 messages is queued. Login codes keep arriving at 50 a second. Workers can send 2,000 messages a second in total. Compare one shared queue with separate queues.</p>
     <div class="card widget" id="pq">
       <div class="ctl"><label>Queues</label><span class="seg" id="pq-mode"></span></div>
@@ -3881,6 +4021,78 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
         <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/notification-system" target="_blank" rel="noopener">Design a notification system</a> (Hello Interview)</td><td>Another walkthrough.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-semantics">15.1 Delivery guarantees, precisely</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Guarantee</th><th>What it means</th><th>How you get it</th></tr></thead>
+      <tbody>
+        <tr><td><strong>At most once</strong></td><td data-l="Means">Never twice, but may be lost.</td><td data-l="How">Mark as sent before calling the provider; never retry.</td></tr>
+        <tr><td><strong>At least once</strong></td><td data-l="Means">Never lost, but may arrive twice.</td><td data-l="How">Retry until the provider confirms.</td></tr>
+        <tr><td><strong>Effectively once</strong></td><td data-l="Means">At least once, made idempotent at every step we control.</td><td data-l="How">Idempotency keys, delivery records, provider message ids.</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>The transactional outbox.</strong> When an order service writes “order shipped” and must also request a notification, writing both in one database transaction (the event goes into an <em>outbox</em> table that a relay publishes) means neither can happen without the other.</li>
+      <li><strong>The last mile is unknowable.</strong> If the provider call times out, you can't tell whether it sent. That's why each type chooses which way to err.</li>
+    </ul>
+
+    <h3 id="deeper-channels">15.2 How each channel really works</h3>
+    <ul>
+      <li><strong>Push:</strong> Apple's APNs and Google's Firebase Cloud Messaging deliver to a device token. Tokens change and expire: APNs answers <code>410 Unregistered</code> and FCM <code>UNREGISTERED</code> for dead tokens, which must be deleted, or your sends become slower and your error rates meaningless. Both have priority levels, and both may throttle or collapse low-priority messages to save battery.</li>
+      <li><strong>Email deliverability</strong> is its own discipline. Since 2024, Gmail and Yahoo require bulk senders (over 5,000 a day to Gmail) to authenticate with <strong>SPF</strong>, <strong>DKIM</strong> and <strong>DMARC</strong>, support <strong>one-click unsubscribe</strong> (RFC 8058), and keep reported spam below 0.3%. Bounces and complaints must suppress future sends to that address.</li>
+      <li><strong>SMS</strong> is regulated per country: US senders register brands and campaigns (A2P 10DLC); India requires sender IDs and templates registered on the DLT platform; many countries restrict marketing hours. SMS is also the most expensive channel by far, which is why it's often the last resort.</li>
+      <li><strong>In-app</strong> is the only channel you fully control: no provider, no cost per message, and it's where digests and low-priority messages belong.</li>
+    </ul>
+
+    <h3 id="deeper-ranking">15.3 Fewer, better notifications</h3>
+    <p>Every notification spends user attention, and opt-outs are permanent. Large platforms therefore treat sending as a ranking problem:</p>
+    <ul>
+      <li><strong>Global budgets:</strong> a user gets at most N non-urgent notifications a day across all teams, and the most valuable candidates win.</li>
+      <li><strong>Predicted value:</strong> models estimate the chance of a click and the chance of a disable or opt-out, and send only when the first clearly outweighs the second.</li>
+      <li><strong>Channel choice:</strong> the same message may go to push, email or only the inbox depending on what this user responds to.</li>
+      <li><strong>Real examples:</strong> LinkedIn has written about its “Air Traffic Controller”, a central service that decides which notifications each member actually receives; Netflix has described RENO, its Rapid Event Notification system, for fanning out events to devices.</li>
+    </ul>
+
+    <h3 id="deeper-ops">15.4 Operating it</h3>
+    <ul>
+      <li><strong>Progressive campaigns:</strong> send to 1%, check error and complaint rates, then continue. Auto-pause on anomalies.</li>
+      <li><strong>Provider quotas are the real capacity.</strong> Track quota left per provider account in real time; scale accounts before servers.</li>
+      <li><strong>Cost:</strong> push is close to free, email costs a little per thousand, SMS costs per message and varies by country, so routing rules should prefer cheaper channels when they work.</li>
+      <li><strong>Privacy:</strong> message data contains personal information. Keep payloads small (an id plus a template), expire statuses, and never log message bodies.</li>
+      <li><strong>Consent is evidence.</strong> Laws such as CAN-SPAM, the GDPR and the US TCPA (for SMS) can require you to show when and how a user agreed, which is why consent is an append-only log, not a flag.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Bulkhead</td><td data-l="Means">Isolating resources (queues, workers) so one workload can't starve another.</td></tr>
+        <tr><td>Transactional outbox</td><td data-l="Means">Writing an event to a table in the same transaction as the business change, then publishing it.</td></tr>
+        <tr><td>SPF / DKIM / DMARC</td><td data-l="Means">DNS records and signatures that prove an email really comes from your domain, and say what to do if it doesn't.</td></tr>
+        <tr><td>Suppression list</td><td data-l="Means">Addresses and numbers you must never send to again (bounced, complained, unsubscribed).</td></tr>
+        <tr><td>Deliverability</td><td data-l="Means">The share of email that lands in the inbox rather than spam.</td></tr>
+        <tr><td>Collapse key</td><td data-l="Means">A push setting that replaces an older undelivered notification with a newer one.</td></tr>
+        <tr><td>A2P 10DLC / DLT</td><td data-l="Means">US and Indian registration schemes for business SMS.</td></tr>
+        <tr><td>Notification fatigue</td><td data-l="Means">Users ignoring or disabling notifications because there are too many.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://developer.apple.com/documentation/usernotifications/handling-notification-responses-from-apns" target="_blank" rel="noopener">Handling notification responses from APNs</a> (Apple)</td><td>Every APNs error, including dead tokens.</td></tr>
+        <tr><td><a href="https://firebase.google.com/docs/cloud-messaging/manage-tokens" target="_blank" rel="noopener">Best practices for FCM registration token management</a> (Google)</td><td>Keeping push tokens fresh.</td></tr>
+        <tr><td><a href="https://support.google.com/a/answer/81126" target="_blank" rel="noopener">Email sender guidelines</a> (Gmail) and <a href="https://senders.yahooinc.com/best-practices/" target="_blank" rel="noopener">Sender best practices</a> (Yahoo)</td><td>The 2024 rules for bulk email.</td></tr>
+        <tr><td><a href="https://www.rfc-editor.org/rfc/rfc8058" target="_blank" rel="noopener">RFC 8058: one-click unsubscribe</a> and <a href="https://www.rfc-editor.org/rfc/rfc7489" target="_blank" rel="noopener">RFC 7489: DMARC</a></td><td>The standards behind those rules.</td></tr>
+        <tr><td><a href="https://www.twilio.com/docs/messaging/compliance/a2p-10dlc" target="_blank" rel="noopener">A2P 10DLC</a> (Twilio)</td><td>What registering business SMS involves.</td></tr>
+        <tr><td><a href="https://microservices.io/patterns/data/transactional-outbox.html" target="_blank" rel="noopener">Transactional outbox</a> (microservices.io)</td><td>Publishing events reliably from a database transaction.</td></tr>
+        <tr><td><a href="https://www.hellointerview.com/learn/system-design/problem-breakdowns/notification-system" target="_blank" rel="noopener">Design a notification system</a> (Hello Interview)</td><td>Another interview walkthrough.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="04-distributed-cache.html"><small>Previous design</small>← D04 · Distributed cache</a>
       <a class="next" href="06-news-feed.html"><small>Next design</small>D06 · News feed →</a>
@@ -3900,7 +4112,7 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-send", {
-    title: "8.1 · POST /v1/notifications (version one)", sub: "<b>Blue</b> = request, <b>teal</b> = queued, <b>green</b> = sent.",
+    title: "9.1 · POST /v1/notifications (version one)", sub: "<b>Blue</b> = request, <b>teal</b> = queued, <b>green</b> = sent.",
     nodes: [{ id: "s", x: 70, y: 70, w: 110, label: "Orders service" }, { id: "api", x: 260, y: 70, w: 130, label: "Notify API", sub: "prefs + template" }, { id: "q", x: 450, y: 70, w: 110, label: "Queue" }, { id: "w", x: 450, y: 170, w: 110, label: "Workers" }, { id: "p", x: 640, y: 170, w: 110, label: "APNs / FCM" }],
     edges: [["s", "api"], ["api", "q"], ["q", "w"], ["w", "p"]], width: 720, height: 220,
     steps: [
@@ -3913,7 +4125,7 @@ PUT  /v1/users/{id}/preferences   (from the user's own settings page; user from 
     ],
   });
   Viz.scene("#sc-dedupe", {
-    title: "9.2 · A worker crashes after sending", sub: "<b>Red</b> = crash, <b>green</b> = the retry skips.",
+    title: "10.2 · A worker crashes after sending", sub: "<b>Red</b> = crash, <b>green</b> = the retry skips.",
     nodes: [{ id: "q", x: 80, y: 90, w: 110, label: "Queue" }, { id: "w1", x: 280, y: 40, w: 120, label: "Worker 1" }, { id: "w2", x: 280, y: 150, w: 120, label: "Worker 2" }, { id: "d", x: 480, y: 90, w: 140, label: "Delivery records" }, { id: "p", x: 660, y: 40, w: 100, label: "Email provider" }],
     edges: [["q", "w1"], ["q", "w2"], ["w1", "d"], ["w2", "d"], ["w1", "p"]], width: 720, height: 200,
     steps: [
