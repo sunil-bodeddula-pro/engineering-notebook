@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
     svg.fs .stock { fill: none; stroke: var(--accent); stroke-width: 2.4; }
   svg.fs .waitA { fill: var(--red); opacity: .2; }
   svg.fs .waitL { fill: none; stroke: var(--red); stroke-width: 1.5; }
@@ -3536,13 +3537,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3598,6 +3601,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A flash sale: 10,000 pairs of limited sneakers at a special price, going on sale at exactly 12:00, and 200,000 people clicking “buy” in the first two seconds. The checkout must never sell more pairs than exist, must tell everyone quickly whether they got one, and must not take down the rest of the shop. It's a cousin of ticket booking (D15), but with one shared stock count instead of named seats, and an even sharper spike.</div>
     <p><em>"An online shop runs flash sales: a limited quantity of a product at a special price, starting at a set time. Design the checkout so it works when far more people show up than there is stock."</em></p>
     <p>Design D15 (ticket booking) covered races on individual seats and a waiting room. A flash sale differs in three ways:</p>
     <ul>
@@ -3608,6 +3612,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how much stock and how many buyers, sizes, a limit per person, time to pay, whether overselling is ever allowed, what “fair” means, and what else the shop is doing at the time. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How much stock, and how many buyers?</summary><p class="ans">About 10,000 units; up to 200,000 buyers in the first two seconds, plus bots.</p><p class="why">The crowd is 20× the stock, so most people will be told "sold out". Telling them quickly and cheaply is half the design.</p></details>
       <details><summary>Is it one product, or several sizes and colours?</summary><p class="ans">One product in a few sizes (say 8), each with its own stock.</p><p class="why">Each size is its own counter; the hottest size decides contention.</p></details>
@@ -3620,6 +3625,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: try to secure one pair when the sale opens and find out quickly; pay within a time limit to confirm the order; and see the sale's state (countdown, open, your place in line, sold out). Raffles, changing prices and shipping are out of scope.</div>
     <ol>
       <li><strong>A buyer can try to secure one unit</strong> when the sale opens, and is told quickly whether they got one.</li>
       <li><strong>A buyer who secured a unit can pay</strong> within the hold time; then the order is confirmed.</li>
@@ -3635,6 +3641,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Never sell more than the stock; every buyer gets an answer within 2 seconds; every pair ends up sold, with abandoned ones going to the next person; one per person and no advantage for bots; and the rest of the shop keeps working normally. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3648,19 +3655,48 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show a crowd 20 times bigger than the stock, hundreds of thousands of requests a second, and a database row that can only change about a thousand times a second. Only 10,000 requests can succeed, so the other 190,000 must get a fast, cheap “sold out” that never reaches the database.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Peak arrivals</td><td>200,000 buyers in 2 s, each retrying a few times</td><td>~100,000–300,000 requests a second for one product <strong>→ so most must be answered at the edge, without reaching our servers</strong></td></tr>
-        <tr><td>Hot row</td><td>A database row update under a row lock takes ~1–2 ms, one at a time</td><td>A single stock row tops out around 500–1,000 changes a second <strong>→ so one row can't be the counter</strong></td></tr>
-        <tr><td>Actual winners</td><td>10,000 units</td><td>Only 10,000 reservations need a database transaction <strong>→ so admit work at the rate of real winners, and answer the other 190,000 with a cached "sold out"</strong></td></tr>
-        <tr><td>Payments</td><td>10,000 payments over ~10 minutes</td><td>~20 a second: easy for the payment provider, if we don't send them all in the first second</td></tr>
+        <tr><td data-l="Question"><strong>How many requests at 12:00?</strong></td><td data-l="Working"><ol>
+          <li>200,000 buyers arrive in the first 2 seconds.</li>
+          <li>Each clicks or retries a few times: 200,000 × 1–3 ÷ 2 s.</li>
+          <li>≈ <strong>100,000–300,000 requests a second</strong>, all for one product.</li></ol></td>
+          <td data-l="So we"><strong>→ so most must be answered at the edge</strong>, without reaching our servers.</td></tr>
+        <tr><td data-l="Question"><strong>How fast can one database row change?</strong></td><td data-l="Working"><ol>
+          <li>Updating a row under a lock takes ~1–2 ms, and only one update can hold the lock at a time.</li>
+          <li>1,000 ms ÷ 1–2 ms = <strong>500–1,000 changes a second</strong>, at best.</li></ol></td>
+          <td data-l="So we"><strong>→ so one row can't be the counter</strong> for a crowd this size.</td></tr>
+        <tr><td data-l="Question"><strong>How many requests actually need the database?</strong></td><td data-l="Working"><ol>
+          <li>There are only 10,000 pairs.</li>
+          <li>So only <strong>10,000 holds</strong> can ever succeed.</li>
+          <li>The other 190,000 buyers need only one answer: “sold out” (or “you're in line”).</li></ol></td>
+          <td data-l="So we"><strong>→ so admit work at the rate of real winners</strong>, and serve “sold out” from a cache.</td></tr>
+        <tr><td data-l="Question"><strong>How many payments a second?</strong></td><td data-l="Working"><ol>
+          <li>10,000 payments, spread across the 10-minute hold window.</li>
+          <li>10,000 ÷ 600 seconds ≈ <strong>20 a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so payment is easy</strong>, as long as we don't send them all in the first second.</td></tr>
       </tbody>
     </table>
-    <p>Skip product-page traffic numbers: the page is static and served by the CDN. Saying so is enough.</p>
+    <p><strong>What we skip, and why:</strong> product-page traffic. The page is static and served by the CDN; saying so is enough.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: the <em>sale</em>, the <em>stock</em> per size, a <em>hold</em> (one pair reserved for one buyer for 10 minutes), the <em>order</em>, the <em>payment</em> and a <em>waitlist entry</em>. Section 8 turns them into tables.</div>
     <ul>
       <li><strong>Sale</strong>: product, start time, per-customer limit, status.</li>
       <li><strong>Stock</strong>: what's left, per size.</li>
@@ -3669,14 +3705,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Payment</strong>.</li>
       <li><strong>Waitlist entry</strong>.</li>
     </ul>
-    <pre class="schema">sales     sale_id, sku, starts_at, limit_per_user, status (scheduled | open | sold_out | closed)
-units     sale_id, size, unit_no, status (free | held | sold), hold_id         (one row per unit, see 9.1)
-holds     hold_id, sale_id, user_id, unit, expires_at, status (active | paid | expired)
-          UNIQUE (sale_id, user_id)                                          (one per customer, enforced by the database)
-orders    order_id, hold_id, user_id, amount, payment_id, status</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Buying is two small steps: first “hold one pair in size 42” (which needs a pass from the waiting room), then “pay for this hold”. Each carries an idempotency key, so a retry doesn't buy twice. The sale's status is cached for a second and includes the server's clock, so a phone with a fast clock can't start early.</div>
     <p>REST, with the user from the session token. The "buy" call is deliberately small: it only secures a hold; payment is a separate call.</p>
     <pre><code>GET  /v1/sales/{sale_id}               → {status, starts_at, server_time, sizes: [{size, available: true|false}]}   (cached at the CDN for 1 s)
 POST /v1/sales/{sale_id}/holds         {size}   Idempotency-Key: …     (needs an admission token from the waiting room)
@@ -3686,11 +3719,73 @@ DELETE /v1/holds/{hold_id}             → release early
 POST /v1/sales/{sale_id}/waitlist      {size}   → join the queue for released units</code></pre>
     <p><code>server_time</code> lets the countdown use the server's clock, not the phone's, so nobody's button unlocks early. "Available" is a yes/no flag, not an exact count, which keeps the response cacheable.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The orders database holds one row per physical unit, so thousands of buyers can each claim a different row at the same time instead of queueing for one counter. A unique rule allows one hold per buyer. Sold-out flags and the waiting room live at the edge and in memory.</div>
+    <p><strong>Which stores?</strong> A relational database (MySQL or PostgreSQL) dedicated to the sale, holding one row per unit. The CDN for the page, the sale status and the waiting room. Redis for the waitlist queue. The everyday shop's databases are not touched until a hold is paid.</p>
+    <pre><code>CREATE TABLE sales (
+  sale_id         BIGINT      PRIMARY KEY,
+  sku             VARCHAR(32) NOT NULL,
+  starts_at       TIMESTAMPTZ NOT NULL,
+  limit_per_user  SMALLINT    NOT NULL,   -- 1
+  hold_seconds    INTEGER     NOT NULL,   -- 600
+  status          SMALLINT    NOT NULL    -- 1 scheduled, 2 open, 3 sold_out, 4 closed
+);
+
+CREATE TABLE units (                      -- one row per physical pair
+  sale_id   BIGINT      NOT NULL,
+  size      VARCHAR(8)  NOT NULL,
+  unit_no   INTEGER     NOT NULL,         -- 1 … 1,250 for size 42
+  status    SMALLINT    NOT NULL,         -- 1 free, 2 held, 3 sold
+  hold_id   BIGINT,
+  held_until TIMESTAMPTZ,
+  PRIMARY KEY (sale_id, size, unit_no)
+);
+CREATE INDEX units_free ON units (sale_id, size) WHERE status = 1;
+
+CREATE TABLE holds (
+  hold_id     BIGINT      PRIMARY KEY,
+  sale_id     BIGINT      NOT NULL,
+  user_id     BIGINT      NOT NULL,
+  size        VARCHAR(8)  NOT NULL,
+  unit_no     INTEGER     NOT NULL,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  status      SMALLINT    NOT NULL,       -- 1 active, 2 paid, 3 expired, 4 released
+  UNIQUE (sale_id, user_id)               -- one per customer, always
+);
+
+CREATE TABLE orders (
+  order_id      BIGINT      PRIMARY KEY,
+  hold_id       BIGINT      NOT NULL UNIQUE,   -- one order per hold
+  user_id       BIGINT      NOT NULL,
+  amount_minor  BIGINT      NOT NULL,
+  currency      CHAR(3)     NOT NULL,
+  payment_id    TEXT,
+  status        SMALLINT    NOT NULL       -- 1 pending, 2 confirmed, 3 refunded
+);</code></pre>
+    <pre><code>-- edge and memory
+CDN    /v1/sales/{id}          cached 1 s: {status, server_time, sizes: [{size, available}]}
+CDN    waiting room            random order for pre-12:00 arrivals; signed admission tokens
+Redis  waitlist:{sale}:{size}  list of user_ids for released units</code></pre>
+    <h3 id="schema-queries">Every request, checked against the schema</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>Query</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/sales/{id}/holds</code></td><td data-l="Query">Verify the admission token; one transaction: <code>SELECT unit_no FROM units WHERE sale_id = ? AND size = ? AND (status = 1 OR (status = 2 AND held_until &lt; now())) LIMIT 1 FOR UPDATE SKIP LOCKED</code>; <code>INSERT INTO holds</code>; <code>UPDATE units SET status = 2, hold_id = ?, held_until = ?</code></td><td data-l="Uses"><code>units_free</code>; <code>SKIP LOCKED</code> lets buyers take different rows in parallel; <code>UNIQUE (sale_id, user_id)</code> stops a second hold</td></tr>
+        <tr><td>No row found</td><td data-l="Query">Set the size's sold-out flag; purge the status from the CDN; reply 409 with the waitlist offer</td><td data-l="Uses">From now on, the CDN answers</td></tr>
+        <tr><td><code>POST /v1/holds/{id}/pay</code></td><td data-l="Query">Charge with idempotency key <code>hold:{id}</code>; one transaction: <code>UPDATE holds SET status = 2 WHERE hold_id = ? AND status = 1 AND expires_at &gt; now()</code>, <code>UPDATE units SET status = 3</code>, <code>INSERT INTO orders</code> and an outbox event</td><td data-l="Uses">If the hold update touches 0 rows, it expired: refund</td></tr>
+        <tr><td>Sweeper / waitlist</td><td data-l="Query">Expired holds → <code>status = 3</code>, unit free → pop <code>waitlist:{sale}:{size}</code> and create a short hold for that user</td><td data-l="Uses">Every few seconds; correctness doesn't depend on it</td></tr>
+        <tr><td>Reconciliation</td><td data-l="Query"><code>count(units status 3) = count(orders status 2) = captures</code> at the payment provider</td><td data-l="Uses">After the sale</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 10,000 unit rows is under 1 MB: the whole sale fits in the database's memory, so the limit is lock contention, which one-row-per-unit removes.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: one database row per size holding the count left; buying subtracts one if it's above zero. It's correct. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>One app tier, one relational database, the payment provider, and a CDN for the product page.</p>
 
-    <h3 id="v1-hold">8.1 Securing a unit</h3>
+    <h3 id="v1-hold">9.1 Securing a unit</h3>
     <div id="sc-hold"></div>
     <p>One transaction: decrement the size's stock row only if it's above zero, and insert the hold. The unique key on <code>(sale_id, user_id)</code> enforces "one per customer" even if someone sends ten requests at once.</p>
     <pre><code>BEGIN;
@@ -3698,15 +3793,15 @@ UPDATE stock SET available = available - 1 WHERE sale_id = $1 AND size = $2 AND 
 INSERT INTO holds (hold_id, sale_id, user_id, size, expires_at) VALUES (…, now() + interval '10 minutes');
 COMMIT;</code></pre>
 
-    <h3 id="v1-pay">8.2 Paying</h3>
+    <h3 id="v1-pay">9.2 Paying</h3>
     <div id="sc-pay"></div>
     <p>The buyer pays through the payment provider with an idempotency key (Design D16). On success, one transaction marks the hold paid and creates the order. A sweeper job returns expired holds to stock every few seconds.</p>
 
-    <h3 id="v1-state">8.3 Showing the sale's state</h3>
+    <h3 id="v1-state">9.3 Showing the sale's state</h3>
     <p>The product page is static HTML on the CDN. A small status endpoint (open, sold out per size) is cached for one second, so 200,000 people polling it cost the origin about one request a second.</p>
 
     <div class="parked">
-      <h4>Parked for later (section 9 fixes each)</h4>
+      <h4>Parked for later (section 10 fixes each)</h4>
       <ol>
         <li>Every buy request queues on one row lock; most time out before reaching it.</li>
         <li>200,000 requests hit the app servers at once, mostly for people who can't win.</li>
@@ -3718,9 +3813,11 @@ COMMIT;</code></pre>
     </div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-counter">9.1 The hot stock counter <span class="tgt">never oversell · fast answer</span></h3>
+    <h3 id="dd-counter">10.1 The hot stock counter <span class="tgt">never oversell · fast answer</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One row holding “stock left” is correct but every buyer waits in line for the same lock, a few hundred a second. Instead, keep one row per pair and let each buyer grab <em>any</em> free row, skipping rows others have locked, so thousands succeed in parallel. The moment a size sells out, a “sold out” flag goes to the CDN, and everyone else is answered without touching the database.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3731,7 +3828,8 @@ COMMIT;</code></pre>
     </table>
     <p>Whichever counter you choose, publish a <strong>sold-out flag</strong> per size the moment stock hits zero, and cache it at the edge. From then on, every other buyer gets "sold out" from the CDN in milliseconds, without touching the counter. Splitting stock into several sub-counters (say 10 buckets of 1,000) is another way to spread the load; the catch is a bucket that empties early while others still have stock, so a miss must try another bucket.</p>
 
-    <h3 id="dd-hold">9.2 Reserve first, pay second <span class="tgt">never oversell · sell it all</span></h3>
+    <h3 id="dd-hold">10.2 Reserve first, pay second <span class="tgt">never oversell · sell it all</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Take the pair <em>before</em> taking payment; otherwise thousands pay for pairs that don't exist and must be refunded. A hold lasts 10 minutes and counts as free once it expires. Released pairs go straight to the next person on the waitlist, who gets their own short hold, so nothing stays unsold.</div>
     <div id="sc-expire"></div>
     <ul>
       <li><strong>Order matters:</strong> take the unit <em>before</em> payment. If payment comes first, everyone who saw "available" in the first seconds pays, and thousands of payments must then be refunded. The lab shows the size of that mistake.</li>
@@ -3740,7 +3838,8 @@ COMMIT;</code></pre>
       <li><strong>Payments are idempotent:</strong> the hold id is the idempotency key's root, so a retried payment never charges twice (Design D16).</li>
     </ul>
 
-    <h3 id="dd-edge">9.3 Absorbing the crowd at the edge <span class="tgt">fast answer · isolated</span></h3>
+    <h3 id="dd-edge">10.3 Absorbing the crowd at the edge <span class="tgt">fast answer · isolated</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Autoscaling takes minutes; the spike lasts seconds. A <em>waiting room</em> served from the CDN holds everyone, puts people who arrived before 12:00 in random order, and lets them in at the rate the system can handle, each with a short-lived signed pass. When stock runs out, everyone still waiting is told at once.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3751,7 +3850,8 @@ COMMIT;</code></pre>
     </table>
     <p>Also prepare for 12:00: pre-warm caches and connection pools, pre-scale the hold service, and make the static page and assets cacheable so the moment the button unlocks costs the origin nothing. The countdown uses <code>server_time</code>, so a phone with a fast clock can't jump the queue.</p>
 
-    <h3 id="dd-bots">9.4 Bots and fairness <span class="tgt">fair</span></h3>
+    <h3 id="dd-bots">10.4 Bots and fairness <span class="tgt">fair</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One per person is enforced by the database itself. Accounts must be older than the sale's announcement or verified. Bot checks happen while people wait, not at the moment of buying. Random order means speed alone doesn't win, and passes are tied to one session so they can't be shared.</div>
     <ul>
       <li><strong>One per customer, enforced by the database:</strong> the unique key on <code>(sale_id, user_id)</code> holds no matter how many requests or tabs a person opens.</li>
       <li><strong>Make accounts expensive:</strong> require accounts created before the sale was announced, verified payment methods or phone numbers, and a purchase history for very hot drops.</li>
@@ -3761,7 +3861,8 @@ COMMIT;</code></pre>
       <li><strong>Post-sale checks:</strong> cancel orders that share shipping addresses or cards across many accounts before they ship.</li>
     </ul>
 
-    <h3 id="dd-bulkhead">9.5 Keeping the rest of the shop alive <span class="tgt">isolated</span></h3>
+    <h3 id="dd-bulkhead">10.5 Keeping the rest of the shop alive <span class="tgt">isolated</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Like the watertight compartments of a ship (<em>bulkheads</em>), the sale gets its own servers, database connections and queues, so its rush can't sink the everyday shop. Expensive page extras are switched off, payment calls are paced, and one switch can pause the whole sale.</div>
     <ul>
       <li><strong>Bulkheads:</strong> the sale runs on its own hold service, its own database (or at least its own connection pool) and its own queues, so its load can't starve everyday checkout (Module 24).</li>
       <li><strong>Turn things off:</strong> during the sale, disable expensive extras on the product page (recommendations, live review counts) with feature flags.</li>
@@ -3769,15 +3870,18 @@ COMMIT;</code></pre>
       <li><strong>Kill switch:</strong> a single flag pauses the sale (for a price mistake or an attack) and shows a holding page from the CDN.</li>
     </ul>
 
-    <h3 id="dd-after">9.6 Orders and payments after the rush <span class="tgt">sell it all · never oversell</span></h3>
+    <h3 id="dd-after">10.6 Orders and payments after the rush <span class="tgt">sell it all · never oversell</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> After the rush, each paid hold becomes an ordinary order: the confirmation and an event are saved together, then emails, warehouse and invoices follow, each safe to retry. A final check confirms pairs sold = paid orders = payments captured.</div>
     <p>Once a hold is paid, the rest is ordinary order processing, but there is a lot of it in a short time. The payment confirmation writes the order and an outbox event in one transaction (Module 22). Workers take it from there: confirmation email, warehouse allocation, invoicing. Each step is idempotent and retryable. A reconciliation job after the sale checks that units sold = paid orders = payment provider captures, and refunds anything that doesn't match.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One buyer, from the countdown to a confirmed order, through every part.</div>
     <p>One buyer, from the countdown to a confirmed order, through every part.</p>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Ten times the buyers: 2M in the first minute.</summary><p class="ans">The edge absorbs it: the queue page and the sold-out flag are CDN responses, and admission stays at the rate of the hold service. The only thing that grows is the waiting room's own capacity (a managed edge product or our edge layer) and the number of "sold out" answers, which are cached. The hold path does the same 10,000 transactions either way.</p></details>
       <details><summary>Stock sits in three warehouses.</summary><p class="ans">Keep unit rows per (sale, size, location). The claim picks a location by rule (nearest to the buyer, or most stock) and falls back to others with the same <code>SKIP LOCKED</code> query. Shopify's article describes the move to multi-location reservations for this reason.</p></details>
@@ -3792,7 +3896,8 @@ COMMIT;</code></pre>
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what buyers see, how it's detected, and what limits the damage. The rule that never bends: whatever fails, no pair is sold twice.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3806,7 +3911,8 @@ COMMIT;</code></pre>
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>A waiting room (slower for some, fair for all) instead of a free-for-all.</li>
@@ -3837,18 +3943,18 @@ COMMIT;</code></pre>
         <table><tbody>
           <tr><td>0–5</td><td>Frame the problem: stock vs crowd, limits, hold time</td></tr>
           <tr><td>5–10</td><td>Must do, how well, the hot-row number</td></tr>
-          <tr><td>10–15</td><td>Nouns and contract (hold, then pay)</td></tr>
-          <tr><td>15–27</td><td>First working version 8.1–8.3, parked list</td></tr>
-          <tr><td>27–50</td><td>Deep dives: the counter (9.1), reserve and expiry (9.2), the edge (9.3)</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema (hold, then pay)</td></tr>
+          <tr><td>15–27</td><td>First working version 9.1–9.3, parked list</td></tr>
+          <tr><td>27–50</td><td>Deep dives: the counter (10.1), reserve and expiry (10.2), the edge (10.3)</td></tr>
           <tr><td>50–60</td><td>Bots or bulkheads, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame the problem, including fairness and the rest of the shop</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–37</td><td>First working version</td></tr>
-          <tr><td>37–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>37–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: 10×, failover mid-sale, testing</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10× plan</td></tr>
         </tbody></table></div>
@@ -3873,7 +3979,8 @@ COMMIT;</code></pre>
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, send the 12:00 crowd at one stock row, then at one row per unit, and compare how many buyers give up while pairs are still left. Then test yourself with the quiz.</div>
     <p><strong>Sale simulator.</strong> 10,000 units; 200,000 buyers arrive in the first two seconds. Payments take 3–8 s and 15% are abandoned. Buyers who wait more than 5 s for an answer give up. Once a size sells out, a cached flag answers everyone else instantly, and abandoned units go to the waitlist.</p>
     <div class="card widget" id="fs">
       <div class="ctl"><label>Stock counter</label><span class="seg" id="fs-c"></span></div>
@@ -3914,6 +4021,72 @@ COMMIT;</code></pre>
         <tr><td><a href="https://redis.io/docs/latest/develop/programmability/eval-intro/" target="_blank" rel="noopener">Scripting with Lua</a> (Redis docs)</td><td>Atomic check-and-decrement in one script.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-inventory">15.1 Counting stock under contention: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Approach</th><th>How it works</th><th>Strengths</th><th>Weaknesses</th></tr></thead>
+      <tbody>
+        <tr><td><strong>One counter row</strong></td><td data-l="How"><code>UPDATE … SET n = n − 1 WHERE n &gt; 0</code>.</td><td data-l="Strengths">Simple and exactly right.</td><td data-l="Weaknesses">Hundreds of changes a second.</td></tr>
+        <tr><td><strong>One row per unit + SKIP LOCKED</strong><br><small>Seen at: Shopify</small></td><td data-l="How">Each buyer claims any free unit row.</td><td data-l="Strengths">Parallel; stock and holds in one transaction.</td><td data-l="Weaknesses">Rows to create per unit; capped for huge stock.</td></tr>
+        <tr><td><strong>Sharded counters</strong></td><td data-l="How">Split stock into N sub-counters; pick one at random.</td><td data-l="Strengths">N× throughput.</td><td data-l="Weaknesses">Empty buckets while others have stock: retry elsewhere.</td></tr>
+        <tr><td><strong>Redis atomic script</strong></td><td data-l="How">Check the user limit and decrement in one Lua script.</td><td data-l="Strengths">Tens of thousands a second on one key.</td><td data-l="Weaknesses">Outside the orders database: needs reconciliation for crashes.</td></tr>
+        <tr><td><strong>Token bucket of permits</strong></td><td data-l="How">Pre-issue 10,000 tokens; a buyer must take one to proceed.</td><td data-l="Strengths">Turns the counter into a queue pop.</td><td data-l="Weaknesses">Same reconciliation needs.</td></tr>
+        <tr><td><strong>Single-writer queue</strong></td><td data-l="How">All buy requests go into one partition; one consumer decides in order.</td><td data-l="Strengths">No contention; strict order.</td><td data-l="Weaknesses">The answer becomes asynchronous; the consumer must be fast.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-scale">15.2 What the biggest sales look like</h3>
+    <ul>
+      <li><strong>Alibaba's Double 11 (2019)</strong> reported a peak of 544,000 orders a second. Its engineering includes Sentinel, an open-source flow-control library for rate limiting, circuit breaking and protecting hot parameters.</li>
+      <li><strong>Shopify's flash sales</strong> led it to throttle checkout at the load balancer with a leaky bucket, a cached queue page and signed cookies, and later to move inventory reservations from Redis back into MySQL with unit rows.</li>
+      <li><strong>Draws instead of races:</strong> sneaker brands such as Nike's SNKRS app use timed draws for hyped releases: everyone who enters in the window has the same chance, which removes the incentive to be fastest.</li>
+    </ul>
+
+    <h3 id="deeper-fairness">15.3 Fairness and bots</h3>
+    <ul>
+      <li><strong>Racing vs drawing:</strong> a race rewards the fastest network and the best bot; a random draw among entrants rewards being present. The waiting room's random order is a middle ground.</li>
+      <li><strong>Scalper tools</strong> use many accounts, residential proxies and automated checkout. Defences combine account age, payment and address checks, device fingerprints and post-sale cancellation of linked orders.</li>
+      <li><strong>Proof of work or challenges</strong> raise the cost per attempt; they're weak against well-funded bots but cheap to add in the waiting room.</li>
+    </ul>
+
+    <h3 id="deeper-resilience">15.4 Resilience patterns used here</h3>
+    <ul>
+      <li><strong>Load shedding:</strong> answering “sold out” or “in line” cheaply is shedding work on purpose.</li>
+      <li><strong>Bulkheads:</strong> separate pools so one workload can't exhaust another's resources.</li>
+      <li><strong>Feature flags and kill switches</strong> to turn off expensive extras and pause the sale.</li>
+      <li><strong>Pre-warming:</strong> caches, connection pools and autoscaled capacity in place before the spike; Shopify and others run game days rehearsing their busiest weekend.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Hot row / hot key</td><td data-l="Means">One piece of data that many requests fight over.</td></tr>
+        <tr><td>Overselling</td><td data-l="Means">Selling more units than exist.</td></tr>
+        <tr><td>Reservation / hold</td><td data-l="Means">Setting stock aside for a buyer for a limited time.</td></tr>
+        <tr><td>SKIP LOCKED</td><td data-l="Means">Taking a row nobody else has locked, without waiting.</td></tr>
+        <tr><td>Admission control</td><td data-l="Means">Letting work in only as fast as it can be served.</td></tr>
+        <tr><td>Bulkhead</td><td data-l="Means">Isolating resources so a failure can't spread.</td></tr>
+        <tr><td>Draw / raffle</td><td data-l="Means">Choosing buyers at random from entrants instead of by speed.</td></tr>
+        <tr><td>Clock skew</td><td data-l="Means">Different devices disagreeing about the current time.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://shopify.engineering/scaling-inventory-reservations" target="_blank" rel="noopener">We replaced Redis with MySQL for inventory reservations</a> (Shopify)</td><td>Unit rows and SKIP LOCKED at Black Friday scale.</td></tr>
+        <tr><td><a href="https://shopify.engineering/surviving-flashes-of-high-write-traffic-using-scriptable-load-balancers-part-i" target="_blank" rel="noopener">Surviving flashes of high-write traffic</a> (Shopify)</td><td>Throttling and queue pages at the load balancer.</td></tr>
+        <tr><td><a href="https://www.alibabacloud.com/blog/the-technology-behind-alibabas-double-11-shopping-festival_595581" target="_blank" rel="noopener">The technology behind Alibaba's Double 11</a> (Alibaba Cloud) and <a href="https://github.com/alibaba/Sentinel" target="_blank" rel="noopener">Sentinel</a></td><td>The world's largest sale and its flow control.</td></tr>
+        <tr><td><a href="https://www.postgresql.org/docs/current/sql-select.html" target="_blank" rel="noopener">The locking clause</a> (PostgreSQL)</td><td><code>FOR UPDATE SKIP LOCKED</code> in detail.</td></tr>
+        <tr><td><a href="https://redis.io/docs/latest/develop/programmability/eval-intro/" target="_blank" rel="noopener">Scripting with Lua</a> (Redis)</td><td>Atomic check-and-decrement.</td></tr>
+        <tr><td><a href="https://www.nike.com/help/a/how-to-get-snkrs-shoes" target="_blank" rel="noopener">How to get SNKRS shoes</a> (Nike)</td><td>A draw-based release, as customers see it.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="23-llm-chat-platform.html"><small>Previous design</small>← D23 · LLM chat platform</a>
       <a class="next" href="25-maps-navigation.html"><small>Next design</small>D25 · Maps and navigation →</a>
@@ -3933,7 +4106,7 @@ COMMIT;</code></pre>
   const $ = (id) => document.getElementById(id);
 
   Viz.scene("#sc-hold", {
-    title: "8.1 · POST a hold", sub: "<b>Blue</b> = request, <b>green</b> = success, <b>red</b> = refused.",
+    title: "9.1 · POST a hold", sub: "<b>Blue</b> = request, <b>green</b> = success, <b>red</b> = refused.",
     nodes: [{ id: "b", x: 70, y: 80, w: 100, label: "Buyer" }, { id: "app", x: 280, y: 80, w: 130, label: "Hold service" }, { id: "db", x: 500, y: 80, w: 150, label: "Sale DB", sub: "stock + holds" }],
     edges: [["b", "app"], ["app", "db"]], width: 600, height: 150,
     steps: [
@@ -3948,7 +4121,7 @@ COMMIT;</code></pre>
     ],
   });
   Viz.scene("#sc-pay", {
-    title: "8.2 · Paying for the hold", sub: "<b>Gold</b> = money, <b>green</b> = confirmed.",
+    title: "9.2 · Paying for the hold", sub: "<b>Gold</b> = money, <b>green</b> = confirmed.",
     nodes: [{ id: "b", x: 70, y: 80, w: 100, label: "Buyer" }, { id: "app", x: 270, y: 80, w: 130, label: "Checkout" }, { id: "psp", x: 470, y: 30, w: 130, label: "Payment provider" }, { id: "db", x: 470, y: 130, w: 130, label: "Sale DB" }],
     edges: [["b", "app"], ["app", "psp"], ["app", "db"]], width: 600, height: 170,
     steps: [
@@ -3959,7 +4132,7 @@ COMMIT;</code></pre>
     ],
   });
   Viz.scene("#sc-expire", {
-    title: "9.2 · An abandoned hold goes to the waitlist", sub: "<b>Red</b> = expired, <b>teal</b> = released unit, <b>green</b> = new hold.",
+    title: "10.2 · An abandoned hold goes to the waitlist", sub: "<b>Red</b> = expired, <b>teal</b> = released unit, <b>green</b> = new hold.",
     nodes: [{ id: "sw", x: 80, y: 80, w: 120, label: "Hold sweeper" }, { id: "db", x: 300, y: 80, w: 140, label: "Sale DB" }, { id: "wl", x: 520, y: 80, w: 130, label: "Waitlist", sub: "size 9: 3,102" }, { id: "n", x: 520, y: 180, w: 130, label: "Next buyer" }],
     edges: [["sw", "db", "every 2 s"], ["db", "wl", "unit free"], ["wl", "n", "notify + hold"]], width: 640, height: 230,
     steps: [

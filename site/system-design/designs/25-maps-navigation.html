@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #rt-svg { width: 100%; height: auto; display: block; background: var(--surface-2); border-radius: 10px; }
   #rt-svg rect.c { stroke: var(--surface); stroke-width: 1; }
   #rt-svg rect.c.j { fill: hsl(355 70% 52% / .18); }
@@ -3537,13 +3538,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3599,6 +3602,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A maps app like Google Maps: look at the map, get driving directions with an arrival time, and be guided turn by turn, with the route changing when traffic does. Three hard parts: finding the fastest route on a road network with hundreds of millions of junctions in under a second; road speeds that change every minute, measured from the users' own phones; and a map of the whole planet that loads instantly at every zoom.</div>
     <p><em>"Design a maps app: people can look at the map, get driving directions with an arrival time, and be guided turn by turn, with the route updated when traffic changes."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3609,6 +3613,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: which ways of travelling, the whole world or one country, how many users, live traffic, rerouting while driving, poor connections, place search, and privacy rules for location data. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>Which modes: driving, walking, cycling, public transport?</summary><p class="ans">Driving first. Walking and cycling later; public transport is out of scope.</p><p class="why">Driving routes depend on live traffic; transit is a timetable problem with different algorithms. One mode keeps the design focused.</p></details>
       <details><summary>Whole world, or one country?</summary><p class="ans">Whole world.</p><p class="why">The road graph can't sit on one machine's search in reasonable time, and data has to live near users: regions and partitioning become central.</p></details>
@@ -3622,15 +3627,17 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: view the map anywhere, panning and zooming smoothly; get a driving route with an arrival time based on current traffic; and navigate turn by turn, with rerouting. Public transport, reviews, street photos and offline downloads are out of scope.</div>
     <ol>
       <li><strong>A user can view the map</strong> anywhere, panning and zooming smoothly.</li>
       <li><strong>A user can get a driving route</strong> from A to B with an arrival time, using current traffic.</li>
       <li><strong>A user can navigate:</strong> follow the route turn by turn, with rerouting when they leave it or traffic changes.</li>
     </ol>
-    <p><strong>Not now:</strong> public transport (a timetable problem), reviews and photos (a separate content system), Street View imagery (a blob pipeline), offline downloads of whole regions (a follow-up in section 10).</p>
+    <p><strong>Not now:</strong> public transport (a timetable problem), reviews and photos (a separate content system), Street View imagery (a blob pipeline), offline downloads of whole regions (a follow-up in section 11).</p>
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Map squares (tiles) load in under 200 ms; routes in under 1 second, even across a continent; arrival times within 10% for 90% of trips; a new traffic jam affects routes within 2 minutes; guidance keeps working through tunnels and server trouble; and stored location data never identifies a person. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3645,19 +3652,47 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that a textbook route search is far too slow on a continent, that the map has tens of billions of possible squares (most never viewed), and that the biggest write load is phones reporting their position, about 2 million a second, not people asking for routes.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Road graph</td><td>Hundreds of millions of intersections and road segments worldwide; a continent alone is tens of millions</td><td>Plain Dijkstra on a long trip explores millions of nodes (seconds) <strong>→ so we precompute shortcuts and answer in milliseconds</strong></td></tr>
-        <tr><td>Map tiles</td><td>Zoom level z has 4<sup>z</sup> tiles; at z = 18 that's about 69 billion</td><td>Most are ocean or never viewed <strong>→ so we pre-build low zooms, build high zooms on demand, and cache everything at the CDN</strong></td></tr>
-        <tr><td>Location pings</td><td>10 M navigating phones × 1 ping every 5 s</td><td>~2 M pings a second <strong>→ so ingestion is a partitioned stream, aggregated per road segment per minute, never a database write per ping</strong></td></tr>
-        <tr><td>Route requests</td><td>~100 M routes a day ÷ 10⁵ ≈ 1,000/s, ~5,000/s at peak</td><td>Modest <strong>→ so a few hundred routing servers holding the graph in memory are enough; the cost is per query, not the count</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big is the road graph?</strong></td><td data-l="Working"><ol>
+          <li>Hundreds of millions of intersections and road segments worldwide; a continent alone has tens of millions.</li>
+          <li>Dijkstra on a coast-to-coast trip explores millions of them: seconds of CPU per route.</li></ol></td>
+          <td data-l="So we"><strong>→ so precompute shortcuts</strong>, and answer in milliseconds.</td></tr>
+        <tr><td data-l="Question"><strong>How many map tiles could there be?</strong></td><td data-l="Working"><ol>
+          <li>Each zoom level splits every tile into 4, so zoom z has 4<sup>z</sup> tiles.</li>
+          <li>At zoom 18: 4<sup>18</sup> ≈ <strong>69 billion tiles</strong>.</li>
+          <li>Most are ocean or never viewed.</li></ol></td>
+          <td data-l="So we"><strong>→ so pre-build low zooms, build deep zooms on demand</strong>, and cache everything at the CDN.</td></tr>
+        <tr><td data-l="Question"><strong>How many location pings?</strong></td><td data-l="Working"><ol>
+          <li>10 million phones navigating at peak, each sending its position every 5 seconds.</li>
+          <li>10,000,000 ÷ 5 = <strong>~2 million pings a second</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so a partitioned stream</strong>, averaged per road per minute, never a database write per ping.</td></tr>
+        <tr><td data-l="Question"><strong>How many route requests?</strong></td><td data-l="Working"><ol>
+          <li>~100 million routes a day.</li>
+          <li>100,000,000 ÷ 100,000 seconds ≈ <strong>1,000 a second</strong>, ~5,000 at peak.</li></ol></td>
+          <td data-l="So we"><strong>→ so a few hundred routing servers</strong> holding the graph in memory: the cost is per route, not the count.</td></tr>
       </tbody>
     </table>
-    <p>Skip estimating place-search traffic: it's an ordinary search index (Module 12) and won't change the design.</p>
+    <p><strong>What we skip, and why:</strong> place-search traffic. It's an ordinary search index and doesn't change the design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: <em>road segments</em> and <em>intersections</em> (the edges and nodes of the road graph), <em>tiles</em> (squares of the map at one zoom level), <em>places</em>, a <em>route</em>, a <em>trip</em> (one navigation session), and <em>location pings</em>, which are averaged into a <em>segment speed</em>. Section 8 shows where each is stored.</div>
     <ul>
       <li><strong>Road segment</strong> (an edge) and <strong>intersection</strong> (a node): the routing graph.</li>
       <li><strong>Tile</strong>: a square of the map at one zoom level.</li>
@@ -3666,13 +3701,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Trip</strong>: one navigation session.</li>
       <li><strong>Location ping</strong> and <strong>segment speed</strong>: the raw input and the aggregate traffic.</li>
     </ul>
-    <pre class="schema">segments      segment_id, from_node, to_node, length_m, road_class, speed_limit, one_way, cell_id
-segment_speed segment_id, minute, avg_speed_kmh, sample_count               (live, per minute; history by time of week)
-tiles         z, x, y, version → object key in blob storage                  (served through the CDN)
-trips         trip_id, user_id, route_id, started_at, status                 (short-lived; no raw trace stored)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Tiles are plain cacheable files addressed by zoom, x and y. A route request returns the best route and up to two alternatives, each with its shape, steps and arrival time. During navigation, the phone keeps a connection open, sends its position every few seconds, and receives updated arrival times or a new route.</div>
     <p>REST for one-off requests, a streaming connection for navigation. The user comes from the auth token.</p>
     <pre><code>GET  /v1/tiles/{z}/{x}/{y}.mvt?v={version}     → vector tile        (cached at the CDN for days)
 GET  /v1/places?q=&amp;near=lat,lng                 → [{place_id, name, lat, lng}]
@@ -3683,45 +3716,101 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
                                   server → {eta_s} | {reroute: {route}} | {alert}</code></pre>
     <p><strong>Data flow for traffic:</strong> phones send pings → ingestion → a stream partitioned by region → snap each ping to a road segment → average speed per segment per minute → new edge weights for routing → better routes and ETAs.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The road graph is loaded into the routing servers' memory, built from map data stored in files. Speeds per road segment are computed every minute by a stream job and kept per minute, plus averages by time of week. Tiles are files in object storage behind a CDN. Trips are short-lived and no raw trace of a person is kept.</div>
+    <p><strong>Which stores?</strong> Map data (from OpenStreetMap or a licensed source) as versioned files in object storage; a build pipeline turns it into the routing graph and tiles. The graph lives in routing servers' memory, sharded by region. Segment speeds in a time-series or key-value store. Tiles in object storage behind a CDN. A search index for places.</p>
+    <pre><code>-- road graph (built offline, loaded into memory per region)
+nodes     node_id → lat, lng, cell_id
+segments  segment_id → from_node, to_node, length_m, road_class,
+                       speed_limit_kmh, one_way, turn_restrictions
+cells     cell_id → boundary_nodes[], clique table: boundary × boundary → seconds
+shortcuts (node_a, node_b) → seconds, via_node   -- contraction hierarchy</code></pre>
+    <pre><code>-- traffic (written by the stream job every minute)
+CREATE TABLE segment_speed_live (
+  segment_id     BIGINT      NOT NULL,
+  minute         TIMESTAMPTZ NOT NULL,
+  avg_speed_kmh  REAL        NOT NULL,
+  sample_count   INTEGER     NOT NULL,   -- dropped if below k, for privacy
+  PRIMARY KEY (segment_id, minute)
+);  -- kept a few hours
+
+CREATE TABLE segment_speed_typical (     -- rebuilt weekly from history
+  segment_id     BIGINT   NOT NULL,
+  week_slot      SMALLINT NOT NULL,      -- 15-minute slot of the week: 0 … 671
+  avg_speed_kmh  REAL     NOT NULL,
+  PRIMARY KEY (segment_id, week_slot)
+);
+
+CREATE TABLE trips (                     -- short-lived, no raw trace
+  trip_id      UUID        PRIMARY KEY,
+  user_id      BIGINT      NOT NULL,
+  route_id     UUID        NOT NULL,
+  started_at   TIMESTAMPTZ NOT NULL,
+  status       SMALLINT    NOT NULL,     -- 1 active, 2 arrived, 3 abandoned
+  expires_at   TIMESTAMPTZ NOT NULL      -- deleted a day after the trip
+);
+
+-- tiles in object storage, versioned in the URL
+tiles/v412/14/8186/5448.mvt   → served as /v1/tiles/14/8186/5448.mvt?v=412</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>GET /v1/tiles/{z}/{x}/{y}.mvt</code></td><td data-l="What">CDN hit almost always; on a miss, read the object, or build a deep-zoom tile and store it</td><td data-l="Uses">Object storage; version in the URL</td></tr>
+        <tr><td><code>POST /v1/routes</code></td><td data-l="What">Snap origin and destination to segments; search the start cell, the overlay of boundary nodes, and the end cell, using current weights</td><td data-l="Uses">In-memory graph with precomputed cell tables</td></tr>
+        <tr><td>Arrival time</td><td data-l="What">For each segment on the route, pick live speed if it will be reached soon, else <code>segment_speed_typical</code> for the slot when it will be reached; apply the learned correction</td><td data-l="Uses">Both speed tables</td></tr>
+        <tr><td>Location ping</td><td data-l="What">Into the regional stream with a trip token only; map-match; add to the segment's minute average</td><td data-l="Uses">Stream processor; writes <code>segment_speed_live</code> once a minute</td></tr>
+        <tr><td>Traffic update</td><td data-l="What">For cells whose speeds changed, recompute their boundary tables (customisation) and swap them in</td><td data-l="Uses">Seconds per cell, no full rebuild</td></tr>
+        <tr><td>Reroute check</td><td data-l="What">Re-run active trips' remaining routes every minute; push a new route if it saves ≥ 2 minutes</td><td data-l="Uses"><code>trips</code> and the navigation connection</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> a continent's graph of ~50 million nodes and ~120 million segments at ~40 bytes each, plus shortcuts, is a few tens of GB: it fits in one large server's memory, which is why each routing server can hold a whole region.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: pre-built tiles on a CDN, a search index for places, a routing service that runs A* on a region's graph, and a navigation service. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>A CDN and tile store, a place search index, one routing service holding a region's graph in memory, and a navigation service.</p>
 
-    <h3 id="v1-map">8.1 Viewing the map</h3>
+    <h3 id="v1-map">9.1 Viewing the map</h3>
     <div id="sc-tiles"></div>
     <p>The app asks for the tiles covering the screen. Tiles are pre-built and stored as objects (Module 10); the CDN answers almost every request. Vector tiles carry roads and labels as data, so the phone draws them at any rotation and style.</p>
 
-    <h3 id="v1-route">8.2 Getting a route</h3>
+    <h3 id="v1-route">9.2 Getting a route</h3>
     <div id="sc-route"></div>
     <p>Geocode the destination, then run a shortest-path search on the road graph, where each segment's weight is its travel time. The first version runs A* (Dijkstra guided towards the destination) on the region's graph in memory.</p>
 
-    <h3 id="v1-nav">8.3 Navigating</h3>
+    <h3 id="v1-nav">9.3 Navigating</h3>
     <p>The phone downloads the route and the tiles along it, then guides the driver locally. Every few seconds it streams its position; the server compares it with the route and recomputes the ETA.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>A* on a continent is too slow (9.1) · the world's graph doesn't fit one machine (9.2) · weights ignore live traffic (9.3) · the ETA is just distance ÷ speed limits (9.4) · reroutes and dead zones (9.5) · tiles for the whole planet (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>A* on a continent is too slow (10.1) · the world's graph doesn't fit one machine (10.2) · weights ignore live traffic (10.3) · the ETA is just distance ÷ speed limits (10.4) · reroutes and dead zones (10.5) · tiles for the whole planet (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-route">9.1 Fast routes on a continental graph <span class="tgt">routes under 1 s</span></h3>
+    <h3 id="dd-route">10.1 Fast routes on a continental graph <span class="tgt">routes under 1 s</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Dijkstra's algorithm explores outward in every direction from the start, so a long trip touches millions of junctions. The fix is to do work in advance: add <em>shortcut</em> roads to the graph that skip minor streets (contraction hierarchies). A query then climbs from local streets onto highways and back down, touching only thousands of junctions, in milliseconds.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
         <tr><td class="bad">✗ Bad</td><td>Dijkstra over the whole graph for every request</td><td>Explores in all directions: millions of nodes for a long trip, seconds of CPU per route.</td></tr>
         <tr><td class="ok">~ Good</td><td>A* or bidirectional search</td><td>Searches towards the target (or from both ends), several times fewer nodes. Still too slow coast to coast.</td></tr>
-        <tr><td class="great">✓ Great</td><td><strong>Precomputed shortcuts</strong>: contraction hierarchies or multi-level partitions. Offline, add "shortcut" edges that skip minor roads; a query then climbs from local streets to highways and back down, touching only hundreds to thousands of nodes</td><td>Milliseconds per route. The catch: classic contraction hierarchies take a long time to rebuild when weights change, so traffic needs the variant in 9.3.</td></tr>
+        <tr><td class="great">✓ Great</td><td><strong>Precomputed shortcuts</strong>: contraction hierarchies or multi-level partitions. Offline, add "shortcut" edges that skip minor roads; a query then climbs from local streets to highways and back down, touching only hundreds to thousands of nodes</td><td>Milliseconds per route. The catch: classic contraction hierarchies take a long time to rebuild when weights change, so traffic needs the variant in 10.3.</td></tr>
       </tbody>
     </table>
     <p>This is the move interviewers look for: <strong>trade offline preprocessing for fast queries</strong>, the same idea as an index. Open-source engines (OSRM, Valhalla) and the Customizable Route Planning work from Microsoft Research show it works at continental scale.</p>
 
-    <h3 id="dd-part">9.2 Splitting the world <span class="tgt">routes under 1 s · surviving failures</span></h3>
+    <h3 id="dd-part">10.2 Splitting the world <span class="tgt">routes under 1 s · surviving failures</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The world is cut into regions with few roads crossing their borders. For each region, the travel time between every pair of border points is worked out in advance. A long trip then searches only its start region, its end region, and the small network of border points in between.</div>
     <ul>
       <li><strong>Partition the graph into cells</strong> (cities or regions) with few <strong>boundary nodes</strong> between them. Inside each cell, precompute the travel time between every pair of its boundary nodes.</li>
       <li>A long route searches only the start cell, the destination cell, and the small <strong>overlay graph</strong> of boundary nodes in between.</li>
       <li>Routing servers are sharded by region and replicated; a request for a trip inside one region goes to that region's servers. Cross-region trips use the overlay, which is small enough to replicate everywhere.</li>
     </ul>
 
-    <h3 id="dd-traffic">9.3 Live traffic from location pings <span class="tgt">traffic within 2 minutes · privacy</span></h3>
+    <h3 id="dd-traffic">10.3 Live traffic from location pings <span class="tgt">traffic within 2 minutes · privacy</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Phones send their position every few seconds. Their identity is removed straight away; each GPS point (which can be tens of metres off) is snapped to the road it most likely belongs to; and speeds are averaged per road per minute, dropping roads with too few cars. Only the affected regions' border tables are recomputed, in seconds.</div>
     <div id="sc-traffic"></div>
     <ul>
       <li><strong>Ingest</strong> ~2 M pings a second into a stream partitioned by region (Module 18). Strip user IDs at the edge; keep only a short-lived trip token.</li>
@@ -3730,7 +3819,8 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
       <li><strong>Update weights without a rebuild:</strong> keep the partition fixed and only redo each cell's small boundary table ("customisation") when its speeds change: seconds, not hours.</li>
     </ul>
 
-    <h3 id="dd-eta">9.4 Honest arrival times <span class="tgt">ETA within 10%</span></h3>
+    <h3 id="dd-eta">10.4 Honest arrival times <span class="tgt">ETA within 10%</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Distance divided by the speed limit is always too optimistic. Live speeds are right for nearby roads now, but on a 2-hour trip you'll reach the far roads later, when traffic has changed. So use live speeds nearby, typical speeds for that time of week further away, and a model trained on real completed trips to correct both.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3740,7 +3830,8 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
       </tbody>
     </table>
 
-    <h3 id="dd-nav">9.5 Navigation sessions and rerouting <span class="tgt">keeps working</span></h3>
+    <h3 id="dd-nav">10.5 Navigation sessions and rerouting <span class="tgt">keeps working</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The phone guides you from the route and map it already downloaded, so tunnels don't interrupt it. It notices first when you leave the route and asks for a new one. The server checks active trips against new traffic and only suggests a change if it saves real time, say 2 minutes or more.</div>
     <div id="sc-reroute"></div>
     <ul>
       <li><strong>The phone navigates locally</strong> with the route and tiles it already has, so a tunnel or a server blip doesn't interrupt guidance.</li>
@@ -3749,18 +3840,21 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
       <li><strong>Spread the load:</strong> sending every car down the same side street creates the next jam; routing for many trips at once should account for the cars it's already sending.</li>
     </ul>
 
-    <h3 id="dd-tiles">9.6 Tiles for the whole planet <span class="tgt">tiles under 200 ms</span></h3>
+    <h3 id="dd-tiles">10.6 Tiles for the whole planet <span class="tgt">tiles under 200 ms</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Tiles hold roads and labels as data (vector tiles), so the phone draws them in any style or angle. Zoom levels 0–14 are built in advance everywhere; deeper ones are built the first time someone looks. When a road changes, only its tiles are rebuilt and get a new version number in their address.</div>
     <ul>
       <li><strong>Vector tiles</strong> are small and styled on the device; one set serves light, dark and navigation styles.</li>
       <li>Pre-build zoom levels 0–14 for everywhere; build deeper zooms on first request and store them. The CDN absorbs nearly all reads.</li>
       <li>When map data changes (a new road), rebuild only the affected tiles and bump their <strong>version</strong> in the URL instead of purging caches.</li>
     </ul>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A route request and a traffic update through the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>Users want offline maps for a whole region.</summary><p class="ans">Package the region's vector tiles, place index and routing graph (with its precomputed shortcuts, but static historical speeds) as a downloadable bundle, updated weekly. The phone routes locally; online, it still asks the server for traffic-aware routes. Bundles are versioned files on the CDN.</p></details>
       <details><summary>Add public transport.</summary><p class="ans">A different problem: routes depend on timetables, so the graph is time-dependent. Algorithms built for timetables (scanning connections or rounds of trips) answer in milliseconds; live vehicle positions adjust departures. It's a separate service sharing places and tiles.</p></details>
@@ -3775,7 +3869,8 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what drivers see, how it's detected, and what limits the damage. Because the phone carries its route and tiles, a driver mid-trip keeps going through almost any server failure.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3789,7 +3884,8 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>Heavy offline preprocessing for millisecond queries.</li>
@@ -3805,18 +3901,18 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
         <table><tbody>
           <tr><td>0–5</td><td>Frame: modes, world scale, live traffic, rerouting</td></tr>
           <tr><td>5–10</td><td>Must do, how well, the graph and ping numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns, contract, traffic data flow</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema, traffic data flow</td></tr>
           <tr><td>15–25</td><td>First version: tiles, route, navigate; parked list</td></tr>
-          <tr><td>25–50</td><td>Deep dives: fast routing (9.1), live traffic (9.3), ETA (9.4)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: fast routing (10.1), live traffic (10.3), ETA (10.4)</td></tr>
           <tr><td>50–60</td><td>Rerouting or tiles, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including privacy and poor connectivity</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract, data flow</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: offline, transit, a bad graph build</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3840,7 +3936,8 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, run Dijkstra, A* and a shortcut search on the same map and count how many junctions each one visits. Then test yourself with the quiz.</div>
     <p><strong>Route search lab.</strong> A small city as a grid of streets; every block takes one minute unless it's in the red jam. Pick a search and watch how much of the city it explores before finding the fastest route. Then switch the jam on and see the route bend around it.</p>
     <div class="card widget" id="rt">
       <div class="ctl"><label>Search</label><span class="seg" id="rt-alg"></span></div>
@@ -3883,6 +3980,82 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
         <tr><td><a href="https://github.com/mapbox/vector-tile-spec" target="_blank" rel="noopener">Vector tile specification</a></td><td>What a vector tile contains.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-algorithms">15.1 Route-planning algorithms: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Algorithm</th><th>Idea</th><th>Query speed</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Dijkstra</strong> (1959)</td><td data-l="Idea">Expand the closest unvisited node.</td><td data-l="Speed">Seconds on a continent.</td><td data-l="Trade-off">No preprocessing; the baseline.</td></tr>
+        <tr><td><strong>A*</strong> (1968)</td><td data-l="Idea">Add a lower bound on remaining distance (straight line ÷ top speed).</td><td data-l="Speed">A few times faster.</td><td data-l="Trade-off">Weak bounds on road networks.</td></tr>
+        <tr><td><strong>ALT</strong> (landmarks)</td><td data-l="Idea">Better lower bounds from precomputed distances to a few landmarks.</td><td data-l="Speed">~10× faster.</td><td data-l="Trade-off">Memory per landmark.</td></tr>
+        <tr><td><strong>Contraction hierarchies</strong> (2008)</td><td data-l="Idea">Order nodes by importance and add shortcuts; search only upwards from both ends.</td><td data-l="Speed">Under a millisecond.</td><td data-l="Trade-off">Rebuild is slow when weights change (customisable variants fix this).</td></tr>
+        <tr><td><strong>Customizable Route Planning</strong> (Microsoft Research, 2011)</td><td data-l="Idea">Fixed multi-level partition; per-cell tables recomputed quickly when weights change.</td><td data-l="Speed">Milliseconds.</td><td data-l="Trade-off">Slightly slower queries than CH, much faster updates. Used for live traffic.</td></tr>
+        <tr><td><strong>Transit node routing, hub labels</strong></td><td data-l="Idea">Precompute distances to a few “access” nodes or label every node with hubs.</td><td data-l="Speed">Microseconds.</td><td data-l="Trade-off">Lots of memory; slow to update.</td></tr>
+      </tbody>
+    </table>
+    <p>The survey “Route planning in transportation networks” (Bast et al., 2015) compares all of these on the same data.</p>
+
+    <h3 id="deeper-transit">15.2 Public transport is a different problem</h3>
+    <ul>
+      <li>Transit routing works on timetables, not road speeds: arriving at a stop at 9:01 or 9:03 can change the whole journey.</li>
+      <li><strong>RAPTOR</strong> (round-based, Microsoft Research, 2012) scans routes round by round, one round per transfer, and finds journeys that are best for both arrival time and number of changes.</li>
+      <li><strong>Connection Scan</strong> sorts every departure by time and scans once. Both use GTFS, the standard timetable format agencies publish.</li>
+    </ul>
+
+    <h3 id="deeper-eta">15.3 Predicting arrival times</h3>
+    <ul>
+      <li><strong>Google Maps with DeepMind</strong> (CIKM 2021) predicts travel times with graph neural networks over “supersegments” of adjacent roads, and reported cutting badly wrong arrival times by more than 40% in cities such as Sydney compared with the previous production model.</li>
+      <li>Typical inputs: live and historical speeds, time of day and week, road type, incidents, weather and special events.</li>
+      <li>Measure per region and road type, and watch for <strong>feedback loops</strong>: routing everyone onto a road changes its speed.</li>
+    </ul>
+
+    <h3 id="deeper-tiles">15.4 Map data and tiles</h3>
+    <ul>
+      <li><strong>Slippy map tiles</strong> address the Web Mercator world as zoom/x/y; zoom 0 is one tile for the whole planet.</li>
+      <li><strong>Vector tiles</strong> (Mapbox Vector Tile spec) carry geometry and attributes, encoded as protocol buffers; the device styles them, so one tile set serves many looks.</li>
+      <li><strong>PMTiles</strong> stores a whole tile set in one file read with HTTP range requests, so a planet map can be served from plain object storage without a tile server.</li>
+      <li><strong>OpenStreetMap</strong> is the open map database behind many apps; its licence (ODbL) requires attribution and sharing of derived databases.</li>
+    </ul>
+
+    <h3 id="deeper-privacy">15.5 Location privacy</h3>
+    <ul>
+      <li>Location traces are highly identifying: a study of mobility data found that four points in space and time were enough to identify 95% of individuals.</li>
+      <li>Practices: drop identifiers at ingestion, rotate trip tokens, trim the start and end of trips (homes), aggregate with a minimum sample count, and delete raw pings quickly.</li>
+      <li>Differential privacy can add calibrated noise to published aggregates when they're shared beyond routing.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.6 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Edge weight</td><td data-l="Means">The cost of a road segment, here its travel time.</td></tr>
+        <tr><td>Heuristic</td><td data-l="Means">A guess of remaining distance that guides a search.</td></tr>
+        <tr><td>Shortcut / contraction</td><td data-l="Means">An added edge that stands for a path through less important nodes.</td></tr>
+        <tr><td>Overlay graph</td><td data-l="Means">A small graph of region border points with precomputed distances.</td></tr>
+        <tr><td>Customisation</td><td data-l="Means">Recomputing those distances when weights change.</td></tr>
+        <tr><td>Map matching</td><td data-l="Means">Snapping noisy GPS points to the roads actually driven.</td></tr>
+        <tr><td>Vector tile</td><td data-l="Means">A map square carrying data to draw, not a picture.</td></tr>
+        <tr><td>GTFS</td><td data-l="Means">The standard format for public transport timetables.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.7 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://arxiv.org/abs/1504.05140" target="_blank" rel="noopener">Route planning in transportation networks</a> (Bast et al., 2015)</td><td>Every routing technique, compared.</td></tr>
+        <tr><td><a href="https://www.microsoft.com/en-us/research/publication/customizable-route-planning/" target="_blank" rel="noopener">Customizable Route Planning</a> (Microsoft Research)</td><td>Partitions that update quickly with traffic.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Contraction_hierarchies" target="_blank" rel="noopener">Contraction hierarchies</a> and <a href="https://en.wikipedia.org/wiki/A*_search_algorithm" target="_blank" rel="noopener">A*</a></td><td>The core ideas, readably.</td></tr>
+        <tr><td><a href="https://www.microsoft.com/en-us/research/publication/hidden-markov-map-matching-noise-sparseness/" target="_blank" rel="noopener">Hidden Markov map matching</a> (Newson and Krumm, 2009)</td><td>Snapping GPS to roads.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2108.11482" target="_blank" rel="noopener">ETA prediction with graph neural networks in Google Maps</a> (CIKM 2021) and <a href="https://deepmind.google/discover/blog/traffic-prediction-with-advanced-graph-neural-networks/" target="_blank" rel="noopener">the DeepMind blog post</a></td><td>How arrival times are predicted.</td></tr>
+        <tr><td><a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a>, <a href="https://github.com/valhalla/valhalla" target="_blank" rel="noopener">Valhalla</a> and <a href="https://github.com/graphhopper/graphhopper" target="_blank" rel="noopener">GraphHopper</a></td><td>Open-source routing engines.</td></tr>
+        <tr><td><a href="https://github.com/mapbox/vector-tile-spec" target="_blank" rel="noopener">Vector tile specification</a>, <a href="https://wiki.openstreetmap.org/wiki/Slippy_map_tilenames" target="_blank" rel="noopener">slippy map tile names</a> and <a href="https://github.com/protomaps/PMTiles" target="_blank" rel="noopener">PMTiles</a></td><td>How map tiles are addressed and stored.</td></tr>
+        <tr><td><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap copyright and licence</a></td><td>What using open map data requires.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="24-flash-sale.html"><small>Previous design</small>← D24 · Flash-sale checkout</a>
       <a class="next" href="26-search-engine.html"><small>Next design</small>D26 · Web search engine →</a>
@@ -3901,7 +4074,7 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-tiles", {
-    title: "8.1 · Loading the map", sub: "<b>Blue</b> = tile requests, <b>green</b> = tiles served.",
+    title: "9.1 · Loading the map", sub: "<b>Blue</b> = tile requests, <b>green</b> = tiles served.",
     nodes: [{ id: "ph", x: 80, y: 120, w: 110, label: "Phone" }, { id: "cdn", x: 270, y: 120, w: 120, label: "CDN edge" },
       { id: "ts", x: 470, y: 50, w: 140, label: "Tile service" }, { id: "store", x: 470, y: 190, w: 140, label: "Tile store", sub: "blob storage" }],
     edges: [["ph", "cdn"], ["cdn", "ts"], ["ts", "store"]],
@@ -3914,7 +4087,7 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
     ],
   });
   Viz.scene("#sc-route", {
-    title: "8.2 · Asking for directions", sub: "<b>Blue</b> = requests, <b>green</b> = answers.",
+    title: "9.2 · Asking for directions", sub: "<b>Blue</b> = requests, <b>green</b> = answers.",
     nodes: [{ id: "ph", x: 80, y: 120, w: 110, label: "Phone" }, { id: "api", x: 260, y: 120, w: 120, label: "API" },
       { id: "geo", x: 460, y: 50, w: 150, label: "Place search", sub: "text → coordinates" }, { id: "rt", x: 460, y: 190, w: 150, label: "Routing service", sub: "graph in memory" }],
     edges: [["ph", "api"], ["api", "geo"], ["api", "rt"]],
@@ -3929,7 +4102,7 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
     ],
   });
   Viz.scene("#sc-traffic", {
-    title: "9.3 · From location pings to live traffic", sub: "<b>Blue</b> = pings, <b>teal</b> = aggregates, <b>green</b> = new weights.",
+    title: "10.3 · From location pings to live traffic", sub: "<b>Blue</b> = pings, <b>teal</b> = aggregates, <b>green</b> = new weights.",
     nodes: [{ id: "ph", x: 75, y: 130, w: 110, label: "Phones", sub: "10 M navigating" }, { id: "k", x: 235, y: 130, w: 120, label: "Ping stream", sub: "by region" },
       { id: "mm", x: 400, y: 50, w: 140, label: "Map matching", sub: "GPS → segment" }, { id: "agg", x: 400, y: 210, w: 140, label: "Speed per segment", sub: "per minute" },
       { id: "rt", x: 590, y: 130, w: 120, label: "Routing", sub: "re-customised" }],
@@ -3947,7 +4120,7 @@ WS   /v1/trips/{trip_id}/stream   client → {lat, lng, speed, heading, ts} ever
     ],
   });
   Viz.scene("#sc-reroute", {
-    title: "9.5 · A reroute mid-trip", sub: "<b>Blue</b> = positions, <b>red</b> = a new jam, <b>green</b> = the better route.",
+    title: "10.5 · A reroute mid-trip", sub: "<b>Blue</b> = positions, <b>red</b> = a new jam, <b>green</b> = the better route.",
     nodes: [{ id: "ph", x: 90, y: 120, w: 120, label: "Phone", sub: "guiding locally" }, { id: "nav", x: 330, y: 120, w: 140, label: "Navigation service" }, { id: "rt", x: 560, y: 120, w: 130, label: "Routing" }],
     edges: [["ph", "nav"], ["nav", "rt"]],
     width: 640, height: 220,
