@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   #ca-lab .ctl label { min-width: 12ch; }
   #ca-lab .sbar { height: 30px; }
   #ca-lab .sbar > i { display: grid; place-items: center; font: 600 .68rem var(--sans); color: hsl(220 25% 14%); overflow: hidden; white-space: nowrap; }
@@ -3535,13 +3536,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3597,6 +3600,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> An AI coding assistant inside the code editor, like GitHub Copilot or Cursor: grey suggestions appear as you type, and a chat can answer questions about the code, edit files and run tests. Three hard parts: suggestions must appear within a few hundred milliseconds, network included; the model can see only a few thousand words of a codebase with millions of lines; and customers' code is their most sensitive asset.</div>
     <p><em>"Design an AI coding assistant that works inside the editor: inline completions as you type, and a chat that can answer questions about the codebase, edit files and run tests. It's a product used by many companies."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3607,6 +3611,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many users, how fast a suggestion must appear, what the agent may do, where the code lives, which models, and how we know it's good. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many users?</summary><p class="ans">1 M daily active developers across ~20 K companies; editors on every desktop OS.</p><p class="why">Completion traffic is enormous; chat is smaller but each request is much larger.</p></details>
       <details><summary>How fast must a completion appear?</summary><p class="ans">Ideally under ~300 ms from the moment the developer pauses.</p><p class="why">Response-time research puts "feels instant" around 100 ms and "flow is kept" up to about a second; a suggestion that arrives after the next keystroke is wasted.</p></details>
@@ -3618,6 +3623,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three features: suggest code at the cursor while typing; answer questions and make edits through chat, shown as changes the developer accepts; and run an agent loop (plan, read, edit, run tests, repeat) with the developer approving risky steps. Pull-request review bots and cloud agents are out of scope.</div>
     <ol>
       <li><strong>Suggest completions</strong> at the cursor while typing, using the surrounding code and relevant code elsewhere in the project.</li>
       <li><strong>Answer questions and make edits</strong> through chat, grounded in the codebase, shown as diffs the developer accepts.</li>
@@ -3627,6 +3633,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Suggestions in 200 ms typically and 500 ms at worst; useful enough to be accepted and kept; no file change or command without the configured approval, and no secrets leaving the machine; customer code not kept or used for training without consent; and the editor working normally if the service is down. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3640,18 +3647,45 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show two very different loads: about 35,000 small completion requests a second, many cancelled by the next keystroke, which need our own fast GPUs; and fewer but huge chat and agent requests, where the bill depends on how much text is sent.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Completion requests</td><td>1 M developers × ~4 h typing × a request every few seconds ≈ 3 B a day ≈ 35 K a second, ~100 K at peak</td><td><strong>→ so a small, fast model on our own GPUs, close to users, with cancellation and caching</strong></td></tr>
-        <tr><td>Completion prompt</td><td>~2 K tokens in (code around the cursor and snippets), ~20–50 out</td><td>Prefill dominates <strong>→ so reuse cached prefixes and keep prompts tight</strong></td></tr>
-        <tr><td>Wasted requests</td><td>Many requests are overtaken by the next keystroke</td><td><strong>→ so debounce, cancel in flight, and stop generating when the client disconnects</strong></td></tr>
-        <tr><td>Chat and agent</td><td>~20 M turns a day, often 20–100 K tokens of context each</td><td>Hundreds of billions of input tokens a day <strong>→ so prompt caching and careful context selection decide the bill</strong></td></tr>
+        <tr><td data-l="Question"><strong>How many completion requests?</strong></td><td data-l="Working"><ol>
+          <li>1 million developers × ~4 hours of typing a day × a request every few seconds.</li>
+          <li>≈ 3 billion a day ÷ 86,400 seconds ≈ <strong>35,000 a second</strong>, ~100,000 at peak.</li></ol></td>
+          <td data-l="So we"><strong>→ so a small, fast model on our own GPUs</strong>, close to users, with cancellation and caching.</td></tr>
+        <tr><td data-l="Question"><strong>How big is each completion?</strong></td><td data-l="Working"><ol>
+          <li>~2,000 tokens in (code around the cursor and snippets), only ~20–50 out.</li>
+          <li>Reading the input (<em>prefill</em>) is most of the work.</li></ol></td>
+          <td data-l="So we"><strong>→ so reuse cached prefixes</strong> and keep prompts tight.</td></tr>
+        <tr><td data-l="Question"><strong>How many requests are wasted?</strong></td><td data-l="Working"><ol>
+          <li>Many are overtaken by the next keystroke before they finish.</li></ol></td>
+          <td data-l="So we"><strong>→ so wait for a pause, cancel in flight</strong>, and stop generating when the editor disconnects.</td></tr>
+        <tr><td data-l="Question"><strong>How big is chat and agent traffic?</strong></td><td data-l="Working"><ol>
+          <li>~20 million turns a day × 20,000–100,000 tokens of context each.</li>
+          <li>= 400 billion to 2 trillion <strong>input tokens a day</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so prompt caching and careful context selection</strong> decide the bill.</td></tr>
       </tbody>
     </table>
+    <p><strong>What we skip, and why:</strong> telemetry volume. Outcome events are small, batched and sampled; they don't shape the design.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: a <em>completion request</em> (the code before and after the cursor plus helpful snippets); a <em>suggestion</em> and what happened to it (accepted, partly, dismissed, still there later); a <em>repository index</em> of functions and classes; an <em>agent session</em> with its tool calls and approvals; and each company's <em>policy</em>.</div>
     <ul>
       <li><strong>Completion request</strong>: file path, language, prefix and suffix around the cursor, plus context snippets.</li>
       <li><strong>Suggestion</strong> and its outcome: shown, accepted, partially accepted, or dismissed, and whether the code survived.</li>
@@ -3659,14 +3693,11 @@ html.iks-open { overflow: hidden; }
       <li><strong>Agent session</strong>: a goal, a sequence of tool calls (read, search, edit, run) and their approvals.</li>
       <li><strong>Policy</strong>: per company: retention, indexing, allowed models, which commands auto-run.</li>
     </ul>
-    <pre class="schema">completion_req   req_id, user_id, org_id, lang, path, prefix (tail), suffix (head), snippets[], created_at   (not stored by default)
-suggestion_event req_id, shown_ms, accepted (none | partial | full), chars_kept_after_5min                   (telemetry, no code)
-index_chunk      org_id, repo_id, commit, path, symbol, kind (function | class | …), embedding, text        (opt-in, encrypted)
-agent_step       session_id, n, tool (read | search | edit | run), args, approval (auto | user | denied), result_summary
-org_policy       org_id, retention, indexing_enabled, allowed_models[], auto_run_commands[]</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Completions stream back and the editor can cancel them at any moment. Chat streams text, tool requests and proposed diffs. The tools (read, search, edit, run) run inside the editor on the developer's machine, checked against company policy, so our servers see only what each request needs.</div>
     <pre><code>POST /v1/completions        {lang, path, prefix, suffix, snippets[]}         → stream of tokens; client may cancel any time
 POST /v1/completions/events {req_id, outcome, kept_chars}                    → 204      (telemetry, batched)
 POST /v1/chat               {messages, context: {files, selection, index_hits}} → stream: text · tool_call · diff
@@ -3674,24 +3705,72 @@ Tools run in the editor (client side), never on our servers:
 read_file(path) · search(query) · edit(path, diff) · run(command)           each checked against the org policy</code></pre>
     <p>The editor extension does most of the work that touches code: it gathers context, runs tools, and shows diffs. The server sees only what each request needs.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> By default, code is not stored at all: requests are handled in memory. What is stored is telemetry without code, per-company policy, agent steps, and (only if the company opts in) an encrypted index of the repository, keyed by company.</div>
+    <p><strong>Which stores?</strong> Most requests touch no database: code is processed in memory. PostgreSQL holds organisations, policies and agent-session metadata. An event pipeline and warehouse hold telemetry with no code. For companies that opt in, a vector and keyword index per repository, encrypted with the company's key. KV caches live in GPU memory, never shared across companies.</p>
+    <pre><code>CREATE TABLE org_policy (
+  org_id              BIGINT     PRIMARY KEY,
+  retention_days      SMALLINT   NOT NULL,   -- 0 = nothing stored
+  indexing_enabled    BOOLEAN    NOT NULL,
+  data_region         VARCHAR(16) NOT NULL,
+  allowed_models      TEXT[]     NOT NULL,
+  auto_run_commands   TEXT[]     NOT NULL,   -- e.g. {'npm test', 'go test ./...'}
+  block_public_match  BOOLEAN    NOT NULL
+);
+
+CREATE TABLE agent_steps (                   -- metadata; args/results only if retention allows
+  session_id      UUID        NOT NULL,
+  n               SMALLINT    NOT NULL,
+  tool            SMALLINT    NOT NULL,      -- 1 read, 2 search, 3 edit, 4 run
+  approval        SMALLINT    NOT NULL,      -- 1 auto, 2 user, 3 denied
+  args_hash       BYTEA       NOT NULL,
+  result_summary  TEXT,
+  at              TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (session_id, n)
+);
+
+-- telemetry events (warehouse, no code)
+suggestion_event  req_id, org_id, lang, model, latency_ms, shown,
+                  accepted (none | partial | full), chars_kept_30s, chars_kept_5min
+
+-- opt-in repository index (per org, encrypted)
+index_chunk  (org_id, repo_id, path, symbol) → commit, kind, text_ciphertext,
+             embedding, keywords, acl_group</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>POST /v1/completions</code></td><td data-l="What">Policy from a cache by <code>org_id</code>; route to the nearest GPU pool; prefix cache keyed by (org, file, prefix hash); stream; nothing written</td><td data-l="Uses">In-memory only</td></tr>
+        <tr><td>Outcome event</td><td data-l="What">Batched to the pipeline; joined later for acceptance and kept-code metrics</td><td data-l="Uses">Warehouse</td></tr>
+        <tr><td>Chat with index</td><td data-l="What">Keyword + vector search on <code>index_chunk</code> filtered by <code>org_id</code>, <code>repo_id</code> and the user's <code>acl_group</code>; decrypt top hits; add to context</td><td data-l="Uses">Per-org index</td></tr>
+        <tr><td>Agent <code>run</code> tool</td><td data-l="What">Extension checks the command against <code>auto_run_commands</code>; otherwise asks the developer; insert into <code>agent_steps</code></td><td data-l="Uses">Policy, cached in the extension</td></tr>
+        <tr><td>File saved / commit</td><td data-l="What">Re-chunk only changed files; replace their rows</td><td data-l="Uses">Primary key on path and symbol</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> a 10-million-line monorepo is roughly 300,000 functions; at ~4 KB per embedding plus text, the index is a few GB per repository.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: an editor extension, a completion service running a small model on GPUs in a few regions, and a chat service that calls a large hosted model, with tools run by the extension. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>An editor extension, a completion service with a small model on GPUs in a few regions, and a chat service that calls a large hosted model, with tools executed by the extension.</p>
 
-    <h3 id="v1-complete">8.1 A completion</h3>
+    <h3 id="v1-complete">9.1 A completion</h3>
     <div id="sc-complete"></div>
     <p>After a short pause in typing, the extension sends the code before and after the cursor (the model is trained for "fill in the middle") plus a few snippets from open files. The model streams a suggestion; the editor shows it as grey "ghost text". Any keystroke cancels the request.</p>
 
-    <h3 id="v1-agent">8.2 An agent task</h3>
+    <h3 id="v1-agent">9.2 An agent task</h3>
     <div id="sc-agent"></div>
     <p>The chat sends the goal and context to a large model. The model asks for tools; the extension runs them locally, subject to policy and approvals, and sends results back, until the tests pass or a step budget is reached. Edits appear as diffs to accept.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>the completion latency budget (9.1) · choosing context (9.2) · indexing the repository (9.3) · a safe agent (9.4) · privacy and tenants (9.5) · serving and cost (9.6) · measuring quality (9.7).</div>
+    <div class="callout warn"><strong>Parked for later</strong>the completion latency budget (10.1) · choosing context (10.2) · indexing the repository (10.3) · a safe agent (10.4) · privacy and tenants (10.5) · serving and cost (10.6) · measuring quality (10.7).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-latency">9.1 The completion latency budget <span class="tgt">completions under 200 ms at p50</span></h3>
+    <h3 id="dd-latency">10.1 The completion latency budget <span class="tgt">completions under 200 ms at p50</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Wait for a short pause in typing, use a small model, and cancel when the next key is pressed. Then shave the rest: GPUs near users, a connection that stays open, reusing work for the unchanged start of the file (<em>prefix caching</em>), sending the first line early, and stopping work the moment the editor cancels.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3702,16 +3781,18 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
     </table>
     <p>Also show cached suggestions instantly: if the developer types exactly what the previous suggestion predicted, keep showing the rest of it without a new request.</p>
 
-    <h3 id="dd-context">9.2 Choosing the context <span class="tgt">useful</span></h3>
+    <h3 id="dd-context">10.2 Choosing the context <span class="tgt">useful</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The model can't see everything, so choose: the code around the cursor first, then definitions of things used nearby (found by the editor's language tools), then similar snippets from open files. When it doesn't all fit, drop the lowest priority first. Chat can reach further through search and tools.</div>
     <ul>
       <li><strong>Around the cursor:</strong> the prefix and suffix, trimmed to a token budget, nearest lines first.</li>
       <li><strong>From open and recently edited files:</strong> snippets most similar to the code near the cursor (a cheap token-overlap score is enough here).</li>
       <li><strong>From the language's structure:</strong> signatures of functions and types used nearby, found through the editor's language server or a parser such as tree-sitter.</li>
       <li><strong>A budget with priorities:</strong> when everything doesn't fit, keep the cursor neighbourhood first, then definitions, then similar snippets.</li>
     </ul>
-    <p>For chat, retrieval reaches further: search the repository index (9.3) and let the model ask for more with tools.</p>
+    <p>For chat, retrieval reaches further: search the repository index (10.3) and let the model ask for more with tools.</p>
 
-    <h3 id="dd-index">9.3 Indexing a repository <span class="tgt">useful · private</span></h3>
+    <h3 id="dd-index">10.3 Indexing a repository <span class="tgt">useful · private</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Split code into whole functions and classes, not fixed-size pieces. Index names and keywords as well as meaning, so a search for an exact function name works. Update as files change, and filter results by what this developer is allowed to see.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3722,7 +3803,8 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
     </table>
     <p>Indexing can run locally (small repos, maximum privacy) or on our servers for large monorepos, encrypted per company, only when the company opts in.</p>
 
-    <h3 id="dd-agent">9.4 A safe agent loop <span class="tgt">safe agent</span></h3>
+    <h3 id="dd-agent">10.4 A safe agent loop <span class="tgt">safe agent</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> The agent gets specific tools, not a raw shell. Reading is free; edits are shown as diffs; commands run only if the company allows them (tests, linters) or the developer approves. Files and web pages can contain text aimed at the model (<em>prompt injection</em>), so approvals are enforced in code. Steps, tokens and time are limited.</div>
     <ul>
       <li><strong>Tools, not a shell:</strong> read, search, edit (as a diff) and run, each checked against policy.</li>
       <li><strong>Approval levels:</strong> reads run freely; edits show diffs; commands run only if on the company's allowlist (tests, linters) or after the developer approves. Destructive commands and network access need explicit approval.</li>
@@ -3731,10 +3813,12 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
       <li><strong>Budgets:</strong> a maximum number of steps, tokens and wall-clock time per task, and a clear stop when tests keep failing.</li>
     </ul>
 
-    <h3 id="dd-privacy">9.5 Privacy and tenants <span class="tgt">private</span></h3>
+    <h3 id="dd-privacy">10.5 Privacy and tenants <span class="tgt">private</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> By default, code is processed in memory and not kept; telemetry records outcomes, not code. Companies choose retention, regions and models. Indexes and caches are separate and encrypted per company, and an optional filter blocks suggestions that copy public code word for word.</div>
     <p>By default prompts and suggestions are processed in memory and not stored; telemetry records outcomes, not code. Companies can choose retention, regions and which models may see their code. Indexes and caches are keyed by company and encrypted with per-company keys; prefix caches never cross company boundaries. A filter blocks suggestions that match public code verbatim if the company requires it, and a secret scanner strips keys from prompts before they leave the machine.</p>
 
-    <h3 id="dd-serving">9.6 Serving and cost <span class="tgt">completions at 100 K a second</span></h3>
+    <h3 id="dd-serving">10.6 Serving and cost <span class="tgt">completions at 100 K a second</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Long chat prompts would block short completions, so they get separate GPU pools. Completions use <em>continuous batching</em> (adding requests to a running batch as others finish) and per-file prefix caching. Under overload, show fewer suggestions rather than slow ones.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3744,18 +3828,21 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
       </tbody>
     </table>
 
-    <h3 id="dd-quality">9.7 Measuring quality <span class="tgt">useful</span></h3>
+    <h3 id="dd-quality">10.7 Measuring quality <span class="tgt">useful</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Measure how often suggestions are accepted and how much accepted code is still there minutes later. Test every model or prompt change offline (hide lines in real code; give agents real bugs with tests) and online with A/B tests. Watch denied approvals and reverted agent edits.</div>
     <ul>
       <li><strong>Online:</strong> acceptance rate, how much accepted code is still there after 30 s and 5 minutes, latency percentiles, and A/B tests for every model or context change. A study of Copilot users found acceptance rate was the best predictor of how productive developers felt.</li>
       <li><strong>Offline:</strong> completion benchmarks built by hiding lines in real repositories; for agents, tasks with tests that must pass (SWE-bench-style), run before every model or prompt change.</li>
       <li><strong>Guardrails:</strong> rates of approval denials, reverted agent edits, and security filter hits.</li>
     </ul>
 
-    <h3 id="dd-final">9.8 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.8 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A keystroke and an agent task through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>A company with a 50-million-line monorepo complains chat doesn't find the right code.</summary><p class="ans">Server-side indexing (opt-in) with syntax-aware chunks, a symbol index, and a code-graph of imports and calls; retrieval combines all three, filtered by permissions. Let the agent search iteratively rather than relying on one retrieval.</p></details>
       <details><summary>Completions get slow in Asia.</summary><p class="ans">Measure the breakdown (network vs queue vs prefill vs decode). Add a region, or route to the nearest region with capacity; check prefix-cache hit rate there.</p></details>
@@ -3766,7 +3853,8 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what developers see, how it's detected, and what limits the damage. The editor must always keep working: the worst case is no suggestions.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3780,7 +3868,8 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>A small model for completions: less clever, but fast enough to be used.</li>
@@ -3795,18 +3884,18 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
         <table><tbody>
           <tr><td>0–5</td><td>Frame: two products, latency, privacy, agent powers</td></tr>
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>10–15</td><td>Nouns, contract (tools run client side)</td></tr>
+          <tr><td>10–15</td><td>Nouns, API, schema (tools run client side)</td></tr>
           <tr><td>15–25</td><td>First version: completion and agent</td></tr>
-          <tr><td>25–50</td><td>Deep dives: latency (9.1), context (9.2), safe agent (9.4)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: latency (10.1), context (10.2), safe agent (10.4)</td></tr>
           <tr><td>50–60</td><td>Serving or quality, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
         <table><tbody>
           <tr><td>0–8</td><td>Frame, including enterprise policies</td></tr>
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
-          <tr><td>15–22</td><td>Nouns, contract</td></tr>
+          <tr><td>15–22</td><td>Nouns, API, schema</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.7 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.7 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: monorepo, model rollout, no third parties</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3829,7 +3918,8 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> In the lab, switch on debounce, cancellation, regional GPUs and prefix caching one at a time and watch completion latency fall. Then test yourself with the quiz.</div>
     <p><strong>Completion-latency lab.</strong> A developer pauses typing. How long until the grey suggestion appears, and how many requests does it cost? Change the model, the context size, the debounce and the distance to the GPUs. The target is under 300 ms from the pause.</p>
     <div class="card widget" id="ca-lab">
       <div class="ctl"><label>Model</label><span class="seg" id="ca-model"></span></div>
@@ -3877,6 +3967,75 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
         <tr><td><a href="https://tree-sitter.github.io/tree-sitter/" target="_blank" rel="noopener">tree-sitter</a> and the <a href="https://microsoft.github.io/language-server-protocol/" target="_blank" rel="noopener">Language Server Protocol</a></td><td>Parsing code into functions and finding definitions, for chunking and context.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-speed">15.1 Making inference fast: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Technique</th><th>What it does</th><th>Gain</th><th>Cost</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Continuous batching</strong></td><td data-l="Does">Add and remove requests from a running batch every step.</td><td data-l="Gain">Much higher throughput.</td><td data-l="Cost">Scheduler complexity.</td></tr>
+        <tr><td><strong>PagedAttention</strong> (vLLM)</td><td data-l="Does">Stores the KV cache in pages like virtual memory.</td><td data-l="Gain">Less wasted GPU memory, bigger batches.</td><td data-l="Cost">Custom kernels.</td></tr>
+        <tr><td><strong>Prefix / radix caching</strong> (vLLM, SGLang)</td><td data-l="Does">Reuse KV state for a shared prompt start.</td><td data-l="Gain">Skips most prefill for repeated context.</td><td data-l="Cost">Memory; must not cross tenants.</td></tr>
+        <tr><td><strong>Speculative decoding</strong></td><td data-l="Does">A small model drafts tokens; the big one checks several at once.</td><td data-l="Gain">2–3× faster output with identical results.</td><td data-l="Cost">Two models; gains depend on acceptance.</td></tr>
+        <tr><td><strong>Medusa / lookahead</strong></td><td data-l="Does">Extra heads predict several future tokens.</td><td data-l="Gain">Speed-up without a draft model.</td><td data-l="Cost">Training the heads.</td></tr>
+        <tr><td><strong>Quantisation</strong> (8-bit, 4-bit)</td><td data-l="Does">Smaller number formats for weights.</td><td data-l="Gain">More throughput per GPU.</td><td data-l="Cost">Possible quality loss.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-context">15.2 Repository context</h3>
+    <ul>
+      <li><strong>Fill-in-the-middle</strong> training lets a model use code after the cursor as well as before it.</li>
+      <li><strong>Repository-level retrieval</strong> (RepoCoder, benchmarked by RepoBench) retrieves similar code, generates, then retrieves again using the draft.</li>
+      <li><strong>Repo maps:</strong> Aider builds a compact map of files and symbols and ranks it with a graph algorithm over file dependencies to fit the token budget.</li>
+      <li>Sourcegraph described the life of a completion: context retrieval, prompt building, model call, post-processing (truncating to syntax, removing duplicates of existing code).</li>
+    </ul>
+
+    <h3 id="deeper-evidence">15.3 What studies found</h3>
+    <ul>
+      <li>A controlled experiment (Peng et al., 2023) found developers with Copilot completed an HTTP-server task 55.8% faster than those without.</li>
+      <li>Ziegler et al. (2022) found acceptance rate predicted developers' perceived productivity better than more detailed measures of kept code.</li>
+      <li><strong>HumanEval</strong> (Codex paper, 2021) measured function-level correctness by unit tests; <strong>SWE-bench</strong> moved to real GitHub issues, and SWE-bench Verified is a human-checked subset.</li>
+      <li><strong>SWE-agent</strong> showed that the design of the tool interface (how files are viewed and edited) changes agent success substantially.</li>
+    </ul>
+
+    <h3 id="deeper-safety">15.4 Agent safety in practice</h3>
+    <ul>
+      <li>Permission modes: read-only by default, ask before edits or commands, allowlists for safe commands, sandboxed environments for autonomy.</li>
+      <li>Untrusted content (READMEs, issues, dependency code, web pages) can carry prompt injections; keep secrets out of context and enforce approvals outside the model.</li>
+      <li>Coding-agent documentation such as Claude Code's security page describes these layers: permission prompts, allowlists, sandboxing and network restrictions.</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Prefill / decode</td><td data-l="Means">Reading the prompt vs producing output tokens one by one.</td></tr>
+        <tr><td>KV cache</td><td data-l="Means">Saved attention state for tokens already processed.</td></tr>
+        <tr><td>TTFT</td><td data-l="Means">Time to first token.</td></tr>
+        <tr><td>FIM</td><td data-l="Means">Fill-in-the-middle: completing between a prefix and a suffix.</td></tr>
+        <tr><td>Debounce</td><td data-l="Means">Wait for a pause before sending a request.</td></tr>
+        <tr><td>Speculative decoding</td><td data-l="Means">Draft fast, verify in parallel with the big model.</td></tr>
+        <tr><td>Acceptance rate</td><td data-l="Means">Share of shown suggestions the developer accepts.</td></tr>
+        <tr><td>LSP</td><td data-l="Means">Language Server Protocol: how editors ask for definitions and types.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://www.nngroup.com/articles/response-times-3-important-limits/" target="_blank" rel="noopener">Response times: the 3 important limits</a></td><td>Why 100 ms and 1 s matter.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2207.14255" target="_blank" rel="noopener">Fill in the middle</a> and <a href="https://arxiv.org/abs/2107.03374" target="_blank" rel="noopener">Evaluating LLMs trained on code</a> (Codex)</td><td>How code models are trained and tested.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2205.06537" target="_blank" rel="noopener">Productivity assessment of neural code completion</a> and <a href="https://arxiv.org/abs/2302.06590" target="_blank" rel="noopener">The impact of AI on developer productivity</a></td><td>What to measure, and the evidence.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2309.06180" target="_blank" rel="noopener">PagedAttention (vLLM)</a>, <a href="https://arxiv.org/abs/2312.07104" target="_blank" rel="noopener">SGLang</a> and <a href="https://arxiv.org/abs/2211.17192" target="_blank" rel="noopener">speculative decoding</a></td><td>Serving models fast.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2303.12570" target="_blank" rel="noopener">RepoCoder</a>, <a href="https://aider.chat/docs/repomap.html" target="_blank" rel="noopener">Aider's repo map</a> and <a href="https://sourcegraph.com/blog/the-lifecycle-of-a-code-ai-completion" target="_blank" rel="noopener">the lifecycle of a code AI completion</a> (Sourcegraph)</td><td>Choosing context from a repository.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2310.06770" target="_blank" rel="noopener">SWE-bench</a>, <a href="https://openai.com/index/introducing-swe-bench-verified/" target="_blank" rel="noopener">SWE-bench Verified</a> and <a href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">SWE-agent</a></td><td>Evaluating coding agents.</td></tr>
+        <tr><td><a href="https://www.anthropic.com/engineering/claude-code-best-practices" target="_blank" rel="noopener">Claude Code best practices</a> and <a href="https://code.claude.com/docs/en/security" target="_blank" rel="noopener">Claude Code security</a></td><td>How a coding agent handles permissions.</td></tr>
+        <tr><td><a href="https://tree-sitter.github.io/tree-sitter/" target="_blank" rel="noopener">tree-sitter</a> and <a href="https://microsoft.github.io/language-server-protocol/" target="_blank" rel="noopener">Language Server Protocol</a></td><td>Parsing code and finding definitions.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="31-ai-support-assistant.html"><small>Previous design</small>← D31 · AI support assistant</a>
       <a class="next" href="33-stock-exchange.html"><small>Next design</small>D33 · Stock exchange →</a>
@@ -3895,7 +4054,7 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-complete", {
-    title: "8.1 · A completion", sub: "<b>Blue</b> = requests, <b>green</b> = suggestion, <b>red</b> = cancelled.",
+    title: "9.1 · A completion", sub: "<b>Blue</b> = requests, <b>green</b> = suggestion, <b>red</b> = cancelled.",
     nodes: [{ id: "ed", x: 80, y: 120, w: 120, label: "Editor", sub: "extension" }, { id: "gw", x: 270, y: 120, w: 120, label: "Nearest region" },
       { id: "gpu", x: 470, y: 120, w: 140, label: "Small model", sub: "fill in the middle" }],
     edges: [["ed", "gw"], ["gw", "gpu"]],
@@ -3908,7 +4067,7 @@ read_file(path) · search(query) · edit(path, diff) · run(command)           e
     ],
   });
   Viz.scene("#sc-agent", {
-    title: "8.2 · An agent task", sub: "<b>Blue</b> = requests, <b>teal</b> = tool calls, <b>gold</b> = approval.",
+    title: "9.2 · An agent task", sub: "<b>Blue</b> = requests, <b>teal</b> = tool calls, <b>gold</b> = approval.",
     nodes: [{ id: "dev", x: 70, y: 60, w: 100, label: "Developer" }, { id: "ext", x: 250, y: 140, w: 130, label: "Editor extension", sub: "runs tools" },
       { id: "llm", x: 470, y: 60, w: 130, label: "Large model" }, { id: "ws", x: 470, y: 220, w: 130, label: "Workspace", sub: "files, tests" }],
     edges: [["dev", "ext"], ["ext", "llm"], ["ext", "ws"]],

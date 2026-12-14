@@ -3501,6 +3501,7 @@ html.iks-open { overflow: hidden; }
 </script>
 <!-- inline-assets:end -->
 <style>
+  .steps-table td ol { margin: 0; padding-left: 1.2em; }
   .ob { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
   .ob table { font: .84rem var(--mono); }
   .ob td, .ob th { padding: 3px 8px; }
@@ -3540,13 +3541,15 @@ html.iks-open { overflow: hidden; }
       <li><a href="#how-well">4. How well it must do it</a></li>
       <li><a href="#numbers">5. Numbers that change the design</a></li>
       <li><a href="#nouns">6. The nouns</a></li>
-      <li><a href="#contract">7. The contract</a></li>
-      <li><a href="#v1">8. First working version</a></li>
-      <li><a href="#hold-up">9. Make it hold up</a></li>
-      <li><a href="#follow-ups">10. Interviewer follow-ups</a></li>
-      <li><a href="#breaks">11. When things break</a></li>
-      <li><a href="#wrap">12. Wrap-up and the clock</a></li>
-      <li><a href="#try">13. Try it, check yourself</a></li>
+      <li><a href="#contract">7. The API</a></li>
+      <li><a href="#schema">8. The database schema</a></li>
+      <li><a href="#v1">9. First working version</a></li>
+      <li><a href="#hold-up">10. Make it hold up</a></li>
+      <li><a href="#follow-ups">11. Interviewer follow-ups</a></li>
+      <li><a href="#breaks">12. When things break</a></li>
+      <li><a href="#wrap">13. Wrap-up and the clock</a></li>
+      <li><a href="#try">14. Try it, check yourself</a></li>
+      <li><a href="#deeper">15. Reference: go deeper</a></li>
     </ol>
   </aside>
   <main>
@@ -3602,6 +3605,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 1 -->
     <h2 id="prompt">1. The prompt</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> A stock exchange: traders send orders to buy or sell, the exchange pairs them up into trades, and everyone sees current prices. Three hard parts: fairness must be exact (two orders at the same price are filled in the order they arrived, with no “roughly”); speed is measured in millionths of a second, and the slowest cases matter most; and nothing may be lost or counted twice, even if a server dies mid-trade.</div>
     <p><em>"Design a stock exchange: traders submit buy and sell orders, the exchange matches them and reports trades, and everyone sees the current prices."</em></p>
     <p>What makes it hard:</p>
     <ul>
@@ -3612,6 +3616,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 2 -->
     <h2 id="frame">2. Frame the problem</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The answers that shape the design: how many stocks and how busy, which order types, who connects and how, how fast, what price data is published, risk checks, settlement and audit. Guess each answer before you open it.</div>
     <div class="qa">
       <details><summary>How many instruments, and how busy?</summary><p class="ans">About 10,000 symbols; peaks of around 500,000 order messages a second across all of them, with the busiest symbol at perhaps 50,000 a second at the open.</p><p class="why">Load is spread over symbols, and one symbol's book is small: we can shard by symbol and keep each book in one thread's memory.</p></details>
       <details><summary>Which order types?</summary><p class="ans">Limit orders, market orders, cancel and cancel-replace; time-in-force day or immediate-or-cancel.</p><p class="why">The matching rules stay simple: price-time priority. Exotic types are follow-ups.</p></details>
@@ -3625,6 +3630,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 3 -->
     <h2 id="must-do">3. What it must do</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Three jobs: let traders place and cancel orders, confirming each one; match orders by best price first and then by arrival time, reporting every fill to both sides; and publish the order book's top prices and every trade, in order, to everyone. Settlement and opening auctions are out of scope.</div>
     <ol>
       <li><strong>A trader can place and cancel orders</strong> and gets an acknowledgement for each.</li>
       <li><strong>The exchange matches orders</strong> by price-time priority and reports every fill to both sides.</li>
@@ -3634,6 +3640,7 @@ html.iks-open { overflow: hidden; }
 
     <!-- 4 -->
     <h2 id="how-well">4. How well it must do it</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Orders for a stock handled strictly in arrival order, and replaying the record gives exactly the same trades; confirmation within 100 microseconds (µs, millionths of a second) for 99% of orders; a confirmed order survives any single machine failure; failover in seconds with no duplicate trades; and every subscriber sees the same updates in the same order. The grey tags name the concern behind each.</div>
     <table>
       <thead><tr><th>Target</th><th>Why this number</th></tr></thead>
       <tbody>
@@ -3647,34 +3654,61 @@ html.iks-open { overflow: hidden; }
 
     <!-- 5 -->
     <h2 id="numbers">5. Numbers that change the design</h2>
-    <table>
-      <thead><tr><th>Quantity</th><th>Working</th><th>→ so we…</th></tr></thead>
+    <div class="callout tip plain"><strong>In plain words</strong> The sums show that one stock, even the busiest, is easy work for one CPU core, but all stocks together need several. The record of every event is about 50 MB a second, which is easy to write in order. Every order book fits in memory; disks are only for the record.</div>
+
+    <div class="qa"><details>
+      <summary>Handy numbers for these sums (worth memorising)</summary>
+      <ul>
+        <li><strong>1 day</strong> = 24 × 60 × 60 = 86,400 seconds ≈ <strong>100,000</strong> (10⁵) for quick sums.</li>
+        <li><strong>1 month</strong> ≈ 2.6 million seconds; round it to <strong>2.5 million</strong> (2.5 × 10⁶).</li>
+        <li><strong>1 year</strong> ≈ 31.5 million seconds ≈ <strong>30 million</strong> (3 × 10⁷).</li>
+        <li><strong>1 million a day ≈ 12 a second.</strong> So 100 million a day ≈ 1,200 a second.</li>
+        <li><strong>Peak ≈ 2–3× the average.</strong> Traffic isn't flat: evenings, launches and viral posts bring bursts.</li>
+        <li><strong>1 KB × 1 million = 1 GB; 1 KB × 1 billion = 1 TB.</strong></li>
+        <li><strong>Notation:</strong> K = thousand, M = million (10⁶), B = billion (10⁹), T = trillion (10¹²).</li>
+      </ul>
+    </details></div>
+    <table class="steps-table stack-sm">
+      <thead><tr><th>Question</th><th>Working, step by step</th><th>→ so we…</th></tr></thead>
       <tbody>
-        <tr><td>Orders, busiest symbol</td><td>50,000 a second; a match is a few hundred nanoseconds of in-memory work</td><td>One core can handle one symbol easily <strong>→ so each symbol's book lives on one thread, with no locks</strong></td></tr>
-        <tr><td>Orders, total</td><td>500,000 a second over 10,000 symbols</td><td>Too much for one core in total <strong>→ so we shard symbols across engine processes</strong></td></tr>
-        <tr><td>Event log</td><td>500,000 events × ~100 bytes ≈ 50 MB/s; a trading day ≈ 1–2 TB</td><td>Sequential appends are cheap <strong>→ so every event is journaled and replicated before it's acknowledged</strong></td></tr>
-        <tr><td>Book size</td><td>A few thousand resting orders per symbol</td><td>Kilobytes to megabytes <strong>→ so everything fits in memory; disks are only for the log</strong></td></tr>
-        <tr><td>Network round trip in one data centre</td><td>~10–50 µs</td><td>Replicating to a standby before acking costs one round trip <strong>→ so the standby sits in the same data centre; a second site gets the log asynchronously</strong></td></tr>
+        <tr><td data-l="Question"><strong>How busy is the busiest stock?</strong></td><td data-l="Working"><ol>
+          <li>50,000 orders a second at the open.</li>
+          <li>Matching one order is a few hundred nanoseconds (billionths of a second) of in-memory work.</li>
+          <li>50,000 × 300 ns = 15,000,000 ns = 0.015 seconds of work per second: <strong>1.5% of one core</strong>.</li></ol></td>
+          <td data-l="So we"><strong>→ so each stock's book lives on one thread</strong>, with no locks.</td></tr>
+        <tr><td data-l="Question"><strong>How busy is the whole exchange?</strong></td><td data-l="Working"><ol>
+          <li>500,000 orders a second across 10,000 stocks.</li>
+          <li>Plus gateways, logging and price data for each.</li></ol></td>
+          <td data-l="So we"><strong>→ so split stocks across several engine processes.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big is the event log?</strong></td><td data-l="Working"><ol>
+          <li>500,000 events a second × ~100 bytes = <strong>50 MB a second</strong>.</li>
+          <li>× ~6.5 trading hours (23,400 seconds) ≈ 1.2 TB, so <strong>1–2 TB a day</strong>.</li></ol></td>
+          <td data-l="So we">Writing in order is cheap. <strong>→ so every event is logged and copied before it's confirmed.</strong></td></tr>
+        <tr><td data-l="Question"><strong>How big is an order book?</strong></td><td data-l="Working"><ol>
+          <li>A few thousand waiting orders per stock × ~100 bytes = kilobytes to megabytes.</li></ol></td>
+          <td data-l="So we"><strong>→ so everything fits in memory</strong>; disks are only for the log.</td></tr>
+        <tr><td data-l="Question"><strong>What does copying to a standby cost?</strong></td><td data-l="Working"><ol>
+          <li>A network round trip inside one data centre is ~10–50 µs.</li></ol></td>
+          <td data-l="So we"><strong>→ so the standby sits in the same data centre</strong>; a second site gets the log a moment later.</td></tr>
       </tbody>
     </table>
-    <p class="idx">Skipped on purpose: storage for history (cheap), and user counts (irrelevant: the load is orders, not users). All figures are illustrative.</p>
+    <p><strong>What we skip, and why:</strong> history storage (cheap) and user counts (the load is orders, not people). All figures are illustrative.</p>
 
     <!-- 6 -->
     <h2 id="nouns">6. The nouns</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The nouns: an <em>order</em> (who, which stock, buy or sell, price, quantity, type and its exchange sequence number); the <em>order book</em> per stock (waiting buy orders, called <em>bids</em>, and sell orders, called <em>asks</em>, grouped by price, oldest first); a <em>trade</em> (or <em>fill</em>); and an <em>event</em>, any change, in the numbered log.</div>
     <ul>
       <li><strong>Order</strong>: who, which symbol, buy or sell, price, quantity, type, and the sequence number the exchange gave it.</li>
       <li><strong>Order book</strong> per symbol: resting buy orders (bids) and sell orders (asks), by price level, oldest first within a level.</li>
       <li><strong>Trade</strong> (a fill): price, quantity, the two orders, a trade id.</li>
       <li><strong>Event</strong>: anything that changes a book, in the sequenced log.</li>
     </ul>
-    <pre class="schema">order    order_id, account, symbol, side, price_ticks (integer), qty, type, tif, seq
-book     symbol → bids: price → FIFO of orders · asks: price → FIFO of orders
-trade    trade_id, symbol, price_ticks, qty, buy_order_id, sell_order_id, seq
-event    seq (per shard, gap-free), time, kind (new | cancel | fill | …), payload   (append-only)</pre>
+    <p>Section 8 turns these nouns into database tables.</p>
     <p>Prices are integers in ticks (the minimum price step), never floating point: two orders at "the same price" must compare equal.</p>
 
     <!-- 7 -->
-    <h2 id="contract">7. The contract</h2>
+    <h2 id="contract">7. The API</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Traders keep a connection open and send compact binary messages: new order, cancel. The exchange replies with a confirmation, fills or a rejection. Price data goes out by multicast (one packet reaches every subscriber at once), numbered so gaps are visible. The account comes from the login, never from the message.</div>
     <pre><code>Order entry (binary over TCP, or FIX)
   NewOrder      {client_order_id, symbol, side, price, qty, type, tif}
   Cancel        {client_order_id}
@@ -3689,27 +3723,86 @@ Market data (UDP multicast, one stream per channel of symbols)
     <p>The account comes from the authenticated session, never from the message. <code>client_order_id</code> is unique per session, so a resent order is recognised, not doubled.</p>
     <p><strong>Data flow:</strong> gateway (session, risk checks) → sequencer (assigns the order) → replicated log → matching engine (deterministic) → acknowledgements and fills to gateways, events to market data → trade feed to clearing.</p>
 
+    <!-- schema -->
+    <h2 id="schema">8. The database schema</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> No database is on the trading path. The source of truth is an append-only, numbered event log, copied to standby machines before each confirmation; order books are in-memory structures rebuilt by replaying the log. A database receives trades afterwards for reporting and audit.</div>
+    <p><strong>Which stores?</strong> On the trading path: an append-only, replicated event log (Aeron Cluster or a custom journal) and in-memory books. Off the trading path: a relational or columnar database fed from the log for trade reporting, surveillance and audit; snapshots of each book in local files.</p>
+    <pre><code>-- the event log: one per engine shard, gap-free sequence
+event  seq        BIGINT    -- assigned by the sequencer
+       time_ns    BIGINT    -- stamped by the sequencer, not the engine
+       kind       SMALLINT  -- 1 new, 2 cancel, 3 replace, 4 fill, 5 reject, 6 halt
+       session    INT
+       payload    fixed-layout binary (SBE)
+
+-- in memory, per symbol (not a table)
+Order  { order_id, account, side, price_ticks: long, qty: long,
+         leaves_qty, seq, prev, next }          -- intrusive list node
+Level  { price_ticks, total_qty, head, tail }
+Book   { bids: Level[] around mid + sorted map beyond,
+         asks: same,
+         by_id: order_id → Order }</code></pre>
+    <pre><code>-- reporting database (fed from the log, off the hot path)
+CREATE TABLE trades (
+  trade_id       BIGINT      PRIMARY KEY,
+  symbol         VARCHAR(12) NOT NULL,
+  price_ticks    BIGINT      NOT NULL,   -- integer ticks, never floating point
+  qty            BIGINT      NOT NULL,
+  buy_order_id   BIGINT      NOT NULL,
+  sell_order_id  BIGINT      NOT NULL,
+  aggressor      SMALLINT    NOT NULL,   -- 1 buyer, 2 seller
+  seq            BIGINT      NOT NULL,
+  time_ns        BIGINT      NOT NULL
+);
+CREATE INDEX trades_by_symbol ON trades (symbol, time_ns);
+
+CREATE TABLE orders_audit (              -- every order, cancel and reject, kept for years
+  seq          BIGINT      PRIMARY KEY,
+  account      BIGINT      NOT NULL,
+  symbol       VARCHAR(12) NOT NULL,
+  kind         SMALLINT    NOT NULL,
+  side         SMALLINT,
+  price_ticks  BIGINT,
+  qty          BIGINT,
+  time_ns      BIGINT      NOT NULL
+);</code></pre>
+    <h3 id="schema-queries">Every request, checked against the stores</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Request</th><th>What happens</th><th>Uses</th></tr></thead>
+      <tbody>
+        <tr><td><code>NewOrder</code></td><td data-l="What">Gateway risk check in memory → sequencer assigns <code>seq</code> → log replicated to standbys → engine matches → <code>Ack</code> and <code>Fill</code>s</td><td data-l="Uses">Log + in-memory book; no database</td></tr>
+        <tr><td>Best price</td><td data-l="What">Read the top <code>Level</code> on each side</td><td data-l="Uses">Array index around the current price: O(1)</td></tr>
+        <tr><td><code>Cancel</code></td><td data-l="What"><code>by_id</code> lookup; unlink the node; update the level total</td><td data-l="Uses">Hash map + linked list: O(1)</td></tr>
+        <tr><td>Market data</td><td data-l="What">Each event becomes an incremental update with a channel sequence number, multicast on feeds A and B</td><td data-l="Uses">Retransmit server keeps recent messages</td></tr>
+        <tr><td>Engine restart</td><td data-l="What">Load the latest book snapshot; replay the log from its <code>seq</code></td><td data-l="Uses">Snapshot files + log</td></tr>
+        <tr><td>Audit / reporting</td><td data-l="What">A consumer copies the log into <code>trades</code> and <code>orders_audit</code></td><td data-l="Uses">Off the trading path</td></tr>
+      </tbody>
+    </table>
+    <p><strong>Size check:</strong> 10,000 books × a few thousand orders × ~100 bytes ≈ a few GB across all shards; a year of audit rows at ~1.5 TB a day is several hundred TB, kept in cheap columnar storage.</p>
+
     <!-- 8 -->
-    <h2 id="v1">8. First working version</h2>
+    <h2 id="v1">9. First working version</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> The simplest version: gateways, one matching engine with every order book in memory, confirmations back to traders, and a price-data publisher. Then list what will break instead of fixing it now. Press play on each animation.</div>
     <p>Gateways, one matching engine holding every book in memory, an execution report back to the trader, and a market data publisher.</p>
 
-    <h3 id="v1-rest">8.1 A limit order that rests</h3>
+    <h3 id="v1-rest">9.1 A limit order that rests</h3>
     <div id="sc-rest"></div>
     <p>A buy at 100.02 when the best ask is 100.05 can't trade, so it joins the bid side at its price level, behind orders already there.</p>
 
-    <h3 id="v1-match">8.2 An order that matches</h3>
+    <h3 id="v1-match">9.2 An order that matches</h3>
     <div id="sc-match"></div>
     <p>A sell for 300 at 100.00 is "aggressive": it crosses the best bid. It fills against the best price first, and within a price, the oldest order first. Each fill produces execution reports for both sides and one trade on the market data feed.</p>
 
-    <h3 id="v1-cancel">8.3 Cancel</h3>
+    <h3 id="v1-cancel">9.3 Cancel</h3>
     <p>The engine finds the order through a map from order id to its place in the book and unlinks it in O(1). If it already filled, the cancel is rejected: whatever reached the engine first wins.</p>
 
-    <div class="callout warn"><strong>Parked for later</strong>the book's data structure (9.1) · ordering and determinism (9.2) · losing the engine mid-trade (9.3) · market data to a thousand subscribers (9.4) · microsecond latency (9.5) · risk checks (9.6).</div>
+    <div class="callout warn"><strong>Parked for later</strong>the book's data structure (10.1) · ordering and determinism (10.2) · losing the engine mid-trade (10.3) · market data to a thousand subscribers (10.4) · microsecond latency (10.5) · risk checks (10.6).</div>
 
     <!-- 9 -->
-    <h2 id="hold-up">9. Make it hold up</h2>
+    <h2 id="hold-up">10. Make it hold up</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Now fix each parked problem. Each part starts from a promise in section 4, compares options and says what the choice costs. Focus on the “Why” column.</div>
 
-    <h3 id="dd-book">9.1 The order book <span class="tgt">latency</span></h3>
+    <h3 id="dd-book">10.1 The order book <span class="tgt">latency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Keep each book in memory: for each side, prices in order, and at each price a queue of orders, oldest first. A lookup from order id to its place makes cancels instant. The fastest version stores prices near the current price in an array, so finding the best price is one step, and reuses pre-made order objects so there are no memory pauses.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3720,7 +3813,8 @@ Market data (UDP multicast, one stream per channel of symbols)
     </table>
     <p>Matching an incoming order walks the opposite side from the best price, filling the oldest orders at each level until the order is filled or the price no longer crosses. Then any remainder rests (a limit order) or is cancelled (market or immediate-or-cancel).</p>
 
-    <h3 id="dd-seq">9.2 One sequence, one thread <span class="tgt">fair and deterministic</span></h3>
+    <h3 id="dd-seq">10.2 One sequence, one thread <span class="tgt">fair and deterministic</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> A <em>sequencer</em> gives every incoming message the next number and writes it to the log. The matching engine then applies the log in order on a single thread, like a recipe followed step by step. Same log, same trades, every time: on a standby, in tests, in an audit. Inside the engine, no clocks, no random numbers, and no decimals for prices.</div>
     <div id="sc-seq"></div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
@@ -3732,7 +3826,8 @@ Market data (UDP multicast, one stream per channel of symbols)
     </table>
     <p>Determinism has rules: no reading the clock inside the engine (time comes in the event), no random numbers, no iteration over unordered hash maps, no floating point for prices.</p>
 
-    <h3 id="dd-ha">9.3 Surviving the loss of an engine <span class="tgt">no lost orders · failover</span></h3>
+    <h3 id="dd-ha">10.3 Surviving the loss of an engine <span class="tgt">no lost orders · failover</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Each numbered event is copied to standby machines before the trader gets a confirmation. Standbys apply the same log, so they hold the same books. If the main one dies, a standby takes over, with a <em>fencing token</em> that stops the old one from carrying on. A second site gets the log a moment later for disasters.</div>
     <table class="bba">
       <thead><tr><th></th><th>Approach</th><th>Why</th></tr></thead>
       <tbody>
@@ -3743,7 +3838,8 @@ Market data (UDP multicast, one stream per channel of symbols)
     </table>
     <p>Periodic snapshots still help: a restarting replica loads the latest snapshot and replays only the log after it. A second data centre receives the log asynchronously for disaster recovery, accepting a small loss window there.</p>
 
-    <h3 id="dd-md">9.4 Market data to a thousand subscribers <span class="tgt">market data</span></h3>
+    <h3 id="dd-md">10.4 Market data to a thousand subscribers <span class="tgt">market data</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Price updates go out by <em>multicast</em>: one packet reaches every subscriber at the same moment, so no one gets an edge and the slowest reader can't hold others up. Each message is numbered; a subscriber that sees a gap asks for the missing ones or reloads from a snapshot. Two identical feeds on separate networks cover lost packets.</div>
     <ul>
       <li><strong>UDP multicast</strong>: one packet reaches every subscriber at once, so the slowest reader can't slow the others, and everyone gets it at the same time.</li>
       <li><strong>Sequence numbers per channel</strong>: a subscriber that sees 101 after 99 knows it missed 100.</li>
@@ -3752,7 +3848,8 @@ Market data (UDP multicast, one stream per channel of symbols)
       <li>Two identical feeds on separate networks (A/B arbitration): subscribers take whichever copy of each packet arrives first.</li>
     </ul>
 
-    <h3 id="dd-lat">9.5 Microseconds <span class="tgt">latency</span></h3>
+    <h3 id="dd-lat">10.5 Microseconds <span class="tgt">latency</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> No creating objects while trading (so no garbage-collection pauses); one CPU core dedicated to each engine thread, never sleeping; network cards accessed directly, skipping the operating system; fixed-layout binary messages. Measure the worst cases, not the average.</div>
     <ul>
       <li><strong>No allocation on the hot path</strong>: preallocated objects and ring buffers; in garbage-collected languages, no garbage, so no pauses.</li>
       <li><strong>One pinned core per engine thread</strong>, busy-polling instead of sleeping; no context switches.</li>
@@ -3760,14 +3857,17 @@ Market data (UDP multicast, one stream per channel of symbols)
       <li><strong>Measure the tail</strong> (p99.9 and maximum), on every component, with synchronised clocks.</li>
     </ul>
 
-    <h3 id="dd-risk">9.6 Risk checks before matching <span class="tgt">rules</span></h3>
+    <h3 id="dd-risk">10.6 Risk checks before matching <span class="tgt">rules</span></h3>
+    <div class="callout tip plain"><strong>In plain words</strong> Before an order reaches the book, the gateway checks the account's limits and that the price isn't absurdly far from the last trade (a “fat finger”). A kill switch blocks an account instantly. Rejected orders never enter the log, so the engine stays simple.</div>
     <p>The gateway checks each order against the account's limits (open exposure, order size) and a price band around the last trade, using state kept in memory and updated from the engine's fills. A kill switch blocks all new orders from an account instantly. These checks run before the sequencer, so a rejected order never enters the book; the engine stays simple and fast.</p>
 
-    <h3 id="dd-final">9.7 The whole design after the deep dives</h3>
+    <h3 id="dd-final">10.7 The whole design after the deep dives</h3>
+    <div class="callout tip plain"><strong>In plain words</strong> One order through every part of the final design.</div>
     <div id="sc-final"></div>
 
     <!-- 10 -->
-    <h2 id="follow-ups">10. Interviewer follow-ups</h2>
+    <h2 id="follow-ups">11. Interviewer follow-ups</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Interviewers now change something to see how you reason. Answer with what breaks, what you change, and what it costs. Try each one aloud before opening it.</div>
     <div class="qa">
       <details><summary>The market opens and one symbol gets 20× its normal traffic.</summary><p class="ans">One thread per symbol still copes: matching is sub-microsecond. If a symbol truly outgrows a core, it gets a dedicated engine process. Many exchanges also open with an auction: orders collect for a period, then one price is computed that matches the most volume, which spreads the opening burst.</p></details>
       <details><summary>How do you add more symbols or more traffic overall?</summary><p class="ans">More engine shards, each owning a set of symbols with its own sequencer and log. Gateways route by symbol. There are no cross-symbol transactions, which is what makes this sharding clean.</p></details>
@@ -3781,7 +3881,8 @@ Market data (UDP multicast, one stream per channel of symbols)
     </div>
 
     <!-- 11 -->
-    <h2 id="breaks">11. When things break</h2>
+    <h2 id="breaks">12. When things break</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> For each failure: what traders see, how it's detected, and what limits the damage. A short halt is always better than a wrong trade.</div>
     <table>
       <thead><tr><th>Failure</th><th>What users see</th><th>How we detect it</th><th>What limits the damage</th></tr></thead>
       <tbody>
@@ -3795,7 +3896,8 @@ Market data (UDP multicast, one stream per channel of symbols)
     </table>
 
     <!-- 12 -->
-    <h2 id="wrap">12. Wrap-up and the clock</h2>
+    <h2 id="wrap">13. Wrap-up and the clock</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Sum up the trade-offs, what you'd watch and what changes at 10×. The level table shows what separates a mid-level answer from a staff one.</div>
     <p><strong>Trade-offs we made:</strong></p>
     <ul>
       <li>One thread per book instead of parallel matching: simpler, faster and deterministic.</li>
@@ -3813,7 +3915,7 @@ Market data (UDP multicast, one stream per channel of symbols)
           <tr><td>5–10</td><td>Must do, how well, numbers</td></tr>
           <tr><td>10–15</td><td>Nouns, protocol, data flow</td></tr>
           <tr><td>15–25</td><td>First version: rest, match, cancel</td></tr>
-          <tr><td>25–50</td><td>Deep dives: book (9.1), sequencer (9.2), failover (9.3)</td></tr>
+          <tr><td>25–50</td><td>Deep dives: book (10.1), sequencer (10.2), failover (10.3)</td></tr>
           <tr><td>50–60</td><td>Market data, follow-ups, wrap-up</td></tr>
         </tbody></table></div>
       <div><h4>A 90-minute interview</h4>
@@ -3822,7 +3924,7 @@ Market data (UDP multicast, one stream per channel of symbols)
           <tr><td>8–15</td><td>Must do, how well, numbers</td></tr>
           <tr><td>15–22</td><td>Nouns, protocol, data flow</td></tr>
           <tr><td>22–35</td><td>First working version</td></tr>
-          <tr><td>35–75</td><td>Deep dives 9.1–9.6 and the final picture</td></tr>
+          <tr><td>35–75</td><td>Deep dives 10.1–10.6 and the final picture</td></tr>
           <tr><td>75–85</td><td>Follow-ups: the open, halts, replay for a regulator</td></tr>
           <tr><td>85–90</td><td>Trade-offs, metrics, 10×</td></tr>
         </tbody></table></div>
@@ -3846,7 +3948,8 @@ Market data (UDP multicast, one stream per channel of symbols)
     </ul>
 
     <!-- 13 -->
-    <h2 id="try">13. Try it, check yourself, read more</h2>
+    <h2 id="try">14. Try it, check yourself, read more</h2>
+    <div class="callout tip plain"><strong>In plain words</strong> Send orders into an order book in the lab and watch price-time priority decide who trades. Then test yourself with the quiz.</div>
     <p><strong>Order book simulator.</strong> Send orders into a small book for one symbol and watch price-time priority work: best price first, then oldest first. Sequence numbers show arrival order.</p>
     <div class="card widget" id="obw">
       <div class="ob-ctl">
@@ -3896,6 +3999,74 @@ Market data (UDP multicast, one stream per channel of symbols)
         <tr><td><a href="https://github.com/real-logic/aeron" target="_blank" rel="noopener">Aeron</a></td><td>Open-source low-latency messaging with replicated logs, used in trading systems.</td></tr>
       </tbody>
     </table>
+    <!-- 15 -->
+    <h2 id="deeper">15. Reference: go deeper</h2>
+    <div class="callout warn"><strong>Not part of the interview</strong> Sections 1–14 are the interview. Don't present this section: interviewers won't ask for it, and reciting it uses up time you need for the design. Use it as a reference when you want to go deeper into the jargon and the options behind each choice: the algorithms, how real companies did it, and the words senior engineers use.</div>
+    <h3 id="deeper-matching">15.1 Matching rules: the full menu</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Rule</th><th>How it allocates</th><th>Where used</th><th>Trade-off</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Price-time (FIFO)</strong></td><td data-l="How">Best price, then earliest arrival.</td><td data-l="Where">Most stock exchanges.</td><td data-l="Trade-off">Rewards speed; fuels the latency race.</td></tr>
+        <tr><td><strong>Pro-rata</strong></td><td data-l="How">At a price, split by order size.</td><td data-l="Where">Some interest-rate futures.</td><td data-l="Trade-off">Rewards size; invites oversized orders.</td></tr>
+        <tr><td><strong>Price-time with top-order or LMM priority</strong></td><td data-l="How">Hybrids giving some priority to the first order or a market maker.</td><td data-l="Where">Futures and options venues.</td><td data-l="Trade-off">Complex to explain.</td></tr>
+        <tr><td><strong>Call auctions</strong></td><td data-l="How">Collect orders, then trade all at one price that maximises volume.</td><td data-l="Where">Opening and closing auctions.</td><td data-l="Trade-off">No continuous trading.</td></tr>
+        <tr><td><strong>Frequent batch auctions</strong></td><td data-l="How">Auctions every fraction of a second.</td><td data-l="Where">Proposed by Budish, Cramton and Shim (QJE 2015).</td><td data-l="Trade-off">Removes tiny speed edges; a big change for markets.</td></tr>
+        <tr><td><strong>Speed bump</strong></td><td data-l="How">Delay every order equally.</td><td data-l="Where">IEX: a 38-mile fibre coil adds 350 µs.</td><td data-l="Trade-off">Limits some latency arbitrage.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-lmax">15.2 The LMAX pattern</h3>
+    <ul>
+      <li>LMAX described a business-logic processor running on a single thread entirely in memory, with input events journalled and replicated before processing, handling millions of orders a second.</li>
+      <li>The <strong>Disruptor</strong> ring buffer passes events between threads without locks, using sequence counters and mechanical sympathy (cache-line padding, no allocation).</li>
+      <li>This is <strong>event sourcing</strong> plus <strong>state machine replication</strong>: the same ordered inputs into a deterministic machine give the same state everywhere.</li>
+      <li><strong>Aeron</strong> (and Aeron Cluster, with Raft) provides low-latency messaging and replicated logs used by trading systems.</li>
+    </ul>
+
+    <h3 id="deeper-protocols">15.3 Real protocols</h3>
+    <ul>
+      <li><strong>FIX</strong> is the industry's text-based order protocol; many exchanges also offer binary protocols (Nasdaq's <strong>OUCH</strong> for orders, <strong>ITCH</strong> for market data).</li>
+      <li><strong>Simple Binary Encoding</strong> (SBE) gives fixed-layout messages that are read without parsing.</li>
+      <li>Clock rules: EU MiFID II requires trading venues and high-frequency traders to keep clocks synchronised to UTC within tight limits, typically with PTP (Precision Time Protocol).</li>
+    </ul>
+
+    <h3 id="deeper-failures">15.4 When it went wrong</h3>
+    <ul>
+      <li><strong>Knight Capital, 2012:</strong> a deployment missed one of eight servers; a reused flag woke old “Power Peg” code, which sent millions of orders in about 45 minutes and cost a $440 million pre-tax loss. Lessons: deployment checks, kill switches and risk limits.</li>
+      <li><strong>Flash crash, 6 May 2010:</strong> US indexes fell nearly 1,000 points and largely recovered within about 36 minutes, leading to market-wide circuit breakers and limit-up/limit-down price bands.</li>
+      <li>Regulators require exchanges to have tested failover and capacity plans (for example the SEC's Regulation SCI in the US).</li>
+    </ul>
+
+    <h3 id="deeper-words">15.5 Words to know at this level</h3>
+    <table class="stack-sm">
+      <thead><tr><th>Term</th><th>What it means</th></tr></thead>
+      <tbody>
+        <tr><td>Bid / ask / spread</td><td data-l="Means">Best buy price, best sell price, and the gap between them.</td></tr>
+        <tr><td>Tick</td><td data-l="Means">The smallest allowed price step.</td></tr>
+        <tr><td>Maker / taker</td><td data-l="Means">An order that rests in the book vs one that trades immediately.</td></tr>
+        <tr><td>Sequencer</td><td data-l="Means">The component that assigns one total order to all inputs.</td></tr>
+        <tr><td>Deterministic replay</td><td data-l="Means">Same inputs in the same order give identical results.</td></tr>
+        <tr><td>Multicast</td><td data-l="Means">One packet delivered to many receivers by the network.</td></tr>
+        <tr><td>Kernel bypass</td><td data-l="Means">Reading the network card directly, skipping the operating system.</td></tr>
+        <tr><td>Circuit breaker / price band</td><td data-l="Means">Automatic halts or limits when prices move too far, too fast.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="deeper-read">15.6 Read next</h3>
+    <table>
+      <thead><tr><th>Resource</th><th>Why read it</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://martinfowler.com/articles/lmax.html" target="_blank" rel="noopener">The LMAX architecture</a> and <a href="https://lmax-exchange.github.io/disruptor/" target="_blank" rel="noopener">the Disruptor</a></td><td>A single-threaded, event-sourced exchange.</td></tr>
+        <tr><td><a href="https://aeron.io/" target="_blank" rel="noopener">Aeron</a> and <a href="https://github.com/real-logic/simple-binary-encoding" target="_blank" rel="noopener">Simple Binary Encoding</a></td><td>Messaging and encoding built for trading.</td></tr>
+        <tr><td><a href="https://www.nasdaqtrader.com/content/technicalsupport/specifications/TradingProducts/Ouch5.0.pdf" target="_blank" rel="noopener">Nasdaq OUCH</a> and <a href="https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf" target="_blank" rel="noopener">ITCH</a> specifications</td><td>Real order and market-data protocols.</td></tr>
+        <tr><td><a href="https://www.fixtrading.org/standards/" target="_blank" rel="noopener">FIX standards</a></td><td>The industry order protocol.</td></tr>
+        <tr><td><a href="https://www.youtube.com/watch?v=b1e4t2k2KJY" target="_blank" rel="noopener">How to build an exchange</a> (talk)</td><td>Sequencers and determinism in practice.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Knight_Capital_Group" target="_blank" rel="noopener">Knight Capital</a> and <a href="https://en.wikipedia.org/wiki/2010_flash_crash" target="_blank" rel="noopener">the 2010 flash crash</a></td><td>What failures cost.</td></tr>
+        <tr><td>“The high-frequency trading arms race” (Budish, Cramton and Shim, Quarterly Journal of Economics, 2015)</td><td>The case for frequent batch auctions.</td></tr>
+        <tr><td><a href="https://en.wikipedia.org/wiki/Precision_Time_Protocol" target="_blank" rel="noopener">Precision Time Protocol</a></td><td>How exchange clocks are synchronised.</td></tr>
+      </tbody>
+    </table>
+
     <nav class="pager">
       <a href="32-ai-code-assistant.html"><small>Previous design</small>← D32 · AI code assistant</a>
       <a class="next" href="34-message-queue.html"><small>Next design</small>D34 · Distributed message queue →</a>
@@ -3914,7 +4085,7 @@ Market data (UDP multicast, one stream per channel of symbols)
 (function () {
   const $ = (id) => document.getElementById(id);
   Viz.scene("#sc-rest", {
-    title: "8.1 · A limit order rests", sub: "<b>Blue</b> = the order, <b>teal</b> = book state, <b>green</b> = acknowledged.",
+    title: "9.1 · A limit order rests", sub: "<b>Blue</b> = the order, <b>teal</b> = book state, <b>green</b> = acknowledged.",
     nodes: [{ id: "tr", x: 70, y: 110, w: 100, label: "Trader" }, { id: "gw", x: 220, y: 110, w: 120, label: "Gateway", sub: "session, risk" },
       { id: "eng", x: 400, y: 110, w: 140, label: "Matching engine", sub: "best ask 100.05" }, { id: "bk", x: 580, y: 60, w: 150, label: "Bids at 100.02", sub: "#3, #8" },
       { id: "md", x: 580, y: 180, w: 150, label: "Market data", sub: " " }],
@@ -3928,7 +4099,7 @@ Market data (UDP multicast, one stream per channel of symbols)
     ],
   });
   Viz.scene("#sc-match", {
-    title: "8.2 · An aggressive order matches", sub: "Sell 300 @ 100.00 against bids at 100.03 (#12: 100) and 100.02 (#3: 150, #8: 200).",
+    title: "9.2 · An aggressive order matches", sub: "Sell 300 @ 100.00 against bids at 100.03 (#12: 100) and 100.02 (#3: 150, #8: 200).",
     nodes: [{ id: "in", x: 80, y: 110, w: 130, label: "Sell 300", sub: "@ 100.00" },
       { id: "l1", x: 300, y: 50, w: 160, label: "100.03", sub: "#12: 100" }, { id: "l2", x: 300, y: 170, w: 160, label: "100.02", sub: "#3: 150 · #8: 200" },
       { id: "out", x: 540, y: 110, w: 160, label: "Fills", sub: "none yet" }],
@@ -3944,7 +4115,7 @@ Market data (UDP multicast, one stream per channel of symbols)
     ],
   });
   Viz.scene("#sc-seq", {
-    title: "9.2 · The sequencer decides the order, once", sub: "Then every replica applies the same log the same way.",
+    title: "10.2 · The sequencer decides the order, once", sub: "Then every replica applies the same log the same way.",
     nodes: [{ id: "g1", x: 70, y: 60, w: 110, label: "Gateway A" }, { id: "g2", x: 70, y: 170, w: 110, label: "Gateway B" },
       { id: "sq", x: 260, y: 115, w: 130, label: "Sequencer", sub: "next seq 1001" }, { id: "log", x: 440, y: 115, w: 130, label: "Replicated log", sub: " " },
       { id: "p", x: 610, y: 60, w: 120, label: "Engine primary", sub: " " }, { id: "s", x: 610, y: 170, w: 120, label: "Engine standby", sub: " " }],
